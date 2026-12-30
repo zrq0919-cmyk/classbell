@@ -10,48 +10,29 @@ import android.animation.ValueAnimator;
 
 /** Android port of prism_ui NavigationDock/Pill style, GPL-3.0; upstream pinned
  * at c661c8040033daac613f12e8bedae0f4d061e69f. See THIRD_PARTY.md.
- * Flutter-specific capture adapted to Android bitmap + AGSL. */
+ * Touch and labels only. SharedGlass exclusively owns the common native AGSL material. */
 
 final class GlassDock extends FrameLayout{
  final ScrollView source;
- final FrameLayout surface,lens;
- final FrameLayout[] planes=new FrameLayout[2];
- final ImageView[] images=new ImageView[2];
- final View[] tints=new View[2];
- // Native runtime shaders intentionally disabled in crash-isolation release.
- final FrameSwap swap=new FrameSwap();
+ Runnable surfaceChanged=()->{};
+ final FrameLayout surface;
  final View pill;
  final LinearLayout[] cells;
  final Glyph[] glyphs;
  final TextView[] texts;
  final int count;final int[] kinds;
 
- ValueAnimator materialFade;
- View currentBody;
+
  final OnTab action; int activeTarget,pressedCell=-1,shellEpoch; float cellPitch,lensWidth,downX,downY; boolean touching,dragging;
  boolean night,displayNight,paletteInitialized,lastPaletteDark;
  int selected,previous,accent,fg,muted;
- boolean capturePending=false,effectReady=false,dirty=true;long attachedAt;
- int[] priorGeometry=null;
- final View.OnLayoutChangeListener layoutChanged=(v,l,t,r,b,ol,ot,or,ob)->requestBackdrop();
- final ViewTreeObserver.OnPreDrawListener preDraw=()->{inspectBackdrop();return true;};
- ViewTreeObserver observer;
  final String[] titles;
- final ViewTreeObserver.OnScrollChangedListener scrolled=()->requestBackdrop();
  interface OnTab{void select(int i);}
- final Runnable capture=new Runnable(){public void run(){capturePending=false;refresh();}};
  GlassDock(Context c,ScrollView src,boolean dark,int selection,int from,int color,int main,int secondary,String[] titles,int[] kinds,OnTab action){
   super(c);this.action=action;this.titles=titles.clone();this.kinds=kinds.clone();count=titles.length;cells=new LinearLayout[count];glyphs=new Glyph[count];texts=new TextView[count];source=src;night=displayNight=dark;selected=selection;previous=from;accent=color;fg=main;muted=secondary;
   // The stationary dock owns hit testing and backdrop coordinates. Only its entire rendered surface is scaled.
-  setElevation(dp(8));setOutlineProvider(null);setClipChildren(false);setClipToPadding(false);
-  surface=new FrameLayout(c);surface.setBackground(shape(dark?0xff2e3037:0xfff5f5f6,dp(31),0));surface.setElevation(dp(8));surface.setClipChildren(false);surface.setClipToPadding(false);addView(surface,new LayoutParams(-1,-1));surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{surface.setPivotX((r-l)/2f);surface.setPivotY((b-t)/2f);});
-  lens=new FrameLayout(c);lens.setBackground(shape(0xff000000,dp(31),0));lens.setClipToOutline(true);surface.addView(lens,new LayoutParams(-1,-1));
-  for(int i=0;i<2;i++){
-   planes[i]=new FrameLayout(c);planes[i].setVisibility(INVISIBLE);lens.addView(planes[i],new LayoutParams(-1,-1));
-   images[i]=new ImageView(c);images[i].setScaleType(ImageView.ScaleType.FIT_XY);planes[i].addView(images[i],new LayoutParams(-1,-1));
-   tints[i]=new View(c);planes[i].addView(tints[i],new LayoutParams(-1,-1));
-  }
-  lens.setBackground(shape(dark?0xff35373f:0xfff0f0f3,dp(31),0));
+  setElevation(0);setOutlineProvider(null);setClipChildren(false);setClipToPadding(false);
+  surface=new FrameLayout(c);surface.setElevation(0);surface.setClipChildren(false);surface.setClipToPadding(false);addView(surface,new LayoutParams(-1,-1));surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{surface.setPivotX((r-l)/2f);surface.setPivotY((b-t)/2f);});
   pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));surface.addView(pill,new LayoutParams(0,0));
   LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(dp(8),dp(4),dp(8),dp(4));surface.addView(labels,new LayoutParams(-1,-1));
   for(int i=0;i<count;i++){final int idx=i;LinearLayout cell=new LinearLayout(c);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setFocusable(true);cell.setClickable(true);cell.setSelected(i==selection);
@@ -60,20 +41,11 @@ final class GlassDock extends FrameLayout{
    TextView t=new TextView(c);texts[i]=t;t.setText(titles[i]);t.setTextSize(10);t.setTextColor(textColor);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setIncludeFontPadding(false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(1);cell.addView(t,lp);
   }
   pill.setVisibility(selection>=0?VISIBLE:INVISIBLE);setClickable(true);setFocusable(false);
-  addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){positionPill();prepareEffect();requestBackdrop();}});
-  source.addOnLayoutChangeListener(layoutChanged);if(source.getChildCount()>0)watchBody(source.getChildAt(0));
- }
- void watchBody(View body){
-  if(currentBody!=null)currentBody.removeOnLayoutChangeListener(layoutChanged);
-  currentBody=body;if(body!=null)body.addOnLayoutChangeListener(layoutChanged);
+  addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){positionPill();surfaceChanged.run();}});
  }
  void pageContentChanged(View body,boolean dark,int selection,int color,int main,int secondary){
-  boolean themeChanged=night!=dark;night=dark;accent=color;fg=main;muted=secondary;
-  if(selected!=selection){if(selected>=0)previous=selected;selected=selection;travel(selected);}
-  watchBody(body);swap.contentChanged();priorGeometry=null;dirty=true;
-  // Keep the old optical plane and palette until a new theme's correct frame is ready.
-  if(swap.front<0)displayNight=night;
-  syncLabels();requestBackdrop();
+  night=displayNight=dark;accent=color;fg=main;muted=secondary;
+  if(selected!=selection){if(selected>=0)previous=selected;selected=selection;travel(selected);}syncLabels();
  }
  void syncLabels(){
   int normal=displayNight?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;
@@ -82,8 +54,7 @@ final class GlassDock extends FrameLayout{
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
    pill.setBackground(shape(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));
-   surface.setBackground(shape(displayNight?0xff2e3037:0xfff5f5f6,dp(31),0));
-   lens.setBackground(shape(displayNight?0xff35373f:0xfff0f0f3,dp(31),0));
+
   }
  }
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -109,16 +80,17 @@ final class GlassDock extends FrameLayout{
   if(ValueAnimator.areAnimatorsEnabled())cell.animate().scaleX(1).scaleY(1).setDuration(DockMotion.RELEASE_MS).setInterpolator(DockMotion::release).start();
   else{cell.setScaleX(1);cell.setScaleY(1);}
  }
+ void invalidateShadow(){surfaceChanged.run();}
  void pressShell(){
-  ++shellEpoch;surface.animate().cancel();if(ValueAnimator.areAnimatorsEnabled())surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();else{surface.setScaleX(1);surface.setScaleY(1);}
+  ++shellEpoch;surface.animate().cancel();if(ValueAnimator.areAnimatorsEnabled())surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();else{surface.setScaleX(1);surface.setScaleY(1);}
  }
- void reboundShell(int token){if(token!=shellEpoch)return;surface.animate().scaleX(1).scaleY(1).setDuration(DockMotion.SHELL_RELEASE_MS).setInterpolator(DockMotion::shellRelease).start();}
+ void reboundShell(int token){if(token!=shellEpoch)return;surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(1).scaleY(1).setDuration(DockMotion.SHELL_RELEASE_MS).setInterpolator(DockMotion::shellRelease).start();}
  void releaseShell(){
   final int token=++shellEpoch;surface.animate().cancel();if(!ValueAnimator.areAnimatorsEnabled()){surface.setScaleX(1);surface.setScaleY(1);return;}
   // A very quick tap is still guaranteed a visible whole-shell compression before rebound.
-  if(surface.getScaleX()>.96f)surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(45).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();else reboundShell(token);
+  if(surface.getScaleX()>.96f)surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(45).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();else reboundShell(token);
  }
- void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
+ void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
  void selectTab(int next){
   boolean changed=next!=selected;if(changed){if(selected>=0)previous=selected;selected=next;syncLabels();}travel(next);if(changed)action.select(next);
  }
@@ -142,86 +114,7 @@ final class GlassDock extends FrameLayout{
   }return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}
- void fallback(){if(swap.front>=0)return;displayNight=night;syncLabels();}
- String raw(int id){try(java.io.InputStream in=getResources().openRawResource(id);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
- void prepareEffect(){
-  // 0.5.7.1 crash-isolation path: keep real sampled/softened double buffers, no native RuntimeShader or RenderEffect.
-  dirty=true;priorGeometry=null;swap.contentChanged();effectReady=getWidth()>0&&getHeight()>0;
-  if(!effectReady)fallback();
- }
- void safeTint(int slot,boolean dark){
-  android.graphics.drawable.GradientDrawable glass=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,dark?new int[]{0x9c42434a,0x7035363d,0x943d3e46}:new int[]{0xc6ffffff,0x83f4f4f4,0xbfe9ebef});glass.setCornerRadius(dp(31));glass.setStroke(Math.max(1,dp(.45f)),dark?0x225f6064:0x45ffffff);tints[slot].setBackground(glass);
- }
- static Bitmap gaussianHaze(Bitmap source,int radius){
-  int w=source.getWidth(),h=source.getHeight();int[] a=new int[w*h],b=new int[w*h];source.getPixels(a,0,w,0,0,w,h);
-  // Match upstream haze concept (sigma 15.6 dp): 3 separable box passes approximate the preblur.
-  int window=2*radius+1;
-  for(int pass=0;pass<3;pass++){
-   for(int y=0;y<h;y++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=a[y*w+Math.max(0,Math.min(w-1,k))];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int x=0;x<w;x++){b[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=a[y*w+Math.max(0,x-radius)],hi=a[y*w+Math.min(w-1,x+radius+1)];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
-   for(int x=0;x<w;x++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=b[Math.max(0,Math.min(h-1,k))*w+x];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int y=0;y<h;y++){a[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=b[Math.max(0,y-radius)*w+x],hi=b[Math.min(h-1,y+radius+1)*w+x];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
-  }
-  return Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888);
- }
- @Override protected void onAttachedToWindow(){
-  super.onAttachedToWindow();attachedAt=android.os.SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(preDraw);observer.addOnScrollChangedListener(scrolled);dirty=true;priorGeometry=null;
-  if(source.getChildCount()>0)watchBody(source.getChildAt(0));source.removeOnLayoutChangeListener(layoutChanged);source.addOnLayoutChangeListener(layoutChanged);
- }
- int[] geometry(View body){
-  int[] from=new int[2],to=new int[2],viewport=new int[2];body.getLocationInWindow(from);getLocationInWindow(to);source.getLocationInWindow(viewport);
-  return new int[]{from[0],from[1],to[0],to[1],viewport[0],viewport[1],source.getWidth(),source.getHeight(),body.getWidth(),body.getHeight(),getWidth(),getHeight(),source.getScrollY()};
- }
- void inspectBackdrop(){
-  if(!effectReady||!isAttachedToWindow()||source.getChildCount()==0)return;
-  View body=source.getChildAt(0);
-  if(body.getAlpha()<.999f||!body.isLaidOut()||body.isLayoutRequested())return;
-  int[] now=geometry(body);
-  if(!java.util.Arrays.equals(priorGeometry,now)){priorGeometry=now;dirty=true;}
-  if(dirty&&!capturePending&&swap.writable()>=0&&getWidth()>0&&getHeight()>0){capturePending=true;postDelayed(capture,Math.max(26,300-(android.os.SystemClock.uptimeMillis()-attachedAt)));}
- }
- void requestBackdrop(){dirty=true;if(isAttachedToWindow()){postInvalidateOnAnimation();}}
- void refresh(){
-  if(!dirty||!effectReady||!isAttachedToWindow()||getWidth()<1||source.getWidth()<1||source.getChildCount()==0||swap.writable()<0)return;
-  View body=source.getChildAt(0);if(body.getAlpha()<.999f||!body.isLaidOut()||body.isLayoutRequested())return;
-  try{
-   int revision=swap.generation,slot=swap.writable();boolean dark=night;int[] g=geometry(body);int w=Math.max(1,getWidth()/2),h=Math.max(1,getHeight()/2);
-   // A new immutable texture per delivered frame. Never draw onto the bitmap
-   // still held by an ImageView or the render thread. Only sample the current
-   // page's child, not the parent scroll view / dock / cached previous page.
-   Bitmap fresh=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-   Canvas canvas=new Canvas(fresh);canvas.drawColor(dark?0xff101013:0xfff2f2f7);
-   canvas.scale(w/(float)getWidth(),h/(float)getHeight());
-   canvas.clipRect(g[4]-g[2],g[5]-g[3],g[4]-g[2]+g[6],g[5]-g[3]+g[7]);
-   canvas.translate(g[0]-g[2],g[1]-g[3]);body.draw(canvas);
-   // Both optical channels are filtered; refraction still sees differences
-   // in surrounding surfaces without preserving sharp glyphs at the rim.
-   if(body!=currentBody||!swap.accepts(revision,slot)||!java.util.Arrays.equals(g,geometry(body))){dirty=true;return;}
-   Bitmap hazed=gaussianHaze(fresh,Math.max(1,Math.round(dp(15.6f)*w/(float)getWidth())));
-   // Only write the inactive layer. The front texture and its shader uniforms
-   // remain untouched until the fully prepared next layer is visible.
-   images[slot].setImageBitmap(hazed);safeTint(slot,dark);
-   priorGeometry=g;dirty=false;publish(slot,dark);
-  }catch(RuntimeException ex){dirty=false;if(swap.front<0)fallback();}
- }
- void publish(int slot,boolean dark){
-  int old=swap.front;boolean fade=swap.shouldFade(ValueAnimator.areAnimatorsEnabled());
-  swap.publish(slot,fade);planes[slot].bringToFront();planes[slot].setAlpha(fade?0f:1f);planes[slot].setVisibility(VISIBLE);
-  if(!fade){if(old>=0){planes[old].setVisibility(INVISIBLE);planes[old].setAlpha(1);}if(displayNight!=dark){displayNight=dark;syncLabels();}return;}
-  // Retain previous valid material at full alpha; crossfade from a fully
-  // configured next plane. Rapid changes dirty the latest generation and
-  // never retarget a shader that is participating in the active transition.
-  materialFade=ValueAnimator.ofFloat(0f,1f);materialFade.setDuration(155);
-  materialFade.setInterpolator(new android.view.animation.DecelerateInterpolator());
-  materialFade.addUpdateListener(a->{float v=(float)a.getAnimatedValue();planes[slot].setAlpha(v);if(v>=.5f&&displayNight!=dark){displayNight=dark;syncLabels();}});
-  materialFade.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){
-   int previous=swap.finish();planes[slot].setAlpha(1);if(previous>=0&&previous!=slot){planes[previous].setVisibility(INVISIBLE);planes[previous].setAlpha(1);}
-   displayNight=dark;syncLabels();materialFade=null;if(dirty)requestBackdrop();
-  }});materialFade.start();
- }
  @Override protected void onDetachedFromWindow(){
-  if(materialFade!=null){materialFade.cancel();materialFade=null;}
-  if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(preDraw);observer.removeOnScrollChangedListener(scrolled);}
-  observer=null;removeCallbacks(capture);capturePending=false;dirty=true;priorGeometry=null;
-  source.removeOnLayoutChangeListener(layoutChanged);watchBody(null);
   ++shellEpoch;surface.animate().cancel();surface.setScaleX(1);surface.setScaleY(1);pill.animate().cancel();for(View cell:cells)if(cell!=null){cell.animate().cancel();cell.setScaleX(1);cell.setScaleY(1);}pressedCell=-1;touching=dragging=false;
   super.onDetachedFromWindow();
  }

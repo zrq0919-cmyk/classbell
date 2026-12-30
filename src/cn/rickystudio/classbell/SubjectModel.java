@@ -1,0 +1,111 @@
+package cn.rickystudio.classbell;
+
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.*;
+
+/** On-device course directory + current slot assignments. IDs, not titles, are used in statistics. */
+final class SubjectModel {
+    static final String NONE = "";
+    private static final int MAX_SLOTS = 24;
+    private final LinkedHashMap<String,String> names = new LinkedHashMap<>();
+    private final HashSet<String> archived = new HashSet<>();
+    private final String[] assignments = new String[MAX_SLOTS];
+    private SubjectModel() { Arrays.fill(assignments,NONE); }
+
+    private static String title(String value) {
+        String s = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFC)
+            .replaceAll("[\\p{Z}\\s]+", " ").trim();
+        if (s.isEmpty() || s.codePointCount(0,s.length()) > 60 || s.matches("(?s).*\\p{Cc}.*"))
+            throw new IllegalArgumentException("请输入 1–60 字的课程名称");
+        return s;
+    }
+    private String find(String name, boolean inactive) {
+        for(Map.Entry<String,String> e : names.entrySet())
+            if(archived.contains(e.getKey()) == inactive && e.getValue().equalsIgnoreCase(name)) return e.getKey();
+        return null;
+    }
+    String add(String value) {
+        String s = title(value), id = find(s,false);
+        if(id != null) return id;
+        id = find(s,true);
+        if(id == null) id = UUID.randomUUID().toString();
+        archived.remove(id); names.put(id,s); return id;
+    }
+    void rename(String id,String value) {
+        if(!names.containsKey(id) || archived.contains(id)) throw new IllegalArgumentException("课程已移除");
+        String s=title(value), other=find(s,false);
+        if(other!=null && !other.equals(id)) throw new IllegalArgumentException("已有同名课程");
+        names.put(id,s);
+    }
+    void archive(String id) {
+        if(!names.containsKey(id)) return;
+        archived.add(id);
+        for(int i=0;i<assignments.length;i++) if(assignments[i].equals(id)) assignments[i]=NONE;
+    }
+    Map<String,String> active() {
+        Map<String,String> result=new LinkedHashMap<>(names);
+        for(String key : archived) result.remove(key);
+        return result;
+    }
+    String name(String id) {
+        if(id==null || id.isEmpty()) return "未选课";
+        String n=names.get(id);
+        return n==null ? "未知课程" : n;
+    }
+    void assign(int slot,String id) {
+        if(slot<0 || slot>=MAX_SLOTS) throw new IllegalArgumentException("节次无效");
+        if(id==null || (!id.isEmpty() && (!names.containsKey(id) || archived.contains(id))))
+            throw new IllegalArgumentException("课程不可选");
+        assignments[slot]=id;
+    }
+    String[] slots(int count) {
+        if(count<0 || count>MAX_SLOTS) throw new IllegalArgumentException("节数无效");
+        return Arrays.copyOf(assignments,count);
+    }
+
+    /** Reserve exact intervals first; map remaining equivalent positions within the same daily section. */
+    void remap(int[] oldPlan,int[] next) {
+        int a=oldPlan.length/2,b=next.length/2;
+        if(a>MAX_SLOTS || b>MAX_SLOTS) throw new IllegalArgumentException("节数无效");
+        String[] old=assignments.clone(); Arrays.fill(assignments,NONE);
+        boolean[] used=new boolean[a],set=new boolean[b];
+        for(int j=0;j<b;j++) for(int i=0;i<a;i++)
+            if(!used[i] && oldPlan[2*i]==next[2*j] && oldPlan[2*i+1]==next[2*j+1]) {
+                assignments[j]=old[i]; used[i]=set[j]=true; break;
+            }
+        for(int j=0;j<b;j++) if(!set[j]) {
+            int group=Schedule.block(next[2*j]);
+            for(int i=0;i<a;i++) if(!used[i] && Schedule.block(oldPlan[2*i])==group) {
+                assignments[j]=old[i]; used[i]=true; break;
+            }
+        }
+    }
+    private static String b64(String s) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));
+    }
+    String encode() {
+        StringBuilder out=new StringBuilder("S1\n");
+        for(Map.Entry<String,String> e : names.entrySet())
+            out.append(archived.contains(e.getKey())?"H":"C").append(':').append(e.getKey()).append(':').append(b64(e.getValue())).append('\n');
+        for(int i=0;i<assignments.length;i++) if(!assignments[i].isEmpty())
+            out.append("A:").append(i).append(':').append(assignments[i]).append('\n');
+        return out.toString();
+    }
+    static SubjectModel decode(String raw) {
+        SubjectModel m=new SubjectModel(); if(raw==null || raw.isEmpty()) return m;
+        String[] lines=raw.split("\n");
+        if(!"S1".equals(lines[0])) throw new IllegalArgumentException("课程目录版本不兼容");
+        for(int i=1;i<lines.length;i++){
+            String[] v=lines[i].split(":",3); if(v.length!=3) throw new IllegalArgumentException("课程目录记录损坏");
+            if(v[0].equals("A")) m.assign(Integer.parseInt(v[1]),v[2]);
+            else if(v[0].equals("C") || v[0].equals("H")) {
+                String id=UUID.fromString(v[1]).toString();
+                if(!id.equals(v[1]) || m.names.containsKey(id)) throw new IllegalArgumentException("课程编号损坏");
+                m.names.put(id,title(new String(Base64.getUrlDecoder().decode(v[2]),StandardCharsets.UTF_8)));
+                if(v[0].equals("H")) m.archived.add(id);
+            } else throw new IllegalArgumentException("课程目录记录不兼容");
+        }
+        return m;
+    }
+}

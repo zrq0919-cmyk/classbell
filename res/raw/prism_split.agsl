@@ -1,0 +1,65 @@
+// Port of prism_ui shaders/liquid_glass.frag (GPL-3.0), c661c8040033daac613f12e8bedae0f4d061e69f.
+// Android AGSL single-pill specialization. Flutter atlas -> Android shader coordinates;
+// the haze capture is a separately preblurred BitmapShader. See THIRD_PARTY.md.
+uniform shader source;
+uniform shader haze;
+uniform float2 size;
+uniform float leftWidth;
+uniform float2 leftScale;
+uniform float2 rightScale;
+uniform float density;
+uniform float4 tint;
+uniform float saturation;
+uniform float rim;
+uniform float hairline;
+float roundedBoxDistance(float2 p,float2 halfSize,float radius) {
+  float2 q=abs(p)-halfSize+radius;
+  return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
+}
+float2 roundedBoxNormal(float2 p,float2 halfSize,float radius) {
+  float2 q=abs(p)-halfSize+radius;
+  float2 n=q.x>0.0&&q.y>0.0?normalize(q):(q.x>q.y?float2(1.0,0.0):float2(0.0,1.0));
+  return n*float2(p.x<0.0?-1.0:1.0,p.y<0.0?-1.0:1.0);
+}
+half4 main(float2 p) {
+  // One shared capture/effect. Choose the local pill before evaluating the unmodified optical formula.
+  bool right=p.x>leftWidth+(size.x-leftWidth-size.y)*0.5;
+  float2 localSize=right?float2(size.y,size.y):float2(leftWidth,size.y);
+  float2 origin=right?float2(size.x-size.y,0.0):float2(0.0);
+  float2 scale=max(right?rightScale:leftScale,float2(0.001));
+  float2 local=(p-origin-localSize*0.5)/scale+localSize*0.5;
+  float2 halfSize=localSize*0.5;
+  float halfMinor=min(halfSize.x,halfSize.y);
+  float2 centered=local-halfSize;
+  float signedDistance=roundedBoxDistance(centered,halfSize,halfMinor);
+  float mask=clamp(0.5-signedDistance,0.0,1.0);
+  if(mask<=0.0)return half4(0.0);
+  float inset=max(-signedDistance,0.0);
+  float2 normal=roundedBoxNormal(centered,halfSize,halfMinor);
+  // Upstream refraction depth, fitted circular bevel. Units convert dp -> px.
+  float bevel=max(min(20.0*density,halfMinor*0.5),0.001);
+  float rise=1.0-clamp(inset/bevel,0.0,1.0);
+  float depth=min(60.0*density,halfMinor)*(1.0-sqrt(max(0.0,1.0-rise*rise)));
+  float2 pos=origin+clamp(local-normal*depth,float2(0.5),localSize-float2(0.5));
+  float4 base=mix(float4(source.eval(pos)),float4(haze.eval(pos)),0.72);
+  float alpha=base.a;
+  float3 color=base.rgb/max(alpha,0.0001);
+  color=mix(float3(dot(color,float3(0.2126,0.7152,0.0722))),color,saturation);
+  float coverage=alpha*(1.0-tint.a)+tint.a;
+  float3 glass=color*alpha*(1.0-tint.a)+tint.rgb*tint.a;
+  // Upstream pill: bright top/bottom, fades towards horizontal ends.
+  float kLine=0.67*density;
+  float within=max(inset-kLine,0.0);
+  float facing=normal.y*normal.y;
+  float band=clamp(1.0-within/(1.3*density),0.0,1.0);
+  float shine=min(rim*facing*band,1.0);
+  glass+=(float3(coverage)-glass)*shine;
+  float line=clamp((kLine-inset)+0.5,0.0,1.0);
+  if (hairline>0.0&&line>0.0) {
+    float4 under=float4(source.eval(origin+local));
+    float3 dark=max(under.rgb-0.298*under.a,0.22*under.rgb);
+    glass=mix(glass,mix(under.rgb,dark,hairline),line);
+    coverage=mix(coverage,under.a,line);
+  }
+  return half4(min(glass,float3(coverage)),coverage)*half(mask);
+}
