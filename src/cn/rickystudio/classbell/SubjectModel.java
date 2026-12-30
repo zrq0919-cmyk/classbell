@@ -90,21 +90,33 @@ final class SubjectModel {
             out.append(archived.contains(e.getKey())?"H":"C").append(':').append(e.getKey()).append(':').append(b64(e.getValue())).append('\n');
         for(int i=0;i<assignments.length;i++) if(!assignments[i].isEmpty())
             out.append("A:").append(i).append(':').append(assignments[i]).append('\n');
+        // AOSP FastXmlSerializer indents the closing XML tag after a terminal newline.
+        out.setLength(out.length()-1);
         return out.toString();
     }
     static SubjectModel decode(String raw) {
         SubjectModel m=new SubjectModel(); if(raw==null || raw.isEmpty()) return m;
-        String[] lines=raw.split("\n");
-        if(!"S1".equals(lines[0])) throw new IllegalArgumentException("课程目录版本不兼容");
+        String text=raw.replace("\r\n","\n");
+        // Old S1 always ended in LF. Pretty-printed SharedPreferences XML can append
+        // indentation before </string>; only remove all-whitespace TAIL lines.
+        // Never discard a middle record or any non-whitespace data.
+        int end=text.length();
+        while(end>0){int last=text.lastIndexOf('\n',end-1);if(last<0)break;boolean blank=true;
+            for(int j=last+1;j<end;j++){char c=text.charAt(j);if(c!=' '&&c!='\t'&&c!='\r'){blank=false;break;}}
+            if(!blank)break;end=last;
+        }
+        String[] lines=text.substring(0,end).split("\n",-1);
+        if(!"S1".equals(lines[0])) throw new IllegalArgumentException("E01 格式头");
         for(int i=1;i<lines.length;i++){
-            String[] v=lines[i].split(":",3); if(v.length!=3) throw new IllegalArgumentException("课程目录记录损坏");
-            if(v[0].equals("A")) m.assign(Integer.parseInt(v[1]),v[2]);
+            String[] v=lines[i].split(":",3); if(v.length!=3) throw new IllegalArgumentException("E02 记录 "+i);
+            if(v[0].equals("A")) {try{m.assign(Integer.parseInt(v[1]),v[2]);}catch(RuntimeException ex){throw new IllegalArgumentException("E03 节次 "+i);}}
             else if(v[0].equals("C") || v[0].equals("H")) {
-                String id=UUID.fromString(v[1]).toString();
-                if(!id.equals(v[1]) || m.names.containsKey(id)) throw new IllegalArgumentException("课程编号损坏");
-                m.names.put(id,title(new String(Base64.getUrlDecoder().decode(v[2]),StandardCharsets.UTF_8)));
+                String id;
+                try{id=UUID.fromString(v[1]).toString();}catch(RuntimeException ex){throw new IllegalArgumentException("E04 课程编号 "+i);}
+                if(!id.equals(v[1]) || m.names.containsKey(id)) throw new IllegalArgumentException("E04 课程编号 "+i);
+                try{String name=StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(v[2]))).toString();m.names.put(id,title(name));}catch(java.nio.charset.CharacterCodingException|RuntimeException ex){throw new IllegalArgumentException("E05 课程文字 "+i);}
                 if(v[0].equals("H")) m.archived.add(id);
-            } else throw new IllegalArgumentException("课程目录记录不兼容");
+            } else throw new IllegalArgumentException("E02 记录 "+i);
         }
         return m;
     }

@@ -3,8 +3,8 @@ package cn.rickystudio.classbell;
 final class LandscapeGeometry {
  static final int SIDE_MARGIN=21, VERTICAL_PAD=15,DIAL_TOP=8,SHADOW_PAD=8;
  static final class Layout {
-  final int pane,dock,dockLeft,extraBottom,dial,button,gap,chart;
-  Layout(int pane,int dock,int dockLeft,int extraBottom,int dial,int button,int gap,int chart){this.pane=pane;this.dock=dock;this.dockLeft=dockLeft;this.extraBottom=extraBottom;this.dial=dial;this.button=button;this.gap=gap;this.chart=chart;}
+  final int pane,dock,dockLeft,extraBottom,dial,button,gap,chart;final boolean rightControls;
+  Layout(int pane,int dock,int dockLeft,int extraBottom,int dial,int button,int gap,int chart,boolean rightControls){this.rightControls=rightControls;this.pane=pane;this.dock=dock;this.dockLeft=dockLeft;this.extraBottom=extraBottom;this.dial=dial;this.button=button;this.gap=gap;this.chart=chart;}
  }
  static Layout compute(int width,int height,int left,int top,int right,int bottom){
   int w=Math.max(1,width-left-right),h=Math.max(1,height-top-bottom);
@@ -21,7 +21,9 @@ final class LandscapeGeometry {
   button=Math.max(1,Math.min(button,(inner-DialGeometry.CONTROL_GAP)/2));
   int gap=Math.max(8,Math.round(DialGeometry.MIN_SPACE*dial/(float)DialGeometry.MAX_DIAL));
   dial=Math.max(1,Math.min(dial,vertical-button-2*SHADOW_PAD-gap));
+  boolean rightControls=w-pane>=2*(48+2*SHADOW_PAD)+2*SIDE_MARGIN&&h>=230;
+  if(rightControls){dial=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,h-2*VERTICAL_PAD-extraBottom)));button=Math.max(48,Math.min(76,Math.min(h/5,(w-pane-2*SIDE_MARGIN)/2-2*SHADOW_PAD)));gap=0;}
   int chart=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,(int)(Math.max(1,h-2*VERTICAL_PAD-extraBottom-48)/1.20f))));
-  return new Layout(pane,dock,dockLeft,extraBottom,dial,button,gap,chart);
+  return new Layout(pane,dock,dockLeft,extraBottom,dial,button,gap,chart,rightControls);
  }
 }

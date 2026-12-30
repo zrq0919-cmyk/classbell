@@ -68,6 +68,15 @@ public class PersistenceSmoke {
   eq(p.getInt("vibration",0),2);eq(p.getLong("runGeneration",0),7L);
   eq(ui.getString("theme",""),"dark");eq(ui.getBoolean("textFirst",false),true);
   eq(SubjectStore.read(ctx).name(math),"考研数学");eq(SubjectStore.read(ctx).name(english),"英语（二）");
+  // Simulate the Android serializer's actual old multiline payload after a disk reload.
+  String canon=SubjectStore.read(ctx).encode(),legacy=canon+"\n    ";
+  p.edit().putString(SubjectStore.KEY,legacy).remove(SubjectStore.ORIGINAL).remove(SubjectStore.PREVIOUS).commit();
+  SubjectModel migrated=SubjectStore.readSafely(recreated);ok(migrated!=null);eq(migrated.encode(),canon);eq(p.getString(SubjectStore.KEY,""),legacy);
+  SubjectStore.save(recreated,migrated);eq(p.getString(SubjectStore.ORIGINAL,""),legacy);eq(p.getString(SubjectStore.KEY,""),canon);
+  String invalid=canon+"\nBAD";p.edit().putString(SubjectStore.KEY,invalid).commit();eq(SubjectStore.readSafely(ctx),null);
+  boolean rejected=false;try{SubjectStore.save(ctx,migrated);}catch(IllegalArgumentException e){rejected=true;}ok(rejected);
+  eq(p.getString(SubjectStore.KEY,""),invalid);eq(p.getString(SubjectStore.ORIGINAL,""),legacy);
+  eq(p.getString("plan",""),"1,1439");ok(p.getLong(prefix+math,0)>=mathBefore);
   System.out.println("PASS "+checks+" real ledger/preferences host checks");
  }
 }
