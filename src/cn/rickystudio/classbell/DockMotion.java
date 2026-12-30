@@ -1,7 +1,7 @@
 package cn.rickystudio.classbell;
 /** Timing fitted to user's 60fps ColorOS Clock reference: physical press and brief fade-through. */
 final class DockMotion {
- static final int PRESS_MS=80,RELEASE_MS=220,TRAVEL_MS=285,OUT_MS=70,IN_MS=130;
+ static final int PRESS_MS=80,RELEASE_MS=220,TRAVEL_MS=285,OUT_MS=0,IN_MS=140;
  static final float ENTER_ALPHA=.45f;
  static final float PRESS_SCALE=.95f,SHELL_PRESS_X=.935f,SHELL_PRESS_Y=.90f;
  static final int SHELL_RELEASE_MS=240;

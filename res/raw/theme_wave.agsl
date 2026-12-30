@@ -1,0 +1,70 @@
+// Original single-pass theme composite. All locations in physical snapshot pixels.
+uniform shader sourceScene;
+uniform shader targetScene;
+uniform float2 size;
+uniform float2 origin;
+uniform float progress;
+
+float hash(float2 p) {
+    // Stable spatial noise without temporal random jumps.
+    p = fract(p * float2(0.1031, 0.11369));
+    p += dot(p, p.yx + 19.19);
+    return fract((p.x + p.y) * p.x);
+}
+float noise2(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), u.x),
+               mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x), u.y);
+}
+float2 safePixel(float2 p) {
+    return clamp(p, float2(0.5), max(float2(0.5), size - float2(0.5)));
+}
+float4 scene(float2 p, float reveal) {
+    return mix(float4(sourceScene.eval(safePixel(p))),
+               float4(targetScene.eval(safePixel(p))), reveal);
+}
+half4 main(float2 p) {
+    // Never leave a residual effect at either exact endpoint.
+    if (progress <= 0.0) return sourceScene.eval(p);
+    if (progress >= 1.0) return targetScene.eval(p);
+    float t = smoothstep(0.0, 1.0, progress);
+    float envelope = 4.0 * t * (1.0 - t);
+    float2 center = clamp(origin, float2(0.0), size);
+    float2 farCorner = max(center, size - center);
+    float furthest = max(1.0, length(farCorner));
+    float2 radial = p - center;
+    float physicalDistance = length(radial);
+    float2 direction = radial / max(physicalDistance, 0.001);
+    float d = physicalDistance / furthest;
+    float radius = mix(-0.08, 1.18, t);
+
+    // Only shade the moving front, not the rest of the screen. Since the
+    // bounded noise amplitude is <.05, beyond .16 the reveal is unambiguous.
+    if (d - radius > 0.16) return sourceScene.eval(p);
+    if (d - radius < -0.16) return targetScene.eval(p);
+
+    float shortSide = max(1.0, min(size.x, size.y));
+    float2 uv = p / shortSide;
+    float n = (noise2(uv * 4.5 + float2(3.3, 1.1)) - 0.5) * 0.052
+            + (noise2(uv * 11.0 + float2(1.7, 7.4)) - 0.5) * 0.021
+            + (noise2(uv * 27.0 + float2(6.3, 2.9)) - 0.5) * 0.009
+            + (hash(floor(p * 0.5)) - 0.5) * 0.0035;
+    float sdf = d - radius + n * envelope;
+    float reveal = 1.0 - smoothstep(-0.010, 0.010, sdf);
+
+    // A localized wave: refraction and color divergence return to zero
+    // outside the narrow front and at both ends of the animation.
+    float crest = exp(-abs(sdf) * 63.0) * envelope;
+    float displacement = shortSide * 0.010 * crest * cos(sdf * 115.0);
+    float chroma = shortSide * 0.0022 * crest;
+    float2 shifted = p + direction * displacement;
+    float4 base = scene(shifted, reveal);
+    if (crest > 0.035) {
+        base.r = scene(shifted + direction * chroma, reveal).r;
+        base.b = scene(shifted - direction * chroma, reveal).b;
+    }
+    float shine = exp(-abs(sdf) * 150.0) * envelope * 0.09;
+    base.rgb = mix(base.rgb, float3(base.a), shine);
+    return half4(clamp(base.rgb, float3(0.0), float3(base.a)), base.a);
+}

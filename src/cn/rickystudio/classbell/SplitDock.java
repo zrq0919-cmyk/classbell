@@ -27,4 +27,8 @@ final class SplitDock extends FrameLayout {
   leftShadow.draw(c,controls.getLeft()+left.getLeft(),controls.getTop()+left.getTop(),left.surface.getScaleX(),left.surface.getScaleY());rightShadow.draw(c,controls.getLeft()+right.getLeft(),controls.getTop()+right.getTop(),right.surface.getScaleX(),right.surface.getScaleY());
  }
  void requestBackdrop(){optics.requestBackdrop();}
+ void setCapturePaused(boolean paused){optics.setCapturePaused(paused);}
+ void whenMaterialReady(Runnable listener){optics.whenMaterialReady(listener);}
+ void clearMaterialListener(){optics.clearMaterialListener();}
+ void showOptics(boolean show){optics.setVisibility(show?View.VISIBLE:View.INVISIBLE);}
 }
