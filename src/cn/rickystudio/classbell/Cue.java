@@ -33,7 +33,9 @@ public final class Cue extends BroadcastReceiver {
   ring.enableVibration(true);ring.setVibrationPattern(new long[]{0,160,90,220});ring.setSound(Settings.System.DEFAULT_NOTIFICATION_URI,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build());nm(c).createNotificationChannel(ring);
  }
  static void stop(Context c){long s=p(c).getLong("start",0);if(s!=0)alarm(c).cancel(pi(c,"cue",s));p(c).edit().clear().commit();nm(c).cancel(CARD);nm(c).cancel(ALERT);}
- static void start(Context c){stop(c);p(c).edit().putLong("start",System.currentTimeMillis()).putInt("phase",-1).commit();sync(c);}
+ static int template(Context c){return ProbeTemplate.normalize(p(c).getInt("probeTemplate",ProbeTemplate.NO_ACTION));}
+ static void start(Context c){start(c,template(c));}
+ static void start(Context c,int selected){if(Daily.mode(c)!=ReminderMode.STOPPED)return;stop(c);p(c).edit().putLong("start",System.currentTimeMillis()).putInt("phase",-1).putInt("probeTemplate",ProbeTemplate.normalize(selected)).commit();sync(c);}
  static void sync(Context c){
   long start=p(c).getLong("start",0);if(start==0)return;
   long now=System.currentTimeMillis();int phase=Timeline.phase(now-start);
@@ -64,6 +66,7 @@ public final class Cue extends BroadcastReceiver {
       .setContentTitle(Timeline.LABEL[phase]).setContentText(phase==1||phase==4?"距离下课":"距离上课")
       .setContentIntent(main(c)).setDeleteIntent(pi(c,DISMISS,start)).setOngoing(true).setOnlyAlertOnce(true)
       .setWhen(start+Timeline.countdownEnd(phase)).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setCategory(Notification.CATEGORY_STOPWATCH);
+     if(ProbeTemplate.action(template(c)))b.addAction(closeAction(c,closePi(c,start,phase)));
      if(Build.VERSION.SDK_INT>=36){ Bundle request=new Bundle();request.putBoolean("android.requestPromotedOngoing",true);if(textFirst(c))request.putCharSequence("android.shortCriticalText",Timeline.LABEL[phase]);b.addExtras(request);}
      nm(c).notify(CARD,b.build());
     }
@@ -74,11 +77,13 @@ public final class Cue extends BroadcastReceiver {
  }
  static String diagnostic(Context c){
   if(Build.VERSION.SDK_INT<36)return "此系统未提供 Android 标准实时通知接口";
-  NotificationManager n=nm(c);boolean allow=n.canPostPromotedNotifications();
+  NotificationManager n=nm(c);boolean allow=n.canPostPromotedNotifications();NotificationChannel channel=n.getNotificationChannel(LIVE);
+  String head="实时通知权限："+(allow?"允许":"未允许")+"\n通知频道重要性："+(channel==null?"无":channel.getImportance());
   for(StatusBarNotification sb:n.getActiveNotifications())if(sb.getId()==CARD||sb.getId()==Daily.CARD){
-   boolean active=(sb.getNotification().flags&Notification.FLAG_PROMOTED_ONGOING)!=0;
-   return "实时通知权限："+(allow?"允许":"未允许")+" · 系统提升："+(active?"是":"否")+"\n胶囊外观仍以状态栏实物为准";}
-  return "实时通知权限："+(allow?"允许":"未允许")+" · 尚无活动通知";
+   Notification card=sb.getNotification();boolean active=(card.flags&Notification.FLAG_PROMOTED_ONGOING)!=0;int actions=card.actions==null?0:card.actions.length;
+   String eligible="未知";try{eligible=card.hasPromotableCharacteristics()?"是":"否";}catch(LinkageError|RuntimeException ignored){}
+   return head+"\n当前模板："+(sb.getId()==CARD?ProbeTemplate.label(template(c)):"日常（无关闭按钮）")+"\n符合提升特征："+eligible+" · 系统提升："+(active?"是":"否")+"\n操作按钮："+actions+" · 类别："+card.category+"\n短文字优先："+(textFirst(c)?"是":"否");}
+  return head+"\n尚无活动通知";
  }
  @Override public void onReceive(Context c,Intent i){
   long start=p(c).getLong("start",0);

@@ -10,9 +10,10 @@ public final class NotificationTemplateTest {
   require(first>=0&&last>first,file+" live builder");String live=source.substring(first,last);
   String[] required={".setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell)",".setContentTitle(",".setContentText(",".setContentIntent(",".setDeleteIntent(",".setOngoing(true)",".setOnlyAlertOnce(true)",".setWhen(",".setShowWhen(true)",".setUsesChronometer(true)",".setChronometerCountDown(true)",".setCategory(Notification.CATEGORY_STOPWATCH)","android.requestPromotedOngoing", "android.shortCriticalText", "b.addExtras(request)",daily?".setWhen(st.end)":".setWhen(start+Timeline.countdownEnd(phase))"};
   for(String token:required)require(live.contains(token),file+" missing "+token);
-  for(String excluded:new String[]{"addAction(","setColor(","setStyle(","setCustomContentView(","setCustomBigContentView(","setCustomHeadsUpContentView("})require(!live.contains(excluded),file+" changed OEM template: "+excluded);
+  for(String excluded:new String[]{"setColor(","setStyle(","setCustomContentView(","setCustomBigContentView(","setCustomHeadsUpContentView("})require(!live.contains(excluded),file+" changed OEM template: "+excluded);
+  if(daily)require(!live.contains("addAction("),"daily always no-action");else{require(live.contains("if(ProbeTemplate.action(template(c)))b.addAction(closeAction(c,closePi(c,start,phase)));"),"only explicit probe B adds historical action");require(live.indexOf("addAction(")==live.lastIndexOf("addAction("),"only one test action");}
   require(source.contains("CLOSE.equals("),file+" legacy pending action safety handler removed");
-  System.out.println(file+": prior no-action native live template with system chronometer and promotion retained");
+  System.out.println(file+": native live template retained; "+(daily?"daily no-action":"probe A/B explicit guard"));
  }
  public static void main(String[] args)throws Exception{verify("Cue",false);verify("Daily",true);}
 }

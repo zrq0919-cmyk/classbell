@@ -11,12 +11,12 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
- LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; GlassDock dock;
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; GlassDock dock; DockMotion.Route route;
  Handler handler=new Handler(Looper.getMainLooper()); int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextSize(16);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);Cue.setup(this);Daily.setup(this);testing=Cue.p(this).getLong("start",0)>0&&Cue.p(this).getInt("phase",-1)<5;page=testing?1:saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>2)page=0;previousPage=page;layout();}
+ public void onCreate(Bundle saved){super.onCreate(saved);Cue.setup(this);Daily.setup(this);testing=Cue.p(this).getLong("start",0)>0&&Cue.p(this).getInt("phase",-1)<5;page=testing?1:saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>2)page=0;previousPage=page;route=new DockMotion.Route(page);layout();}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
@@ -66,12 +66,27 @@ public final class Main extends Activity {
   });
  }
  void switchPage(int next){
-  if(next==page)return;
+  if(route==null)route=new DockMotion.Route(page);
+  int token=route.request(next);View old=content;
+  if(old==null||!DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground)){
+   if(old!=null){old.animate().cancel();old.setAlpha(1);}commitPage(next);return;
+  }
+  old.animate().cancel();
+  if(next==page){old.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(route.accepts(token,next)&&old==content)dock.requestBackdrop();}).start();return;}
+  // Video reference is a short fade-through: old page disappears before new page is drawn, no horizontal slide.
+  old.animate().alpha(0f).setDuration(DockMotion.OUT_MS).setInterpolator(new android.view.animation.AccelerateInterpolator(.9f)).withEndAction(()->{
+   if(!route.accepts(token,next)||old!=content)return;
+   commitPage(next);View incoming=content;incoming.setAlpha(0f);incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator(1.2f)).withEndAction(()->{if(route.accepts(token,next)&&incoming==content)dock.requestBackdrop();}).start();
+  }).start();
+ }
+ void commitPage(int next){
+  if(next==page){if(content!=null)content.setAlpha(1f);return;}
   if(testing&&next!=1){Cue.stop(this);testing=false;}
   Sound.stop();previousPage=page;page=next;message="";layout();
-
  }
  void layout(){
+  // A settings-triggered rebuild cancels a not-yet-committed navigation, never revives a stale route.
+  if(route!=null&&route.target!=page)route.request(page);
   boolean first=frame==null;int restore=page==previousPage&&root!=null?root.getScrollY():0;
   String theme=getSharedPreferences("ui",0).getString("theme","system");night="dark".equals(theme)||"system".equals(theme)&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
   fg=night?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;muted=night?DockStyle.DARK_MUTED:DockStyle.LIGHT_MUTED;bg=night?0xff101013:0xfff2f2f7;accent=DockStyle.ACCENT;cardColor=night?0xff242428:0xffffffff;separator=night?0xff39393f:0xffe5e5ea;
@@ -82,7 +97,7 @@ public final class Main extends Activity {
    setContentView(frame);
    frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
    frame.requestApplyInsets();
-  }else{if(clockFace!=null)clockFace.setRunning(false);root.removeAllViews();}
+  }else{if(content!=null)content.animate().cancel();if(clockFace!=null)clockFace.setRunning(false);root.removeAllViews();}
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);content.setPadding(dp(DialGeometry.PADDING_HORIZONTAL),dp(DialGeometry.PADDING_TOP),dp(DialGeometry.PADDING_HORIZONTAL),dp(DialGeometry.PADDING_BOTTOM));root.addView(content);
   if(restore==0)root.scrollTo(0,0);
@@ -246,15 +261,17 @@ public final class Main extends Activity {
  }
  void openProbe(){
   if(Daily.mode(this)!=ReminderMode.STOPPED){sheetInfo("实时胶囊验证","先在计时页停止每日提醒，避免两套提醒同时运行。","知道了");return;}
-  if(testing&&Timeline.phase(System.currentTimeMillis()-Cue.p(this).getLong("start",0))<5)return;
+  long begun=Cue.p(this).getLong("start",0);if(testing&&begun>0&&Timeline.phase(System.currentTimeMillis()-begun)<5)return;
   if(!permissionReady())return;
-  testing=true;Cue.start(this);layout();
+  LinearLayout choices=sheetColumn();AppSheet choose=new AppSheet(this,"胶囊样式对比",choices,"取消",null);
+  for(int style:new int[]{ProbeTemplate.NO_ACTION,ProbeTemplate.WITH_ACTION}){Button option=controlButton(ProbeTemplate.label(style),false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.bottomMargin=dp(8);choices.addView(option,lp);option.setOnClickListener(v->{choose.dismiss();if(Daily.mode(this)!=ReminderMode.STOPPED)return;testing=true;Cue.start(this,style);layout();});}
+  choose.show();
  }
  void toggleProbe(){
   long begun=Cue.p(this).getLong("start",0);
   if(begun!=0&&Timeline.phase(System.currentTimeMillis()-begun)<5){Cue.stop(this);testing=false;layout();return;}
   if(Daily.mode(this)!=ReminderMode.STOPPED){sheetInfo("实时胶囊验证","请先停止每日提醒。","知道了");return;}
-  if(permissionReady()){Cue.start(this);tick(true);}
+  if(permissionReady())openProbe();
  }
  public void onRequestPermissionsResult(int code,String[] p,int[] res){super.onRequestPermissionsResult(code,p,res);tick(true);}
  void tick(boolean diag){
@@ -265,10 +282,10 @@ public final class Main extends Activity {
   if(page!=1||!testing||title==null||digits==null||details==null||start==null)return;
   long s=Cue.p(this).getLong("start",0),elapsed=System.currentTimeMillis()-s;int phase=s==0?-1:Timeline.phase(elapsed);
   title.setText(phase<0?"准备就绪":phase<5?Timeline.LABEL[phase]:"今日课程已结束");digits.setText(phase<0?"05:10":phase==5?"00:00":Timeline.clock(Timeline.countdownEnd(phase)-elapsed));
-  details.setText(phase<0?"两节模拟课 · 全程 5 分 10 秒":phase==5?"本次提醒已经结束":(phase==1||phase==4?"距离下课":"距离上课"));
+  details.setText(ProbeTemplate.label(Cue.template(this))+" · "+(phase<0?"5 分 10 秒":phase==5?"本次已结束":(phase==1||phase==4?"距离下课":"距离上课")));
   start.setText(s!=0&&phase<5?"停止本次提醒":phase==5?"再试一次":"开始验证");
  }
  final Runnable pulse=new Runnable(){public void run(){if(foreground){tick(++ticks%5==0);handler.postDelayed(this,400);}}};
  protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){foreground=false;if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onPause(){foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }
