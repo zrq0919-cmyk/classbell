@@ -17,4 +17,4 @@ description: Maintain Ricky's native offline Android ClassBell simulated timetab
 ## 开发与交付
 1. 读 [requirements](references/requirements.md)、[design](references/design.md) 中与任务相关段落；不要无关重构。
 2. 按 [testing](references/testing.md) 跑 `bash build.sh`、核对逻辑/构建/签名；实际手机UI、光效、声振测试单独标记未验或已验。
-3. 更新版本和 [versions](references/versions.md)、相关 reference、README；同步本机安装 Skill；Git 公开课铃仓库提交、版本 tag 与 Release 对应 APK + 完整 GPL 源码。0.5.9旧目录偶有 XML 末尾缩进引发不可读；0.5.9.1兼容尾部纯空白行，新编码无末尾换行，保存前完整校验并备份旧值；读失败不覆盖、脱敏诊断。覆盖升级保留原数据键、已存课表/选课/统计/铃声/主题/提醒权限及状态；旋转只变布局。保留原包名与签名，不提交密钥、SDK、缓存、用户数据或参考文件。源码许可证与第三方归属必留。
+3. 更新版本和 [versions](references/versions.md)、相关 reference；README 仅简洁列当前实际功能、下载/构建/许可证及必要系统边界，禁止累加每版更新历史或测试统计。同步本机安装 Skill；Git 公开课铃仓库提交、版本 tag 与 Release 对应 APK + 完整 GPL 源码。0.5.9旧目录偶有 XML 末尾缩进引发不可读；0.5.9.1兼容尾部纯空白行，新编码无末尾换行，保存前完整校验并备份旧值；读失败不覆盖、脱敏诊断。覆盖升级保留原数据键、已存课表/选课/统计/铃声/主题/提醒权限及状态；旋转只变布局。保留原包名与签名，不提交密钥、SDK、缓存、用户数据或参考文件。源码许可证与第三方归属必留。
