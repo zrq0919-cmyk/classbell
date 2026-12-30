@@ -14,7 +14,8 @@ final class UsageStats {
  static boolean valid(SharedPreferences p,Sample s){return p.getBoolean(ACTIVE,false)&&UsageLedger.continuous(p.getLong(WALL,0),s.wall,p.getLong(ELAPSED,-1),s.elapsed,p.getInt(BOOT,-1),s.boot,p.getString(ZONE,null),s.zone.getId());}
  static int[] oldPlan(SharedPreferences p){try{return Schedule.parse(p.getString(PLAN,""));}catch(RuntimeException ignored){return null;}}
  static long start(SharedPreferences p,Sample s){return Math.max(p.getLong(WALL,0),s.wall-(s.elapsed-p.getLong(ELAPSED,s.elapsed)));}
- static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){
+ static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){try{stageSafely(c,edit,active,currentPlan);}catch(RuntimeException e){android.util.Log.w("ClassBellStartup","statistics anchor skipped "+e.getClass().getSimpleName());}}
+ static void stageSafely(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){
   SharedPreferences p=Daily.p(c);Sample s=new Sample(c);
   if(valid(p,s)){
    int[] plan=oldPlan(p);long from=start(p,s);LocalDate first=Instant.ofEpochMilli(from).atZone(s.zone).toLocalDate();LocalDate earliest=s.day.minusDays(KEEP_DAYS-1);if(first.isBefore(earliest))first=earliest;
@@ -26,5 +27,6 @@ final class UsageStats {
   edit.putLong(WALL,s.wall).putLong(ELAPSED,s.elapsed).putInt(BOOT,s.boot).putString(ZONE,s.zone.getId()).putString(PLAN,Schedule.serialize(currentPlan)).putBoolean(ACTIVE,active);
  }
  static void checkpoint(Context c){SharedPreferences.Editor edit=Daily.p(c).edit();stage(c,edit,Daily.enabled(c),Daily.plan(c));edit.commit();}
- static long current(Context c){SharedPreferences p=Daily.p(c);Sample s=new Sample(c);long saved=p.getLong(DAY+s.day,0);if(valid(p,s)&&Daily.enabled(c))saved=UsageLedger.sum(saved,UsageLedger.eligible(start(p,s),s.wall,oldPlan(p),s.day,s.zone));return saved;}
+ static long current(Context c){try{return currentSafely(c);}catch(RuntimeException e){android.util.Log.w("ClassBellStartup","statistics display unavailable "+e.getClass().getSimpleName());return 0;}}
+ static long currentSafely(Context c){SharedPreferences p=Daily.p(c);Sample s=new Sample(c);long saved=p.getLong(DAY+s.day,0);if(valid(p,s)&&Daily.enabled(c))saved=UsageLedger.sum(saved,UsageLedger.eligible(start(p,s),s.wall,oldPlan(p),s.day,s.zone));return saved;}
 }

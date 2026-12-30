@@ -18,20 +18,20 @@ final class GlassDock extends FrameLayout{
  final FrameLayout[] planes=new FrameLayout[2];
  final ImageView[] images=new ImageView[2];
  final View[] tints=new View[2];
- final RuntimeShader[] optics=new RuntimeShader[2];
+ // Native runtime shaders intentionally disabled in crash-isolation release.
  final FrameSwap swap=new FrameSwap();
  final View pill;
  final LinearLayout[] cells;
  final Glyph[] glyphs;
  final TextView[] texts;
  final int count;final int[] kinds;
- String shaderCode;
+
  ValueAnimator materialFade;
  View currentBody;
  final OnTab action; int activeTarget,pressedCell=-1,shellEpoch; float cellPitch,lensWidth,downX,downY; boolean touching,dragging;
  boolean night,displayNight,paletteInitialized,lastPaletteDark;
  int selected,previous,accent,fg,muted;
- boolean capturePending=false,effectReady=false,dirty=true;
+ boolean capturePending=false,effectReady=false,dirty=true;long attachedAt;
  int[] priorGeometry=null;
  final View.OnLayoutChangeListener layoutChanged=(v,l,t,r,b,ol,ot,or,ob)->requestBackdrop();
  final ViewTreeObserver.OnPreDrawListener preDraw=()->{inspectBackdrop();return true;};
@@ -145,28 +145,12 @@ final class GlassDock extends FrameLayout{
  void fallback(){if(swap.front>=0)return;displayNight=night;syncLabels();}
  String raw(int id){try(java.io.InputStream in=getResources().openRawResource(id);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
  void prepareEffect(){
-  dirty=true;priorGeometry=null;swap.contentChanged();
-  // Resize and theme changes never clear a previously valid optical frame.
-  effectReady=Build.VERSION.SDK_INT>=31&&getWidth()>0&&isHardwareAccelerated();
+  // 0.5.7.1 crash-isolation path: keep real sampled/softened double buffers, no native RuntimeShader or RenderEffect.
+  dirty=true;priorGeometry=null;swap.contentChanged();effectReady=getWidth()>0&&getHeight()>0;
   if(!effectReady)fallback();
-  else if(Build.VERSION.SDK_INT>=33&&shaderCode==null)shaderCode=raw(cn.rickystudio.classbell.probe.R.raw.prism_pill);
  }
- RenderEffect makeEffect(int slot,Bitmap hazed,int w,int h,boolean dark){
-  if(Build.VERSION.SDK_INT>=33&&shaderCode!=null){
-   try{
-    RuntimeShader optical=optics[slot];if(optical==null){optical=new RuntimeShader(shaderCode);optics[slot]=optical;}
-    optical.setFloatUniform("size",getWidth(),getHeight());optical.setFloatUniform("density",getResources().getDisplayMetrics().density);
-    float shade=dark?0.218f:244/255f;
-    optical.setFloatUniform("tint",shade,shade,dark?.245f:shade,dark?.48f:147/255f);
-    optical.setFloatUniform("saturation",dark?1.925f:2.1f);optical.setFloatUniform("rim",dark?.35f:.6f);optical.setFloatUniform("hairline",dark?0f:.35f);
-    BitmapShader blurred=new BitmapShader(hazed,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
-    Matrix scale=new Matrix();scale.setScale(getWidth()/(float)w,getHeight()/(float)h);blurred.setLocalMatrix(scale);
-    blurred.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);optical.setInputShader("haze",blurred);
-    RenderEffect effect=RenderEffect.createRuntimeShaderEffect(optical,"source");tints[slot].setBackgroundColor(0x00000000);return effect;
-   }catch(RuntimeException ex){optics[slot]=null;}
-  }
-  tints[slot].setBackground(shape(dark?0x7a38383f:0x93f4f4f4,dp(31),0));
-  return RenderEffect.createBlurEffect(dp(15.6f),dp(15.6f),Shader.TileMode.CLAMP);
+ void safeTint(int slot,boolean dark){
+  android.graphics.drawable.GradientDrawable glass=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,dark?new int[]{0x9c42434a,0x7035363d,0x943d3e46}:new int[]{0xc6ffffff,0x83f4f4f4,0xbfe9ebef});glass.setCornerRadius(dp(31));glass.setStroke(Math.max(1,dp(.45f)),dark?0x225f6064:0x45ffffff);tints[slot].setBackground(glass);
  }
  static Bitmap gaussianHaze(Bitmap source,int radius){
   int w=source.getWidth(),h=source.getHeight();int[] a=new int[w*h],b=new int[w*h];source.getPixels(a,0,w,0,0,w,h);
@@ -179,7 +163,7 @@ final class GlassDock extends FrameLayout{
   return Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888);
  }
  @Override protected void onAttachedToWindow(){
-  super.onAttachedToWindow();observer=getViewTreeObserver();observer.addOnPreDrawListener(preDraw);observer.addOnScrollChangedListener(scrolled);dirty=true;priorGeometry=null;
+  super.onAttachedToWindow();attachedAt=android.os.SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(preDraw);observer.addOnScrollChangedListener(scrolled);dirty=true;priorGeometry=null;
   if(source.getChildCount()>0)watchBody(source.getChildAt(0));source.removeOnLayoutChangeListener(layoutChanged);source.addOnLayoutChangeListener(layoutChanged);
  }
  int[] geometry(View body){
@@ -192,7 +176,7 @@ final class GlassDock extends FrameLayout{
   if(body.getAlpha()<.999f||!body.isLaidOut()||body.isLayoutRequested())return;
   int[] now=geometry(body);
   if(!java.util.Arrays.equals(priorGeometry,now)){priorGeometry=now;dirty=true;}
-  if(dirty&&!capturePending&&swap.writable()>=0&&getWidth()>0&&getHeight()>0){capturePending=true;postDelayed(capture,26);}
+  if(dirty&&!capturePending&&swap.writable()>=0&&getWidth()>0&&getHeight()>0){capturePending=true;postDelayed(capture,Math.max(26,300-(android.os.SystemClock.uptimeMillis()-attachedAt)));}
  }
  void requestBackdrop(){dirty=true;if(isAttachedToWindow()){postInvalidateOnAnimation();}}
  void refresh(){
@@ -210,13 +194,11 @@ final class GlassDock extends FrameLayout{
    canvas.translate(g[0]-g[2],g[1]-g[3]);body.draw(canvas);
    // Both optical channels are filtered; refraction still sees differences
    // in surrounding surfaces without preserving sharp glyphs at the rim.
-   Bitmap soft=gaussianHaze(fresh,Math.max(1,Math.round(dp(5.5f)*w/(float)getWidth())));
    if(body!=currentBody||!swap.accepts(revision,slot)||!java.util.Arrays.equals(g,geometry(body))){dirty=true;return;}
    Bitmap hazed=gaussianHaze(fresh,Math.max(1,Math.round(dp(15.6f)*w/(float)getWidth())));
    // Only write the inactive layer. The front texture and its shader uniforms
    // remain untouched until the fully prepared next layer is visible.
-   RenderEffect nextEffect=makeEffect(slot,hazed,w,h,dark);
-   images[slot].setImageBitmap(soft);images[slot].setRenderEffect(nextEffect);
+   images[slot].setImageBitmap(hazed);safeTint(slot,dark);
    priorGeometry=g;dirty=false;publish(slot,dark);
   }catch(RuntimeException ex){dirty=false;if(swap.front<0)fallback();}
  }
