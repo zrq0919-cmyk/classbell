@@ -10,7 +10,7 @@ public final class Daily extends BroadcastReceiver {
  static final String RING="daily_class_bell", EVENT="dailyCue", HIDE="dailyHide", CLOSE="dailyClose", PAUSE_ACTION="dailyPause", STOP_ACTION="dailyStop";
  static final int CARD=81, ALERT=82;
  static SharedPreferences p(Context c){return c.getSharedPreferences("daily",0);}
- static int[] plan(Context c){return Schedule.parse(p(c).getString("plan","540,580,590,630,640,680"));}
+ static int[] plan(Context c){return Schedule.parse(p(c).getString("plan",Schedule.serialize(Schedule.defaultPlan())));}
  static int mode(Context c){return ReminderMode.read(p(c).getBoolean("enabled",false),p(c).getBoolean("paused",false));}
  static boolean enabled(Context c){return ReminderMode.canNotify(mode(c));}
  static long generation(Context c){return p(c).getLong("runGeneration",0);}

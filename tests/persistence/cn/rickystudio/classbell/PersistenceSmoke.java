@@ -22,6 +22,7 @@ public class PersistenceSmoke {
   ZoneId zone=ZoneId.systemDefault();LocalDate day=LocalDate.now(zone);
   Context ctx=new Context();SharedPreferences p=Daily.p(ctx),ui=ctx.getSharedPreferences("ui",0);
   String key=UsageStats.DAY+day,prefix=UsageStats.subjectPrefix(day);
+  eq(Schedule.serialize(Daily.plan(new Context())),"540,585,600,645,660,705");
   // Seed a normal pre-subject upgrade: existing daily total, old active anchor, preferences.
   long t=System.currentTimeMillis()-5000;
   p.edit().putString("plan","1,1439").putBoolean("enabled",true).putBoolean("paused",false)

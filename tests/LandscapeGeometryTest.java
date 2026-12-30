@@ -18,10 +18,10 @@ public final class LandscapeGeometryTest {
   }
   String main=read("src/cn/rickystudio/classbell/Main.java"),sheet=read("src/cn/rickystudio/classbell/AppSheet.java"),manifest=read("AndroidManifest.xml"),enter=read("res/anim/sheet_enter.xml"),exit=read("res/anim/sheet_exit.xml");
   check(main.contains("safeBottom+dp(DialGeometry.DOCK_BOTTOM)-shadowY")&&main.contains("landscape()?Math.max(safeLeft")&&main.contains("updateResponsiveContent()"),"dock vertical inset/charts responsive");
-  check(main.contains("directoryEpoch++")&&main.contains("token!=directoryEpoch")&&main.contains("changeDirectory(false)")&&main.contains("setDuration(165)")&&main.contains("setDuration(65)"),"cancel stale nested fade; no full blank");
+  check(main.contains("showSubjectDirectory()")&&main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",null,true)")&&main.contains("new AppSheet(this,\"选择课程\",list,\"取消\",null,true)"),"cancel stale nested fade; no full blank");
   check(sheet.contains("setWindowAnimations")&&sheet.contains("areAnimatorsEnabled()")&&enter.contains("duration=\"180\"")&&exit.contains("duration=\"160\""),"app-owned sheet in/out fades");
   check(manifest.contains("orientation|screenSize|screenLayout|smallestScreenSize")&&main.contains("onConfigurationChanged")&&main.contains("out.putInt(\"scroll\""),"retain state on orientation");
-  check(main.contains("v->selectLesson(selectedLesson)")&&!main.contains("v->editPlan(selectedLesson)")&&main.contains("pickSubject(model,slot,()->{SubjectStore.save(this,model);layout();})"),"lesson opens only subject picker");
+  check(main.contains("r.setOnClickListener(v->selectLesson(slot))")&&!main.contains("v->editPlan(selectedLesson)")&&main.contains("pickSubject(model,slot,()->{SubjectStore.save(this,model);layout();})"),"lesson opens only subject picker");
   String cfg=main.substring(main.indexOf("@Override public void onConfigurationChanged"),main.indexOf(" void setFrameParams"));
   check(!cfg.contains("Daily.")&&!cfg.contains("UsageStats.")&&!cfg.contains(".edit()"),"rotation never changes reminder/data");
   System.out.println("Landscape "+cases+" safe geometry cases; nested route, window animations and no-write rotation checked");

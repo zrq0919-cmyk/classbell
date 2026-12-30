@@ -11,15 +11,16 @@ final class AppSheet extends Dialog{
  final Main owner;
  final ScrollView scroll;
  final Button primary,secondary;
- final TextView error;
- AppSheet(Main c,String heading,View body,String cancel,String confirm){
-  super(c,c.night?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);owner=c;requestWindowFeature(Window.FEATURE_NO_TITLE);
+ final TextView error;final boolean courseList;
+ AppSheet(Main c,String heading,View body,String cancel,String confirm){this(c,heading,body,cancel,confirm,false);}
+ AppSheet(Main c,String heading,View body,String cancel,String confirm,boolean courseList){
+  super(c,c.night?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);owner=c;this.courseList=courseList;requestWindowFeature(Window.FEATURE_NO_TITLE);
   FrameLayout outer=new FrameLayout(c);outer.setPadding(c.dp(14),c.dp(7),c.dp(14),c.dp(12));outer.setBackgroundColor(Color.TRANSPARENT);
   LinearLayout panel=new LinearLayout(c);panel.setOrientation(1);panel.setBackground(c.rounded(c.cardColor,28));panel.setPadding(c.dp(20),c.dp(20),c.dp(20),c.dp(16));outer.addView(panel,new FrameLayout.LayoutParams(-1,-2));
   TextView title=c.simple(heading,24,c.fg);title.setTypeface(Typeface.create("sans-serif-medium",0));if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
   scroll=new ScrollView(c){
-   @Override protected void onMeasure(int w,int h){int cap=c.landscape()?Math.max(c.dp(48),c.viewportHeight()-c.safeTop-c.safeBottom-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(c.dp(48),available),MeasureSpec.AT_MOST));}
-  };scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=c.dp(16);panel.addView(scroll,bp);
+   @Override protected void onMeasure(int w,int h){int safe=Math.max(1,c.viewportHeight()-c.safeTop-c.safeBottom);int cap=courseList?c.dp(SheetGeometry.listCap(Math.round(safe/c.getResources().getDisplayMetrics().density))):c.landscape()?Math.max(c.dp(48),safe-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));}
+  };scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(courseList);if(courseList){scroll.setScrollbarFadingEnabled(true);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);}scroll.addView(body,new ScrollView.LayoutParams(-1,-2));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=c.dp(16);panel.addView(scroll,bp);
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
   LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(20);panel.addView(footer,fp);
   secondary=cancel==null?null:button(cancel,false);

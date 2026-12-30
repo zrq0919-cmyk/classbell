@@ -4,7 +4,8 @@ import java.time.*;
 import java.util.Arrays;
 
 final class Schedule {
- static final int IMMINENT=10;
+ static final int IMMINENT=10,DEFAULT_LESSON=45,DEFAULT_BREAK=15;
+ static int[] defaultPlan(){return generate(540,3,DEFAULT_LESSON,DEFAULT_BREAK);}
  static final int WAIT=-1, BEFORE=0, IN=1, BREAK=2, DONE=3;
  static final String[] NAMES={"即将上课","上课中","下课中","今日课程已结束"};
  static int[] parse(String line) {
