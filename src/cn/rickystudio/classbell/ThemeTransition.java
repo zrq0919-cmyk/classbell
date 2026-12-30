@@ -75,6 +75,6 @@ final class ThemeTransition {
   if(applyPending)try{apply();}catch(RuntimeException ignored){}
   if(owner.dock!=null){owner.dock.clearMaterialListener();owner.dock.showOptics(true);owner.dock.setCapturePaused(false);}
   if(cover!=null)try{cover.dismiss();}catch(RuntimeException ignored){}
-  cover=null;view=null;pending=null;owner.edgeBars();
+  cover=null;view=null;pending=null;owner.edgeBars();owner.queueLaunchThemeSync();
  }
 }

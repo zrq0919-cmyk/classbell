@@ -1,0 +1,11 @@
+<resources>
+    <color name="classbell_window_background">#101013</color>
+    <style name="ClassBellBase" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/classbell_window_background</item>
+        <item name="android:statusBarColor">@color/classbell_window_background</item>
+        <item name="android:navigationBarColor">@color/classbell_window_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

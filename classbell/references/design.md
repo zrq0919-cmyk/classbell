@@ -81,3 +81,6 @@ Ricky 验收 0.4.1 模拟蒙版后要求：右侧眨眼更像时钟，不随倾�
 WheelPicker 原生Canvas，以圆柱投影压缩上下相邻项，中央灰阶选中带、相邻渐淡，滚动无滚动条，有限惯性吸附/单击相邻档。AppSheet 使用独立限高 wheelFrame 而非 ScrollView 截取长控件，标题/动作固定，支持横竖/大字/键盘/TalkBack/减弱动画；中间预选仅内存，确认时 finishSelection 停止惯性定位。铃声 URI 由公开 RingtoneManager 读取、保留已存音源，查询受限才提供系统选择回退，不加自动试听。
 
 日常铃声音频：USAGE_ALARM / STREAM_ALARM，系统可合法播放且DND允许才启动；精确闹钟触发短时非导出 mediaPlayback服务，MediaPlayer prepareAsync，失败释放后原URI Ringtone后备，不把即时isPlaying=false当故障。临时焦点、至多4.6秒唤醒锁；完成/失焦/暂停/停止移除私有低重要度播放服务通知83（不触及实时81和普通82）。
+
+### 0.6.4
+ClassBellLaunch 以默认/values-night的ClassBellBase配窗口背景及初始系统栏，v31/night-v31系统Splash使用同色与原adaptive icon。Main先绘真实偏好背景，UiModeManager.setApplicationNightMode在波纹安全结束后同步，仅包级。明确全局YES/NO直接读，AUTO/CUSTOM跟随时清本包覆盖后比对有效配置，180ms有界回退；uiMode-only相同色不重建。包更新广播尽力提前同步，旧系统和首次尚未同步的系统启动窗边界如实说明。

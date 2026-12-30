@@ -12,11 +12,11 @@ import android.widget.*;
 
 public final class Main extends Activity {
  LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;
- Handler handler=new Handler(Looper.getMainLooper()); int ticks=0; String message="";
+ Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextSize(16);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=saved!=null&&saved.getBoolean("cumulativeUsage",false);previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");if(reopenDirectory&&page==0)showSubjectDirectory();});}
+ public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=saved!=null&&saved.getBoolean("cumulativeUsage",false);previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("cumulativeUsage",cumulativeUsage);out.putBoolean("directory",directorySheet!=null&&directorySheet.isShowing());out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
@@ -114,9 +114,22 @@ public final class Main extends Activity {
   ViewTreeObserver obs=incoming.getViewTreeObserver();if(obs.isAlive())obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){public boolean onPreDraw(){if(incoming.getViewTreeObserver().isAlive())incoming.getViewTreeObserver().removeOnPreDrawListener(this);incoming.postOnAnimation(play);return true;}});
   else incoming.postOnAnimation(play);
  }
- void applyThemeChoice(String choice){getSharedPreferences("ui",0).edit().putString("theme",choice).apply();layout();}
- boolean themeNight(String theme){return "dark".equals(theme)||"system".equals(theme)&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
- void requestTheme(int index){cancelTabFade();if(themeTransition==null)themeTransition=new ThemeTransition(this);themeTransition.request(new String[]{"system","light","dark"}[index],themeTouchX,themeTouchY);}
+ void applyThemeChoice(String choice){getSharedPreferences("ui",0).edit().putString("theme",LaunchTheme.normalized(choice)).apply();layout();if(themeTransition==null||!themeTransition.active)queueLaunchThemeSync();}
+ boolean themeNight(String theme){return ThemeMode.night(this,theme);}
+ void queueLaunchThemeSync(){handler.removeCallbacks(launchThemeSync);handler.post(launchThemeSync);}
+ void paintLaunchWindow(boolean dark){int color=LaunchTheme.color(dark);if(paintedWindow==color)return;paintedWindow=color;getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));}
+ void requestTheme(int index){
+  cancelTabFade();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}if(themeTransition==null)themeTransition=new ThemeTransition(this);else if(themeTransition.active)themeTransition.finishNow(true);
+  String requested=new String[]{"system","light","dark"}[index];final float x=themeTouchX,y=themeTouchY;
+  if(Build.VERSION.SDK_INT>=31&&index==0&&!ThemeMode.explicitSystem(this)&&!"system".equals(ThemeMode.choice(this))){
+   // The device may use automatic/custom global night mode. Clear only the app override,
+   // keep the old manually painted UI intact, then let the reveal capture its real frame.
+   followPending=()->{followPending=null;if(!isFinishing()&&!isDestroyed())themeTransition.request(requested,x,y);};
+   handler.removeCallbacks(launchThemeSync);ThemeMode.clearOverride(this);
+   handler.postDelayed(followPending,180);return;
+  }
+  themeTransition.request(requested,x,y);
+ }
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
   if(testing&&next!=1){Cue.stop(this);testing=false;}
@@ -167,7 +180,16 @@ public final class Main extends Activity {
   }
   if(usageChart!=null)setLinearParams(usageChart,wide?dp(g.chart):-1,-2,Gravity.CENTER_HORIZONTAL,dp(wide?8:38),0,0,0);
  }
- @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();if(frame!=null){frame.requestLayout();frame.post(()->{updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();});}}
+ @Override public void onConfigurationChanged(Configuration config){
+  int changed=lastConfig==null?0:lastConfig.diff(config);lastConfig=new Configuration(config);super.onConfigurationChanged(config);
+  int geometry=android.content.pm.ActivityInfo.CONFIG_ORIENTATION|android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE|android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE|android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT|android.content.pm.ActivityInfo.CONFIG_DENSITY;
+  if((changed&android.content.pm.ActivityInfo.CONFIG_UI_MODE)!=0&&(changed&geometry)==0){
+   // App-local splash synchronisation changes qualifiers but not the UI already painted by the reveal.
+   boolean next=themeNight(ThemeMode.choice(this));if(frame!=null&&next!=night){if(themeTransition!=null)themeTransition.finishNow(true);if(themeNight(ThemeMode.choice(this))!=night)layout();}
+   paintLaunchWindow(themeNight(ThemeMode.choice(this)));edgeBars();if(followPending!=null){handler.removeCallbacks(followPending);handler.post(followPending);}return;
+  }
+  if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();if(frame!=null){frame.requestLayout();frame.post(()->{updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();});}
+ }
  void setFrameParams(View v,FrameLayout.LayoutParams next){ViewGroup.LayoutParams generic=v.getLayoutParams();if(generic instanceof FrameLayout.LayoutParams){FrameLayout.LayoutParams old=(FrameLayout.LayoutParams)generic;if(old.width==next.width&&old.height==next.height&&old.gravity==next.gravity&&old.leftMargin==next.leftMargin&&old.topMargin==next.topMargin&&old.rightMargin==next.rightMargin&&old.bottomMargin==next.bottomMargin)return;}v.setLayoutParams(next);}
  void updateImmersiveLayout(){
   setContentInsets();updateResponsiveContent();int shade=night?0x000000:0xf2f2f7;int strong=0xb0000000|shade,soft=0x4a000000|shade,clear=shade;
@@ -181,7 +203,7 @@ public final class Main extends Activity {
   if(route!=null&&route.target!=page)route.request(page);
   boolean first=frame==null;int restore=restoredScroll>=0?restoredScroll:page==previousPage&&root!=null?root.getScrollY():0;restoredScroll=-1;
   String theme=getSharedPreferences("ui",0).getString("theme","system");night=themeNight(theme);
-  fg=night?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;muted=night?DockStyle.DARK_MUTED:DockStyle.LIGHT_MUTED;bg=night?0xff101013:0xfff2f2f7;accent=DockStyle.ACCENT;cardColor=night?0xff242428:0xffffffff;separator=night?0xff39393f:0xffe5e5ea;
+  fg=night?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;muted=night?DockStyle.DARK_MUTED:DockStyle.LIGHT_MUTED;bg=LaunchTheme.color(night);paintLaunchWindow(night);accent=DockStyle.ACCENT;cardColor=night?0xff242428:0xffffffff;separator=night?0xff39393f:0xffe5e5ea;
   edgeBars();
   if(first){
    frame=new FrameLayout(this);
@@ -256,7 +278,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.3";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.4";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -464,5 +486,5 @@ public final class Main extends Activity {
  String duration(long ms){return (ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";}
  final Runnable pulse=new Runnable(){public void run(){if(foreground){tick(++ticks%5==0);handler.postDelayed(this,400);}}};
  protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onPause(){if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

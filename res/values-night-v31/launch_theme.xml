@@ -1,0 +1,6 @@
+<resources>
+    <style name="ClassBellLaunch" parent="@style/ClassBellBase">
+        <item name="android:windowSplashScreenBackground">@color/classbell_window_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/launcher</item>
+    </style>
+</resources>
