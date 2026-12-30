@@ -16,7 +16,7 @@ public final class Main extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextSize(16);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);Cue.setup(this);Daily.setup(this);testing=Cue.p(this).getLong("start",0)>0&&Cue.p(this).getInt("phase",-1)<5;page=testing?1:saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>2)page=0;previousPage=page;route=new DockMotion.Route(page);layout();}
+ public void onCreate(Bundle saved){super.onCreate(saved);Cue.setup(this);Daily.setup(this);if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>2)page=0;previousPage=page;route=new DockMotion.Route(page);layout();}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
@@ -119,19 +119,13 @@ public final class Main extends Activity {
     int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();infoRow("第 "+(i/2+1)+" 节",format(schedule[i])+" – "+format(schedule[i+1]),null);}
    }
   }else{
-   section("声音与触感",null,null);card();
-   infoRow("铃声",Sound.title(this),v->chooseTone());line();infoRow("试听","播放",v->Sound.play(this,true));line();
-   TextView vol=text("音量  "+Daily.p(this).getInt("volume",70)+"%",16,fg,15);
-   SeekBar seek=new SeekBar(this);seek.setMax(100);seek.setProgress(Daily.p(this).getInt("volume",70));seek.setProgressTintList(android.content.res.ColorStateList.valueOf(DockStyle.ACCENT));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(DockStyle.ACCENT));seek.setContentDescription("应用铃声音量");box.addView(seek,new LinearLayout.LayoutParams(-1,dp(52)));
-   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int value,boolean user){vol.setText("音量  "+value+"%");if(user)Daily.p(Main.this).edit().putInt("volume",value).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
-   section("震动强度",null,null);segmented(new String[]{"关闭","弱","中","强"},Daily.p(this).getInt("vibration",2),i->{Daily.p(this).edit().putInt("vibration",i).apply();layout();},i->Sound.previewVibration(this,i));
+   section("上下课铃",null,null);card();
+   infoRow("上课铃",Sound.title(this,true),v->chooseTone(true));line();infoRow("下课铃",Sound.title(this,false),v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","日间","夜间"},"dark".equals(theme)?2:"light".equals(theme)?1:0,i->{getSharedPreferences("ui",0).edit().putString("theme",new String[]{"system","light","dark"}[i]).apply();layout();});
    section("系统胶囊",null,null);segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();});
-   View groupSpace=new View(this);content.addView(groupSpace,new LinearLayout.LayoutParams(1,dp(12)));card();infoRow("测试通知声音","系统设置",v->settings(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Cue.RING)));
-   line();infoRow("实时胶囊验证","5 分 10 秒",v->openProbe());
-   line();infoRow("胶囊兼容信息","查看",v->sheetInfo("胶囊兼容信息",Cue.diagnostic(this),"关闭"));
-   if(testing){line();title=text("准备就绪",17,fg,10);digits=text("05:10",32,fg,4);digits.setTypeface(Typeface.create("sans-serif-medium",0));digits.setFontFeatureSettings("tnum");details=text("",14,muted,3);start=button("停止本次提醒",12,v->toggleProbe());styleAction(start,true);}
-   section("关于",null,null);card();infoRow("开源许可证","GPL-3.0",v->showLicense());
+   View groupSpace=new View(this);content.addView(groupSpace,new LinearLayout.LayoutParams(1,dp(12)));card();infoRow("通知权限",enabled()?"已允许":"未允许",v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+   aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
+
   }
   box=content;
   if(first){
@@ -145,13 +139,23 @@ public final class Main extends Activity {
  }
  int dialogStyle(){return night?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;}
  String format(int m){return String.format(java.util.Locale.ROOT,"%02d:%02d",m/60,m%60);}
- void chooseTone(){
+ void chooseTone(boolean entering){
   Intent i=new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_NOTIFICATION).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,true);
-  String tone=Sound.tone(this);
+  String tone=Sound.tone(this,entering);
   i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,tone.isEmpty()?null:Uri.parse(tone));
-  try{startActivityForResult(i,47);}catch(RuntimeException ex){fallbackTone();}
+  try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){fallbackTone(entering);}
  }
- @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==47&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Daily.p(this).edit().putString("tone",uri==null?"":uri.toString()).apply();layout();}}
+ @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.5.5";}}
+ void aboutHeader(){
+  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
+  TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
+  FrameLayout tap=new FrameLayout(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,dp(48));tp.leftMargin=dp(8);row.addView(tap,tp);tap.setClickable(true);tap.setFocusable(true);tap.setContentDescription(ReleaseLink.badge(versionName())+"，查看 GitHub 最新版本");
+  TextView badge=simple(ReleaseLink.badge(versionName()),12,muted);badge.setPadding(dp(8),dp(4),dp(8),dp(4));badge.setGravity(Gravity.CENTER);badge.setBackground(rounded(night?0xff353535:0xffdedede,10));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);tap.addView(badge,bp);tap.setOnClickListener(v->openLatestRelease());
+ }
+ void openLatestRelease(){
+  try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseLink.URL)));}catch(ActivityNotFoundException|SecurityException unavailable){sheetInfo("版本", "无法打开 GitHub。\n"+ReleaseLink.URL,"关闭");}
+ }
  void showLicense(){
   String notice=readRaw(cn.rickystudio.classbell.probe.R.raw.opensource);String license=readRaw(cn.rickystudio.classbell.probe.R.raw.gpl3);
   sheetInfo("开源许可证",notice+"\n\n"+license,"关闭");
@@ -160,9 +164,9 @@ public final class Main extends Activity {
  LinearLayout sheetColumn(){LinearLayout col=new LinearLayout(this);col.setOrientation(1);return col;}
  void sheetInfo(String title,String body,String close){TextView text=simple(body,16,fg);new AppSheet(this,title,text,null,close).show();}
  Button controlButton(String value,boolean primary){Button button=new Button(this);button.setAllCaps(false);button.setText(value);button.setTextSize(16);styleAction(button,primary);return button;}
- void fallbackTone(){
-  LinearLayout form=sheetColumn();AppSheet d=new AppSheet(this,"铃声",form,"取消",null);
-  for(String title:new String[]{"使用默认铃声","关闭铃声"}){Button b=controlButton(title,false);form.addView(b,new LinearLayout.LayoutParams(-1,dp(52)));b.setOnClickListener(v->{Daily.p(this).edit().putString("tone",title.equals("关闭铃声")?"":Settings.System.DEFAULT_NOTIFICATION_URI.toString()).apply();d.dismiss();layout();});}
+ void fallbackTone(boolean entering){
+  LinearLayout form=sheetColumn();AppSheet d=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消",null);
+  for(String title:new String[]{"使用默认铃声","关闭铃声"}){Button b=controlButton(title,false);form.addView(b,new LinearLayout.LayoutParams(-1,dp(52)));b.setOnClickListener(v->{Sound.saveTone(this,entering,title.equals("关闭铃声")?"":Settings.System.DEFAULT_NOTIFICATION_URI.toString());d.dismiss();layout();});}
   d.show();
  }
  EditText numeric(String label,String value,boolean clock){

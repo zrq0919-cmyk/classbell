@@ -14,7 +14,7 @@ import android.animation.ValueAnimator;
 
 final class GlassDock extends FrameLayout{
  final ScrollView source;
- final FrameLayout lens;
+ final FrameLayout surface,lens;
  final FrameLayout[] planes=new FrameLayout[2];
  final ImageView[] images=new ImageView[2];
  final View[] tints=new View[2];
@@ -27,7 +27,7 @@ final class GlassDock extends FrameLayout{
  String shaderCode;
  ValueAnimator materialFade;
  View currentBody;
- final OnTab action; int activeTarget,pressedCell=-1; float cellPitch,lensWidth,downX,downY; boolean touching,dragging;
+ final OnTab action; int activeTarget,pressedCell=-1,shellEpoch; float cellPitch,lensWidth,downX,downY; boolean touching,dragging;
  boolean night,displayNight,paletteInitialized,lastPaletteDark;
  int selected,previous,accent,fg,muted;
  boolean capturePending=false,effectReady=false,dirty=true;
@@ -40,19 +40,20 @@ final class GlassDock extends FrameLayout{
  final Runnable capture=new Runnable(){public void run(){capturePending=false;refresh();}};
  GlassDock(Context c,ScrollView src,boolean dark,int selection,int from,int color,int main,int secondary,OnTab action){
   super(c);this.action=action;source=src;night=displayNight=dark;selected=selection;previous=from;accent=color;fg=main;muted=secondary;
-  setBackground(shape(dark?0xff2e3037:0xfff5f5f6,dp(31),0));
-  setElevation(dp(8));setClipChildren(false);setClipToPadding(false);
-  lens=new FrameLayout(c);lens.setBackground(shape(0xff000000,dp(31),0));lens.setClipToOutline(true);addView(lens,new LayoutParams(-1,-1));
+  // The stationary dock owns hit testing and backdrop coordinates. Only its entire rendered surface is scaled.
+  setElevation(dp(8));setOutlineProvider(null);setClipChildren(false);setClipToPadding(false);
+  surface=new FrameLayout(c);surface.setBackground(shape(dark?0xff2e3037:0xfff5f5f6,dp(31),0));surface.setElevation(dp(8));surface.setClipChildren(false);surface.setClipToPadding(false);addView(surface,new LayoutParams(-1,-1));surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{surface.setPivotX((r-l)/2f);surface.setPivotY((b-t)/2f);});
+  lens=new FrameLayout(c);lens.setBackground(shape(0xff000000,dp(31),0));lens.setClipToOutline(true);surface.addView(lens,new LayoutParams(-1,-1));
   for(int i=0;i<2;i++){
    planes[i]=new FrameLayout(c);planes[i].setVisibility(INVISIBLE);lens.addView(planes[i],new LayoutParams(-1,-1));
    images[i]=new ImageView(c);images[i].setScaleType(ImageView.ScaleType.FIT_XY);planes[i].addView(images[i],new LayoutParams(-1,-1));
    tints[i]=new View(c);planes[i].addView(tints[i],new LayoutParams(-1,-1));
   }
   lens.setBackground(shape(dark?0xff35373f:0xfff0f0f3,dp(31),0));
-  pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));addView(pill,new LayoutParams(0,0));
-  LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(dp(8),dp(4),dp(8),dp(4));addView(labels,new LayoutParams(-1,-1));
+  pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));surface.addView(pill,new LayoutParams(0,0));
+  LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(dp(8),dp(4),dp(8),dp(4));surface.addView(labels,new LayoutParams(-1,-1));
   for(int i=0;i<3;i++){final int idx=i;LinearLayout cell=new LinearLayout(c);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setFocusable(true);cell.setClickable(true);cell.setSelected(i==selection);
-   cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{pressCell(idx);releaseCell();selectTab(idx);});
+   cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{pressCell(idx);releaseCell();tapShell();selectTab(idx);});
    int textColor=i==selection?(night?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT):fg;Glyph glyph=new Glyph(c,i,i==selection?DockStyle.ACCENT:fg);glyphs[i]=glyph;cell.addView(glyph,new LinearLayout.LayoutParams(dp(28),dp(28)));
    TextView t=new TextView(c);texts[i]=t;t.setText(titles[i]);t.setTextSize(10);t.setTextColor(textColor);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setIncludeFontPadding(false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(1);cell.addView(t,lp);
   }
@@ -80,7 +81,7 @@ final class GlassDock extends FrameLayout{
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
    pill.setBackground(shape(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));
-   setBackground(shape(displayNight?0xff2e3037:0xfff5f5f6,dp(31),0));
+   surface.setBackground(shape(displayNight?0xff2e3037:0xfff5f5f6,dp(31),0));
    lens.setBackground(shape(displayNight?0xff35373f:0xfff0f0f3,dp(31),0));
   }
  }
@@ -107,6 +108,16 @@ final class GlassDock extends FrameLayout{
   if(ValueAnimator.areAnimatorsEnabled())cell.animate().scaleX(1).scaleY(1).setDuration(DockMotion.RELEASE_MS).setInterpolator(DockMotion::release).start();
   else{cell.setScaleX(1);cell.setScaleY(1);}
  }
+ void pressShell(){
+  ++shellEpoch;surface.animate().cancel();if(ValueAnimator.areAnimatorsEnabled())surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();else{surface.setScaleX(1);surface.setScaleY(1);}
+ }
+ void reboundShell(int token){if(token!=shellEpoch)return;surface.animate().scaleX(1).scaleY(1).setDuration(DockMotion.SHELL_RELEASE_MS).setInterpolator(DockMotion::shellRelease).start();}
+ void releaseShell(){
+  final int token=++shellEpoch;surface.animate().cancel();if(!ValueAnimator.areAnimatorsEnabled()){surface.setScaleX(1);surface.setScaleY(1);return;}
+  // A very quick tap is still guaranteed a visible whole-shell compression before rebound.
+  if(surface.getScaleX()>.96f)surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(45).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();else reboundShell(token);
+ }
+ void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
  void selectTab(int next){
   boolean changed=next!=selected;if(changed){selected=next;syncLabels();}travel(next);if(changed)action.select(next);
  }
@@ -114,7 +125,7 @@ final class GlassDock extends FrameLayout{
  @Override public boolean onTouchEvent(android.view.MotionEvent e){
   if(cellPitch<=0)return super.onTouchEvent(e);int kind=e.getActionMasked();
   if(kind==MotionEvent.ACTION_DOWN){
-   touching=true;dragging=false;downX=e.getX();downY=e.getY();activeTarget=DockMotion.hit(downX,getWidth(),3);pressCell(activeTarget);
+   touching=true;dragging=false;downX=e.getX();downY=e.getY();activeTarget=DockMotion.hit(downX,getWidth(),3);pressShell();pressCell(activeTarget);
    // Tap doesn't teleport the platter under the finger. It springs from its actual previous position on release.
    if(ValueAnimator.areAnimatorsEnabled()){pill.animate().cancel();pill.animate().scaleX(1.045f).scaleY(1.075f).alpha(1f).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
    return true;
@@ -124,9 +135,9 @@ final class GlassDock extends FrameLayout{
    if(dragging){float requested=e.getX()-dp(4)-lensWidth/2f;float max=cellPitch*2f;float clamped=Math.max(0,Math.min(requested,max));pill.setTranslationX(DockMotion.drag(requested,max,dp(12)));activeTarget=Math.max(0,Math.min(2,Math.round(clamped/cellPitch)));pressCell(activeTarget);}
    return true;
   }
-  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;releaseCell();travel(selected);return true;}
+  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;releaseShell();releaseCell();travel(selected);return true;}
   if(kind==MotionEvent.ACTION_UP&&touching){
-   touching=false;int next=dragging?activeTarget:DockMotion.hit(e.getX(),getWidth(),3);boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16);dragging=false;releaseCell();performClick();if(inside)selectTab(next);else travel(selected);return true;
+   touching=false;int next=dragging?activeTarget:DockMotion.hit(e.getX(),getWidth(),3);boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16);dragging=false;releaseShell();releaseCell();performClick();if(inside)selectTab(next);else travel(selected);return true;
   }return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}
@@ -228,7 +239,7 @@ final class GlassDock extends FrameLayout{
   if(observer!=null&&observer.isAlive())observer.removeOnPreDrawListener(preDraw);
   observer=null;removeCallbacks(capture);capturePending=false;dirty=true;priorGeometry=null;
   source.setOnScrollChangeListener(null);source.removeOnLayoutChangeListener(layoutChanged);watchBody(null);
-  pill.animate().cancel();for(View cell:cells)if(cell!=null){cell.animate().cancel();cell.setScaleX(1);cell.setScaleY(1);}pressedCell=-1;touching=dragging=false;
+  ++shellEpoch;surface.animate().cancel();surface.setScaleX(1);surface.setScaleY(1);pill.animate().cancel();for(View cell:cells)if(cell!=null){cell.animate().cancel();cell.setScaleX(1);cell.setScaleY(1);}pressedCell=-1;touching=dragging=false;
   super.onDetachedFromWindow();
  }
  final class Glyph extends View{

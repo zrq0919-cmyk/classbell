@@ -57,7 +57,7 @@ public final class Daily extends BroadcastReceiver {
     String title=st.phase==Schedule.DONE?"今日课程已结束":st.phase==Schedule.IN?"上课时间到了":"下课时间到了";
     Cue.nm(c).notify(ALERT,new Notification.Builder(c,RING).setContentTitle(title).setContentText("模拟课表")
     .setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell).setContentIntent(Cue.main(c)).setAutoCancel(true).setTimeoutAfter(st.phase==Schedule.DONE?60000:10000).build());
-    Sound.play(c,false);
+    Sound.play(c,false,BellTone.entering(st.phase));
     return true;
    }
   }catch(SecurityException ex){stop(c);}
