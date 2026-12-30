@@ -2,14 +2,15 @@
 name: classbell
 description: Maintain Ricky's native offline Android ClassBell simulated timetable app; use for course timers, ColorOS live notifications, UI and release updates.
 ---
-# 课铃 · 当前基准 0.5.6
+# 课铃 · 当前基准 0.5.7
 公开仓库：https://github.com/zrq0919-cmyk/classbell 。项目内 `classbell/` 为唯一权威 Skill；开始先核对最新 commit/tag，按需读下方 references。
 
 ## 不变约束
 - 只模拟课程时间，无课程内容。上午/下午/晚间课表可编辑，绝对时间不顺延。计时页播放/暂停、停止双钮；暂停/停止关闭全部提醒并归零，继续按当前真实时间恢复，不补响。
 - 上课铃、下课铃独立选择或关闭；最后一节结束用下课铃。迁移旧单铃声，保留已存音量和震动；已选非空铃声不被隐藏遗留零音量压灭；遵循系统音量/静音/勿扰。无额外试听/调节入口。
 - 原生 Android，目标一加 Turbo 6 ColorOS 17。仅公开 API、真实系统通知；不伪造流体云或强提醒。日常标准暂停/停止 Action 仅当前代次及阶段有效，厂商决定是否显示/着色、光效和紧凑布局；历史短测保留代码不显示入口。
-- 文字黑白灰、蓝 `#00A6F0` 仅图形和控件，底栏全壳弹性与独立双光学缓冲，避免闪烁旧文字；保留原图标，立即切页+90ms浅入场，不出现全空白帧。关于角标手动打开 GitHub 最新 Release。
+- 统计只计真实启用有效计时窗口（包含课间，暂停/停止/跨夜待机不计），本地日账，不虚构历史、不联网；时钟/重启不确定间隔不倒填。
+- 文字黑白灰、蓝 `#00A6F0` 仅图形和控件，左三项（课表／设置／统计）玻璃胶囊与右同高圆形计时（带字），两块独立全壳回弹及双光学缓冲，避免闪烁旧文字；透明系统栏全屏沉浸，正文安全区内边距、短主题渐隐；保留原图标，立即切页+90ms浅入场，不出现全空白帧。关于角标手动打开 GitHub 最新 Release。
 
 ## 开发与交付
 1. 读 [requirements](references/requirements.md)、[design](references/design.md) 中与任务相关段落；不要无关重构。

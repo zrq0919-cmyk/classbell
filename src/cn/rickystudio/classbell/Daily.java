@@ -28,17 +28,17 @@ public final class Daily extends BroadcastReceiver {
  static SharedPreferences.Editor suspend(Context c){return p(c).edit().putBoolean("enabled",false).putLong("runGeneration",generation(c)+1).remove("hiddenEdge").remove("scheduled");}
  static void pause(Context c){
   if(!enabled(c))return;
-  suspend(c).putBoolean("paused",true).remove("pauseSeconds").remove("pausePhase").commit();cancelCurrent(c);
+  SharedPreferences.Editor edit=suspend(c).putBoolean("paused",true).remove("pauseSeconds").remove("pausePhase");UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c);
  }
- static void stop(Context c){suspend(c).putBoolean("paused",false).remove("pauseSeconds").remove("pausePhase").commit();cancelCurrent(c);}
+ static void stop(Context c){SharedPreferences.Editor edit=suspend(c).putBoolean("paused",false).remove("pauseSeconds").remove("pausePhase");UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c);}
  static void activate(Context c){
   Cue.stop(c);long now=System.currentTimeMillis();
-  p(c).edit().putBoolean("enabled",true).putBoolean("paused",false).putLong("runGeneration",generation(c)+1).putLong("activeSince",now).remove("pauseSeconds").remove("pausePhase").remove("lastRing").remove("hiddenEdge").remove("scheduled").commit();sync(c,0);
+  SharedPreferences.Editor edit=p(c).edit().putBoolean("enabled",true).putBoolean("paused",false).putLong("runGeneration",generation(c)+1).putLong("activeSince",now).remove("pauseSeconds").remove("pausePhase").remove("lastRing").remove("hiddenEdge").remove("scheduled");UsageStats.stage(c,edit,true,plan(c));edit.commit();sync(c,0);
  }
  static boolean sync(Context c,long expected){
-  if(!enabled(c))return false;
+  if(!enabled(c)){UsageStats.checkpoint(c);return false;}
   if(!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled()){stop(c);return false;}
-  Schedule.State st=state(c);long now=System.currentTimeMillis();
+  UsageStats.checkpoint(c);Schedule.State st=state(c);long now=System.currentTimeMillis();
   long candidate=expected>0?expected:p(c).getLong("scheduled",0);
   try{
    Cue.alarm(c).setAlarmClock(new AlarmManager.AlarmClockInfo(st.next,Cue.main(c)),pi(c,EVENT,st.next));

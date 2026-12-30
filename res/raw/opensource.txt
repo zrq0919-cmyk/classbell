@@ -1,4 +1,4 @@
-ClassBell 0.5.6 — GPL-3.0
+ClassBell 0.5.7 — GPL-3.0
 Bottom navigation and pill optics adapted from chen08209/prism_ui
 Source: https://github.com/chen08209/prism_ui/tree/c661c8040033daac613f12e8bedae0f4d061e69f
 FlClash upstream: https://github.com/chen08209/FlClash/tree/3bd22c49e67c1ae805a6278d102bd317435ad844
