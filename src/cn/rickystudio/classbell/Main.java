@@ -11,13 +11,13 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
- LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;long usageSecond=-1;boolean directoryOpen;LinearLayout usageLegend;TextView usageTotal;String legendKey="";
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;long usageSecond=-1;boolean directoryOpen;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int directoryEpoch;boolean directoryTransition;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();
  Handler handler=new Handler(Looper.getMainLooper()); int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextSize(16);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;directoryOpen=saved!=null&&page==0&&saved.getBoolean("directory");previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->android.util.Log.i("ClassBellStartup","window posted first frame"));}
- @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("directory",directoryOpen);}
+ public void onCreate(Bundle saved){super.onCreate(saved);android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;directoryOpen=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->android.util.Log.i("ClassBellStartup","window posted first frame"));}
+ @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("directory",directoryOpen);out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
  void section(String label,String action,View.OnClickListener click){
@@ -75,13 +75,15 @@ public final class Main extends Activity {
   });
  }
  void switchPage(int next){
-  if(route==null)route=new DockMotion.Route(page);int token=route.request(next);View old=content;
+  directoryEpoch++;directoryTransition=false;if(route==null)route=new DockMotion.Route(page);int token=route.request(next);View old=content;
   if(old!=null)old.animate().cancel();
-  if(next==page){if(next==0&&directoryOpen){directoryOpen=false;layout();}if(old!=null)old.setAlpha(1f);if(dock!=null)dock.requestBackdrop();return;}
+  if(next==page){if(next==0&&directoryOpen){changeDirectory(false);return;}if(old!=null)old.setAlpha(1f);if(dock!=null)dock.requestBackdrop();return;}
   boolean animate=old!=null&&DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground);
-  // Keep the last real frame visible until the synchronous destination is ready. No fully faded empty frame.
-  commitPage(next);View incoming=content;
-  if(animate&&incoming!=null){incoming.setAlpha(DockMotion.ENTER_ALPHA);incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(route.accepts(token,next)&&incoming==content)dock.requestBackdrop();}).start();}
+  // A brief visible fade-through, never a fully blank frame; only the newest tap commits.
+  Runnable commit=()->{if(!route.accepts(token,next))return;commitPage(next);View incoming=content;
+   if(animate&&incoming!=null){incoming.setAlpha(DockMotion.ENTER_ALPHA);incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(route.accepts(token,next)&&incoming==content)dock.requestBackdrop();}).start();}
+  };
+  if(animate)old.animate().alpha(DockMotion.ENTER_ALPHA).setDuration(DockMotion.OUT_MS).withEndAction(commit).start();else commit.run();
  }
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
@@ -101,18 +103,42 @@ public final class Main extends Activity {
   if(!insetsKnown||safeLeft!=l||safeTop!=t||safeRight!=r||safeBottom!=b){insetsKnown=true;safeLeft=l;safeTop=t;safeRight=r;safeBottom=b;updateImmersiveLayout();}
  }
  View makeShade(){View v=new View(this);v.setClickable(false);v.setFocusable(false);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return v;}
- void setContentInsets(){if(content!=null)content.setPadding(safeLeft+dp(DialGeometry.PADDING_HORIZONTAL),safeTop+dp(DialGeometry.PADDING_TOP),safeRight+dp(DialGeometry.PADDING_HORIZONTAL),safeBottom+dp(DialGeometry.PADDING_BOTTOM));}
+ boolean landscape(){return getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
+ int viewportWidth(){return frame!=null&&frame.getWidth()>0?frame.getWidth():getResources().getDisplayMetrics().widthPixels;}
+ int viewportHeight(){return frame!=null&&frame.getHeight()>0?frame.getHeight():getResources().getDisplayMetrics().heightPixels;}
+ LandscapeGeometry.Layout landscapeLayout(){float density=getResources().getDisplayMetrics().density;return LandscapeGeometry.compute(Math.round(viewportWidth()/density),Math.round(viewportHeight()/density),(int)Math.ceil(safeLeft/density),(int)Math.ceil(safeTop/density),(int)Math.ceil(safeRight/density),(int)Math.ceil(safeBottom/density));}
+ void setContentInsets(){if(content==null)return;LandscapeGeometry.Layout geo=landscape()?landscapeLayout():null;int l=safeLeft+dp(DialGeometry.PADDING_HORIZONTAL),t=safeTop+dp(DialGeometry.PADDING_TOP),r=geo!=null?dp(DialGeometry.PADDING_HORIZONTAL):safeRight+dp(DialGeometry.PADDING_HORIZONTAL),b=safeBottom+dp(geo!=null?LandscapeGeometry.VERTICAL_PAD+geo.extraBottom:DialGeometry.PADDING_BOTTOM);
+  if(content.getPaddingLeft()!=l||content.getPaddingTop()!=t||content.getPaddingRight()!=r||content.getPaddingBottom()!=b)content.setPadding(l,t,r,b);
+  if(content.getParent()==root){int width=geo==null?-1:Math.min(viewportWidth()-safeRight,safeLeft+dp(geo.pane));setFrameParams(content,new ScrollView.LayoutParams(width,-2,Gravity.LEFT|Gravity.TOP));}
+ }
+ void setLinearParams(View v,int width,int height,int gravity,int top,int bottom,int right,float weight){
+  if(v==null)return;ViewGroup.LayoutParams raw=v.getLayoutParams();if(raw instanceof LinearLayout.LayoutParams){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)raw;if(lp.width==width&&lp.height==height&&lp.gravity==gravity&&lp.topMargin==top&&lp.bottomMargin==bottom&&lp.rightMargin==right&&lp.weight==weight)return;}
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height,weight);lp.gravity=gravity;lp.topMargin=top;lp.bottomMargin=bottom;lp.rightMargin=right;v.setLayoutParams(lp);
+ }
+ void updateResponsiveContent(){
+  boolean wide=landscape();LandscapeGeometry.Layout g=wide?landscapeLayout():null;
+  if(clockFace!=null&&timerControls!=null&&playControl!=null&&stopControl!=null){
+   int boxSize=wide?dp(g.button+2*PlayControl.SHADOW_PAD):dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
+   setLinearParams(clockFace,wide?dp(g.dial):-1,wide?dp(g.dial):-2,Gravity.CENTER_HORIZONTAL,dp(wide?LandscapeGeometry.DIAL_TOP:DialGeometry.DIAL_TOP),0,0,0);
+   setLinearParams(timerSpace,1,dp(wide?g.gap:DialGeometry.MIN_SPACE),-1,0,0,0,1);
+   setLinearParams(timerControls,-1,wide?boxSize:dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD),-1,0,dp(wide?0:DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD),0,0);
+   setLinearParams(playControl,boxSize,boxSize,-1,0,0,dp(DialGeometry.CONTROL_GAP-2*PlayControl.SHADOW_PAD),0);
+   setLinearParams(stopControl,boxSize,boxSize,-1,0,0,0,0);
+  }
+  if(usageChart!=null)setLinearParams(usageChart,wide?dp(g.chart):-1,-2,Gravity.CENTER_HORIZONTAL,dp(wide?8:38),0,0,0);
+ }
+ @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);if(frame!=null){frame.requestLayout();frame.post(()->{updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();});}}
  void setFrameParams(View v,FrameLayout.LayoutParams next){ViewGroup.LayoutParams generic=v.getLayoutParams();if(generic instanceof FrameLayout.LayoutParams){FrameLayout.LayoutParams old=(FrameLayout.LayoutParams)generic;if(old.width==next.width&&old.height==next.height&&old.gravity==next.gravity&&old.leftMargin==next.leftMargin&&old.topMargin==next.topMargin&&old.rightMargin==next.rightMargin&&old.bottomMargin==next.bottomMargin)return;}v.setLayoutParams(next);}
  void updateImmersiveLayout(){
-  setContentInsets();int shade=night?0x000000:0xf2f2f7;int strong=0xb0000000|shade,soft=0x4a000000|shade,clear=shade;
+  setContentInsets();updateResponsiveContent();int shade=night?0x000000:0xf2f2f7;int strong=0xb0000000|shade,soft=0x4a000000|shade,clear=shade;
   if(topShade!=null){topShade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{strong,soft,clear}));FrameLayout.LayoutParams t=new FrameLayout.LayoutParams(-1,safeTop>0?safeTop+dp(ImmersiveGeometry.TOP_FADE):0,Gravity.TOP);setFrameParams(topShade,t);}
   if(bottomShade!=null){bottomShade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{strong,soft,clear}));FrameLayout.LayoutParams b=new FrameLayout.LayoutParams(-1,safeBottom>0?safeBottom+dp(ImmersiveGeometry.BOTTOM_FADE):0,Gravity.BOTTOM);setFrameParams(bottomShade,b);}
-  if(dock!=null&&frame!=null){int width=frame.getWidth()>0?frame.getWidth():getResources().getDisplayMetrics().widthPixels;float density=getResources().getDisplayMetrics().density;int available=Math.max(1,width-safeLeft-safeRight);int dockW=Math.min(available,dp(ImmersiveGeometry.dockWidth(Math.round(width/density),(int)Math.ceil(safeLeft/density),(int)Math.ceil(safeRight/density))));int shadowX=Math.min(dp(SplitDock.SHADOW_PAD),Math.max(0,(available-dockW)/2)),shadowY=dp(SplitDock.SHADOW_PAD);dock.setShadowPadding(shadowX,shadowY);int outerWidth=dockW+2*shadowX;FrameLayout.LayoutParams d=new FrameLayout.LayoutParams(outerWidth,dp(ImmersiveGeometry.HEIGHT)+2*shadowY,Gravity.BOTTOM|Gravity.LEFT);d.leftMargin=safeLeft+(available-outerWidth)/2;d.bottomMargin=safeBottom+dp(DialGeometry.DOCK_BOTTOM)-shadowY;setFrameParams(dock,d);dock.requestBackdrop();}
+  if(dock!=null&&frame!=null){int width=frame.getWidth()>0?frame.getWidth():getResources().getDisplayMetrics().widthPixels;float density=getResources().getDisplayMetrics().density;int available=Math.max(1,width-safeLeft-safeRight);int dockW=Math.min(available,dp(ImmersiveGeometry.dockWidth(Math.round(width/density),(int)Math.ceil(safeLeft/density),(int)Math.ceil(safeRight/density))));int shadowX=Math.min(dp(SplitDock.SHADOW_PAD),Math.max(0,(available-dockW)/2)),shadowY=dp(SplitDock.SHADOW_PAD);dock.setShadowPadding(shadowX,shadowY);int outerWidth=dockW+2*shadowX;FrameLayout.LayoutParams d=new FrameLayout.LayoutParams(outerWidth,dp(ImmersiveGeometry.HEIGHT)+2*shadowY,Gravity.BOTTOM|Gravity.LEFT);d.leftMargin=landscape()?Math.max(safeLeft,safeLeft+available-dockW-Math.max(dp(LandscapeGeometry.SIDE_MARGIN),shadowX)-shadowX):safeLeft+(available-outerWidth)/2;d.bottomMargin=safeBottom+dp(DialGeometry.DOCK_BOTTOM)-shadowY;setFrameParams(dock,d);dock.requestBackdrop();}
  }
  void layout(){
   // A settings-triggered rebuild cancels a not-yet-committed navigation, never revives a stale route.
   if(route!=null&&route.target!=page)route.request(page);
-  boolean first=frame==null;int restore=page==previousPage&&root!=null?root.getScrollY():0;
+  boolean first=frame==null;int restore=restoredScroll>=0?restoredScroll:page==previousPage&&root!=null?root.getScrollY():0;restoredScroll=-1;
   String theme=getSharedPreferences("ui",0).getString("theme","system");night="dark".equals(theme)||"system".equals(theme)&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
   fg=night?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;muted=night?DockStyle.DARK_MUTED:DockStyle.LIGHT_MUTED;bg=night?0xff101013:0xfff2f2f7;accent=DockStyle.ACCENT;cardColor=night?0xff242428:0xffffffff;separator=night?0xff39393f:0xffe5e5ea;
   edgeBars();
@@ -122,18 +148,18 @@ public final class Main extends Activity {
    topShade=makeShade();bottomShade=makeShade();frame.addView(topShade,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));frame.addView(bottomShade,new FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM));
    setContentView(frame);frame.post(this::edgeBars);
    frame.setOnApplyWindowInsetsListener((v,i)->{applySafeInsets(i);return i;});
-   frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)updateImmersiveLayout();});frame.requestApplyInsets();
+   frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();}});frame.requestApplyInsets();
   }else{if(content!=null)content.animate().cancel();if(clockFace!=null)clockFace.setRunning(false);root.removeAllViews();}
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";
+  title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
    clockFace=new ClockFace(this,night,fg,muted);LinearLayout.LayoutParams dial=new LinearLayout.LayoutParams(-1,-2);dial.gravity=Gravity.CENTER_HORIZONTAL;dial.topMargin=dp(DialGeometry.DIAL_TOP);content.addView(clockFace,dial);
-   View space=new View(this);content.addView(space,new LinearLayout.LayoutParams(1,dp(DialGeometry.MIN_SPACE),1));
-   LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setClipChildren(false);controls.setClipToPadding(false);LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-1,dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD));ctl.bottomMargin=dp(DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD);content.addView(controls,ctl);
+   View space=new View(this);timerSpace=space;content.addView(space,new LinearLayout.LayoutParams(1,dp(DialGeometry.MIN_SPACE),1));
+   LinearLayout controls=new LinearLayout(this);timerControls=controls;controls.setGravity(Gravity.CENTER);controls.setClipChildren(false);controls.setClipToPadding(false);LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-1,dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD));ctl.bottomMargin=dp(DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD);content.addView(controls,ctl);
    playControl=new PlayControl(this,night,false);stopControl=new PlayControl(this,night,true);int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
    LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(boxSize,boxSize);left.rightMargin=dp(DialGeometry.CONTROL_GAP-2*PlayControl.SHADOW_PAD);controls.addView(playControl,left);controls.addView(stopControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());stopControl.setOnClickListener(v->stopDaily());
 
@@ -142,11 +168,11 @@ public final class Main extends Activity {
   }else if(page==0&&directoryOpen){
    directoryPage();
   }else if(page==0){
-   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->{directoryOpen=true;root.scrollTo(0,0);layout();});
+   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->changeDirectory(true));
    for(int block=0;block<3;block++){
     section(Schedule.BLOCK_NAMES[block]+" · "+counts[block]+" 节",null,null);card();
     if(counts[block]==0){TextView empty=text("无课程",15,muted,5);empty.setPadding(0,0,0,dp(5));continue;}
-    int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;infoRow("第 "+(i/2+1)+" 节"+(subjects!=null&&!slots[i/2].isEmpty()?" · "+subjects.name(slots[i/2]):""),format(schedule[i])+" – "+format(schedule[i+1]),v->editPlan(selectedLesson));}
+    int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;infoRow("第 "+(i/2+1)+" 节"+(subjects!=null&&!slots[i/2].isEmpty()?" · "+subjects.name(slots[i/2]):""),format(schedule[i])+" – "+format(schedule[i+1]),v->selectLesson(selectedLesson));}
    }
   }else{
    section("上下课铃",null,null);compactCard();
@@ -176,7 +202,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){fallbackTone(entering);}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.5.8";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.5.9";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -226,9 +252,16 @@ public final class Main extends Activity {
    try{int h=Integer.parseInt(hh.getText().toString()),m=Integer.parseInt(mm.getText().toString());if(h<0||h>23||m<0||m>59)throw new IllegalArgumentException();selected.value(h*60+m);dialog.dismiss();}catch(RuntimeException ex){dialog.error("请输入有效的 24 小时时间");}
   });dialog.show();
  }
- @Override public void onBackPressed(){if(page==0&&directoryOpen){directoryOpen=false;root.scrollTo(0,0);layout();}else super.onBackPressed();}
+ void changeDirectory(boolean opening){
+  final int token=++directoryEpoch;View outgoing=content;if(outgoing!=null)outgoing.animate().cancel();
+  if(directoryOpen==opening){directoryTransition=false;if(outgoing!=null)outgoing.setAlpha(1f);return;}
+  boolean animate=outgoing!=null&&foreground&&android.animation.ValueAnimator.areAnimatorsEnabled();
+  Runnable commit=()->{if(token!=directoryEpoch||page!=0)return;directoryTransition=false;directoryOpen=opening;root.scrollTo(0,0);layout();View incoming=content;if(animate){incoming.setAlpha(.80f);incoming.animate().alpha(1f).setDuration(165).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(incoming==content&&dock!=null)dock.requestBackdrop();}).start();}};
+  if(!animate){commit.run();return;}directoryTransition=true;outgoing.animate().alpha(.80f).setDuration(65).withEndAction(commit).start();
+ }
+ @Override public void onBackPressed(){if(page==0&&(directoryOpen||directoryTransition)){changeDirectory(false);}else super.onBackPressed();}
  void directoryPage(){
-  box=content;section("选课","返回课表",v->{directoryOpen=false;root.scrollTo(0,0);layout();});
+  box=content;section("选课","返回课表",v->changeDirectory(false));
   SubjectModel subjects=SubjectStore.readSafely(this);compactCard();
   if(subjects==null){infoRow("课程目录不可读","原记录已保留",null);return;}
   infoRow("添加课程","＋",v->subjectEditor(null));if(!subjects.active().isEmpty())line();
@@ -244,6 +277,12 @@ public final class Main extends Activity {
    archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的学习时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();layout();});confirm.show();});
   }
   sheet.primary.setOnClickListener(v->{try{SubjectModel latest=SubjectStore.read(this);if(id==null)latest.add(input.getText().toString());else latest.rename(id,input.getText().toString());SubjectStore.save(this,latest);sheet.dismiss();layout();}catch(RuntimeException e){sheet.error(e.getMessage()==null?"无法保存":e.getMessage());}});sheet.show();
+ }
+ void selectLesson(int slot){
+  SubjectModel model=SubjectStore.readSafely(this);int count=Daily.plan(this).length/2;
+  if(model==null){sheetInfo("选择课程","课程目录不可读，原记录已保留。","关闭");return;}
+  if(slot<0||slot>=count)return;
+  pickSubject(model,slot,()->{SubjectStore.save(this,model);layout();});
  }
  void pickSubject(SubjectModel subjects,int slot,Runnable done){
   LinearLayout list=sheetColumn();AppSheet sheet=new AppSheet(this,"选择课程",list,"取消",null);
@@ -363,5 +402,5 @@ public final class Main extends Activity {
  String duration(long ms){return (ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";}
  final Runnable pulse=new Runnable(){public void run(){if(foreground){tick(++ticks%5==0);handler.postDelayed(this,400);}}};
  protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onPause(){directoryEpoch++;directoryTransition=false;UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

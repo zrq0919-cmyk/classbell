@@ -18,7 +18,7 @@ final class AppSheet extends Dialog{
   LinearLayout panel=new LinearLayout(c);panel.setOrientation(1);panel.setBackground(c.rounded(c.cardColor,28));panel.setPadding(c.dp(20),c.dp(20),c.dp(20),c.dp(16));outer.addView(panel,new FrameLayout.LayoutParams(-1,-2));
   TextView title=c.simple(heading,24,c.fg);title.setTypeface(Typeface.create("sans-serif-medium",0));if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
   scroll=new ScrollView(c){
-   @Override protected void onMeasure(int w,int h){int cap=Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(c.dp(48),available),MeasureSpec.AT_MOST));}
+   @Override protected void onMeasure(int w,int h){int cap=c.landscape()?Math.max(c.dp(48),c.viewportHeight()-c.safeTop-c.safeBottom-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(c.dp(48),available),MeasureSpec.AT_MOST));}
   };scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=c.dp(16);panel.addView(scroll,bp);
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
   LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(20);panel.addView(footer,fp);
@@ -27,12 +27,14 @@ final class AppSheet extends Dialog{
   primary=confirm==null?null:button(confirm,true);
   if(primary!=null){LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,c.dp(53),1);if(secondary!=null)pp.leftMargin=c.dp(6);footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());}
   setContentView(outer);setCanceledOnTouchOutside(true);
-  Window window=getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.48f);window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+  Window window=getWindow();if(window!=null){window.setWindowAnimations(android.animation.ValueAnimator.areAnimatorsEnabled()?cn.rickystudio.classbell.probe.R.style.ClassBellSheetAnimation:0);window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.48f);window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
   panel.setFocusableInTouchMode(true);panel.requestFocus();
  }
  Button button(String label,boolean primary){
   Button b=new Button(owner);b.setText(label);b.setAllCaps(false);b.setTextSize(16);owner.styleAction(b,primary);if(!primary)b.setTextColor(owner.fg);return b;
  }
  void error(String message){error.setText(message);error.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);}
- @Override public void show(){super.show();Window w=getWindow();if(w!=null)w.setLayout(Math.min(owner.getResources().getDisplayMetrics().widthPixels,owner.dp(560)),-2);}
+ void reflow(){Window w=getWindow();if(w!=null){boolean wide=owner.landscape();w.setGravity(Gravity.BOTTOM|(wide?Gravity.LEFT:Gravity.CENTER_HORIZONTAL));int width=wide?owner.dp(owner.landscapeLayout().pane):owner.getResources().getDisplayMetrics().widthPixels;int target=Math.max(owner.dp(150),Math.min(width,owner.dp(560)));WindowManager.LayoutParams lp=w.getAttributes();if(lp.width!=target||lp.height!=-2)w.setLayout(target,-2);scroll.requestLayout();}}
+ @Override public void show(){super.show();owner.openSheets.add(this);reflow();}
+ @Override protected void onStop(){owner.openSheets.remove(this);super.onStop();}
 }

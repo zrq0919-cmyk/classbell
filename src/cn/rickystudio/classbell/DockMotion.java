@@ -1,8 +1,8 @@
 package cn.rickystudio.classbell;
 /** Timing fitted to user's 60fps ColorOS Clock reference: physical press and brief fade-through. */
 final class DockMotion {
- static final int PRESS_MS=80,RELEASE_MS=220,TRAVEL_MS=285,OUT_MS=0,IN_MS=90;
- static final float ENTER_ALPHA=.84f;
+ static final int PRESS_MS=80,RELEASE_MS=220,TRAVEL_MS=285,OUT_MS=70,IN_MS=130;
+ static final float ENTER_ALPHA=.45f;
  static final float PRESS_SCALE=.95f,SHELL_PRESS_X=.935f,SHELL_PRESS_Y=.90f;
  static final int SHELL_RELEASE_MS=240;
  static float spring(float t){if(t<=0)return 0;if(t>=1)return 1;double z=.78,k=Math.sqrt(1-z*z),x=t*9.2;return (float)(1-Math.exp(-z*x)*(Math.cos(k*x)+z/k*Math.sin(k*x)));}
