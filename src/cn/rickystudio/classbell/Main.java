@@ -235,13 +235,28 @@ public final class Main extends Activity {
  int dialogStyle(){return night?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;}
  String format(int m){return String.format(java.util.Locale.ROOT,"%02d:%02d",m/60,m%60);}
  void chooseTone(boolean entering){
+  java.util.LinkedHashMap<String,String> tones=new java.util.LinkedHashMap<>();
+  String current=Sound.tone(this,entering),fallback=Settings.System.DEFAULT_NOTIFICATION_URI.toString();tones.put(fallback,"默认通知铃声");tones.put(Settings.System.DEFAULT_ALARM_ALERT_URI.toString(),"默认闹钟铃声");tones.put("","关闭铃声");
+  boolean available=false;
+  android.database.Cursor cursor=null;
+  try{android.media.RingtoneManager manager=new android.media.RingtoneManager(this);manager.setType(android.media.RingtoneManager.TYPE_NOTIFICATION|android.media.RingtoneManager.TYPE_ALARM);cursor=manager.getCursor();
+   if(cursor!=null)for(int n=0;n<cursor.getCount();n++){if(!cursor.moveToPosition(n))continue;String name=cursor.getString(android.media.RingtoneManager.TITLE_COLUMN_INDEX);Uri uri=manager.getRingtoneUri(n);if(uri!=null&&name!=null&&!name.trim().isEmpty()){tones.putIfAbsent(uri.toString(),name);available=true;}}
+  }catch(RuntimeException ignored){}finally{if(cursor!=null)try{cursor.close();}catch(RuntimeException ignored){}}
+  if(!tones.containsKey(current))tones.put(current,Sound.title(this,entering));
+  java.util.List<String> keys=new java.util.ArrayList<>(tones.keySet()),labels=new java.util.ArrayList<>(tones.values());LinearLayout form=sheetColumn();
+  WheelPicker wheel=wheel(labels,keys.indexOf(current),entering?"上课铃":"下课铃");form.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));
+  AppSheet dialog=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消","确定",false,true);
+  // Preserve the official picker only as a recovery path if a device cannot enumerate its sounds.
+  if(!available){Button system=controlButton("系统铃声",false);form.addView(system,new LinearLayout.LayoutParams(-1,dp(46)));system.setOnClickListener(v->{dialog.dismiss();systemTonePicker(entering);});}
+  dialog.primary.setOnClickListener(v->{int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;Sound.saveTone(this,entering,keys.get(choice));dialog.dismiss();layout();});dialog.show();
+ }
+ void systemTonePicker(boolean entering){
   Intent i=new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_NOTIFICATION).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,true);
-  String tone=Sound.tone(this,entering);
-  i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,tone.isEmpty()?null:Uri.parse(tone));
-  try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){fallbackTone(entering);}
+  String tone=Sound.tone(this,entering);i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,tone.isEmpty()?null:Uri.parse(tone));
+  try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.2";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.3";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -259,59 +274,49 @@ public final class Main extends Activity {
  LinearLayout sheetColumn(){LinearLayout col=new LinearLayout(this);col.setOrientation(1);return col;}
  void sheetInfo(String title,String body,String close){TextView text=simple(body,16,fg);new AppSheet(this,title,text,null,close).show();}
  Button controlButton(String value,boolean primary){Button button=new Button(this);button.setAllCaps(false);button.setText(value);button.setTextSize(16);styleAction(button,primary);return button;}
- void fallbackTone(boolean entering){
-  LinearLayout form=sheetColumn();AppSheet d=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消",null);
-  for(String title:new String[]{"使用默认铃声","关闭铃声"}){Button b=controlButton(title,false);form.addView(b,new LinearLayout.LayoutParams(-1,dp(52)));b.setOnClickListener(v->{Sound.saveTone(this,entering,title.equals("关闭铃声")?"":Settings.System.DEFAULT_NOTIFICATION_URI.toString());d.dismiss();layout();});}
-  d.show();
+ WheelPicker wheel(java.util.List<String> values,int selected,String label){
+  WheelPicker picker=new WheelPicker(this,night,fg,muted,values,selected,null);picker.setAccessibilityLabel(label);return picker;
  }
- EditText numeric(String label,String value,boolean clock){
-  EditText t=new EditText(this);t.setSingleLine(true);t.setTextSize(clock?26:18);t.setTextColor(fg);t.setHintTextColor(muted);t.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);t.setSelectAllOnFocus(true);t.setText(value);t.setGravity(Gravity.CENTER);t.setContentDescription(label);t.setPadding(dp(12),0,dp(12),0);t.setBackground(rounded(night?0xff37373e:0xffeef0f5,14));t.setHighlightColor(0x6000a6f0);
-  if(android.os.Build.VERSION.SDK_INT>=29){android.graphics.drawable.Drawable cursor=t.getTextCursorDrawable();if(cursor!=null){cursor=cursor.mutate();cursor.setTint(DockStyle.ACCENT);t.setTextCursorDrawable(cursor);}}
-  if(clock)t.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2)});
-  return t;
- }
- EditText numberRow(LinearLayout parent,String label,int value){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(6),0,dp(6));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView caption=simple(label,16,fg);row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
-  EditText valueView=numeric(label,Integer.toString(value),false);row.addView(valueView,new LinearLayout.LayoutParams(dp(96),dp(52)));return valueView;
- }
+ java.util.List<String> numbers(int min,int max,boolean padded,String suffix){java.util.List<String> list=new java.util.ArrayList<>();for(int n=min;n<=max;n++)list.add((padded?two(n):Integer.toString(n))+suffix);return list;}
  String two(int v){return String.format(java.util.Locale.ROOT,"%02d",v);}
- void chooseTime(String name,int value,Pick selected){
-  LinearLayout form=sheetColumn();LinearLayout columns=new LinearLayout(this);columns.setGravity(Gravity.CENTER);form.addView(columns,new LinearLayout.LayoutParams(-1,-2));
-  EditText hh=numeric("小时",two(value/60),true),mm=numeric("分钟",two(value%60),true);
-  for(int j=0;j<2;j++){
-   final int index=j,limit=j==0?24:60;final EditText field=j==0?hh:mm;LinearLayout col=sheetColumn();col.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(j==0)cp.rightMargin=dp(7);else cp.leftMargin=dp(7);columns.addView(col,cp);
-   TextView label=simple(j==0?"小时":"分钟",14,muted);label.setGravity(Gravity.CENTER);col.addView(label,new LinearLayout.LayoutParams(-1,-2));
-   Button plus=controlButton("+",false);plus.setContentDescription(j==0?"增加一小时":"增加一分钟");LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(8);col.addView(plus,bp);
-   LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(64));fp.topMargin=dp(6);fp.bottomMargin=dp(6);col.addView(field,fp);
-   Button minus=controlButton("−",false);minus.setContentDescription(j==0?"减少一小时":"减少一分钟");col.addView(minus,new LinearLayout.LayoutParams(-1,dp(48)));
-   Pick increment=delta->{int n=0;try{n=Integer.parseInt(field.getText().toString());}catch(NumberFormatException ignored){}field.setText(two(Math.floorMod(n+delta,limit)));};
-   plus.setOnClickListener(v->increment.value(1));minus.setOnClickListener(v->increment.value(-1));
-  }
-  AppSheet dialog=new AppSheet(this,name,form,"取消","确定");dialog.primary.setOnClickListener(v->{
-   try{int h=Integer.parseInt(hh.getText().toString()),m=Integer.parseInt(mm.getText().toString());if(h<0||h>23||m<0||m>59)throw new IllegalArgumentException();selected.value(h*60+m);dialog.dismiss();}catch(RuntimeException ex){dialog.error("请输入有效的 24 小时时间");}
-  });dialog.show();
+ Button choiceRow(LinearLayout parent,String label,String value,View.OnClickListener click){
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(6),0,dp(6));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));row.addView(simple(label,16,fg),new LinearLayout.LayoutParams(0,-2,1));
+  Button control=controlButton(value,false);control.setContentDescription(label);row.addView(control,new LinearLayout.LayoutParams(dp(112),dp(52)));control.setOnClickListener(click);return control;
+ }
+ void chooseNumber(String name,int value,int min,int max,Pick selected){
+  WheelPicker picker=wheel(numbers(min,max,false,""),Math.max(0,Math.min(max-min,value-min)),name);
+  AppSheet dialog=new AppSheet(this,name,picker,"取消","确定",false,true);
+  dialog.primary.setOnClickListener(v->{int i=picker.finishSelection();if(i<0)return;selected.value(i+min);dialog.dismiss();});dialog.show();
+ }
+ void chooseTime(String name,int value,Pick selected){chooseHourMinute(name,value,false,true,selected);}
+ void chooseDuration(String name,int minutes,boolean allowZero,Pick selected){chooseHourMinute(name,minutes,true,allowZero,selected);}
+ void chooseHourMinute(String name,int value,boolean duration,boolean allowZero,Pick selected){
+  LinearLayout columns=new LinearLayout(this);columns.setGravity(Gravity.CENTER_VERTICAL);columns.setOrientation(0);
+  WheelPicker hours=wheel(numbers(0,23,true,duration?" 小时":""),Math.max(0,Math.min(23,value/60)),duration?"时长小时":"小时");
+  WheelPicker minutes=wheel(numbers(0,59,true,duration?" 分钟":""),Math.floorMod(value,60),duration?"时长分钟":"分钟");
+  columns.addView(hours,new LinearLayout.LayoutParams(0,-1,1));TextView divider=simple(duration?" ":":",26,fg);divider.setGravity(Gravity.CENTER);columns.addView(divider,new LinearLayout.LayoutParams(dp(16),-1));columns.addView(minutes,new LinearLayout.LayoutParams(0,-1,1));
+  AppSheet dialog=new AppSheet(this,name,columns,"取消","确定",false,true);
+  dialog.primary.setOnClickListener(v->{int h=hours.finishSelection(),m=minutes.finishSelection();if(h<0||m<0)return;int chosen=h*60+m;if(!allowZero&&chosen==0){dialog.error("上课时长须大于 0 分钟");return;}selected.value(chosen);dialog.dismiss();});dialog.show();
  }
  @Override public void onBackPressed(){if(themeTransition!=null&&themeTransition.active){themeTransition.finishNow(true);return;}if(tabLayer!=null)cancelTabFade();if(directorySheet!=null&&directorySheet.isShowing())directorySheet.dismiss();else super.onBackPressed();}
- /** Same bounded, app-owned second-level sheet as selecting one lesson; management only. */
+ /** One central directory wheel, fixed add/edit actions; active subject only. */
  void showSubjectDirectory(){
   if(directorySheet!=null&&directorySheet.isShowing())return;
-  final LinearLayout list=sheetColumn();final AppSheet sheet=new AppSheet(this,"选课",list,"返回课表",null,true);directorySheet=sheet;
+  final LinearLayout list=sheetColumn();final AppSheet sheet=new AppSheet(this,"选课",list,"返回课表","编辑",false,true);directorySheet=sheet;
   sheet.setOnDismissListener(d->{if(directorySheet==sheet)directorySheet=null;});
-  Runnable refresh=new Runnable(){public void run(){int oldScroll=sheet.scroll.getScrollY();list.removeAllViews();
+  final String[] selectedId={null};final WheelPicker[] picker={null};final java.util.List<String> ids=new java.util.ArrayList<>();
+  Runnable refresh=new Runnable(){public void run(){
+   if(picker[0]!=null&&picker[0].getSelectedIndex()>=0&&picker[0].getSelectedIndex()<ids.size())selectedId[0]=ids.get(picker[0].getSelectedIndex());
+   list.removeAllViews();ids.clear();picker[0]=null;
    SubjectModel subjects=SubjectStore.readSafely(Main.this);
-   if(subjects==null){TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);TextView diagnosis=simple(SubjectStore.status(Main.this),13,muted);list.addView(diagnosis);return;}
-   Runnable changed=()->{layout();run();};
-   directoryItem(list,"添加课程","＋",v->subjectEditor(null,changed));
-   for(java.util.Map.Entry<String,String> e:subjects.active().entrySet()){String id=e.getKey();directoryItem(list,e.getValue(),"编辑",v->subjectEditor(id,changed));}
-   sheet.scroll.post(()->sheet.scroll.scrollTo(0,oldScroll));
+   if(subjects==null){sheet.primary.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
+   Runnable changed=()->{layout();run();};java.util.Map<String,String> active=subjects.active();ids.addAll(active.keySet());
+   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(46));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
+   java.util.List<String> labels=new java.util.ArrayList<>(active.values());if(labels.isEmpty())labels.add("暂无课程");
+   WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.primary.setEnabled(!ids.isEmpty());
+   sheet.primary.setOnClickListener(v->{int index=wheel.finishSelection();if(index<0||index>=ids.size())return;String id=ids.get(index);selectedId[0]=id;subjectEditor(id,changed);});
   }};
   refresh.run();sheet.show();
- }
- void directoryItem(LinearLayout list,String label,String action,View.OnClickListener clicked){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),0,dp(14),0);row.setBackground(rounded(night?0xff343438:0xffe8e9ee,15));row.setMinimumHeight(dp(SheetGeometry.ROW));
-  TextView title=simple(label,16,fg);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView trailing=simple(action,15,muted);trailing.setGravity(Gravity.END);row.addView(trailing,new LinearLayout.LayoutParams(-2,-2));
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(SheetGeometry.GAP);list.addView(row,lp);row.setFocusable(true);row.setClickable(true);row.setOnClickListener(clicked);
  }
  void subjectEditor(String id,Runnable changed){
   SubjectModel current=SubjectStore.readSafely(this);if(current==null){sheetInfo("选课","暂时无法读取课程目录，原记录已保留。","关闭");return;}
@@ -329,14 +334,15 @@ public final class Main extends Activity {
   pickSubject(model,slot,()->{SubjectStore.save(this,model);layout();});
  }
  void pickSubject(SubjectModel subjects,int slot,Runnable done){
-  LinearLayout list=sheetColumn();AppSheet sheet=new AppSheet(this,"选择课程",list,"取消",null,true);
-  java.util.Map<String,String> choices=new java.util.LinkedHashMap<>();choices.put(SubjectModel.NONE,"未选课");choices.putAll(subjects.active());String current=subjects.slots(slot+1)[slot];final View[] selected={null};
-  for(java.util.Map.Entry<String,String> e:choices.entrySet()){String id=e.getKey();Button b=controlButton(e.getValue()+(id.equals(current)?"  ✓":""),false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(SheetGeometry.ROW));lp.bottomMargin=dp(SheetGeometry.GAP);list.addView(b,lp);if(id.equals(current))selected[0]=b;b.setOnClickListener(v->{try{subjects.assign(slot,id);done.run();sheet.dismiss();}catch(RuntimeException ex){sheet.error("无法保存，原记录未修改");}});}
-  sheet.show();sheet.scroll.post(()->{if(selected[0]!=null&&selected[0].getBottom()>sheet.scroll.getHeight())sheet.scroll.scrollTo(0,selected[0].getTop());});
+  java.util.Map<String,String> choices=new java.util.LinkedHashMap<>();choices.put(SubjectModel.NONE,"未选课");choices.putAll(subjects.active());String current=subjects.slots(slot+1)[slot];
+  java.util.List<String> ids=new java.util.ArrayList<>(choices.keySet());WheelPicker picker=wheel(new java.util.ArrayList<>(choices.values()),Math.max(0,ids.indexOf(current)),"选择课程");
+  AppSheet sheet=new AppSheet(this,"选择课程",picker,"取消","确定",false,true);
+  sheet.primary.setOnClickListener(v->{try{int index=picker.finishSelection();if(index<0||index>=ids.size())return;subjects.assign(slot,ids.get(index));done.run();sheet.dismiss();}catch(RuntimeException ex){sheet.error("无法保存，原记录未修改");}});
+  sheet.show();
  }
  void generatePlan(){
   int[] old=Daily.plan(this);SharedPreferences prefs=Daily.p(this);
-  int[] first=Schedule.blockStarts(old),currentCounts=Schedule.blockCounts(old);EditText[] counts=new EditText[3];
+  int[] first=Schedule.blockStarts(old),c=Schedule.blockCounts(old);
   LinearLayout form=sheetColumn();
   for(int index=0;index<3;index++){
    final int block=index;
@@ -344,16 +350,17 @@ public final class Main extends Activity {
    LinearLayout startRow=new LinearLayout(this);startRow.setGravity(Gravity.CENTER_VERTICAL);startRow.setPadding(0,dp(4),0,dp(4));form.addView(startRow,new LinearLayout.LayoutParams(-1,-2));
    TextView label=simple("首节上课",16,fg);startRow.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button firstBtn=controlButton(format(first[block]),false);firstBtn.setContentDescription(Schedule.BLOCK_NAMES[block]+"第一节开始时间");startRow.addView(firstBtn,new LinearLayout.LayoutParams(dp(96),dp(52)));
    firstBtn.setOnClickListener(v->chooseTime(Schedule.BLOCK_NAMES[block]+"首节上课",first[block],minute->{first[block]=minute;firstBtn.setText(format(minute));}));
-   counts[block]=numberRow(form,"课程节数",currentCounts[block]);counts[block].setContentDescription(Schedule.BLOCK_NAMES[block]+"课程节数");
+   final Button[] countBtn={null};countBtn[0]=choiceRow(form,"课程节数",Integer.toString(c[block]),v->chooseNumber(Schedule.BLOCK_NAMES[block]+"课程节数",c[block],0,24,n->{c[block]=n;countBtn[0].setText(Integer.toString(n));}));
    View separatorView=new View(this);separatorView.setBackgroundColor(separator);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,1);sp.topMargin=dp(9);form.addView(separatorView,sp);
   }
   TextView shared=simple("统一时长",18,fg);shared.setTypeface(Typeface.create("sans-serif-medium",0));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(15);form.addView(shared,rp);
-  EditText lesson=numberRow(form,"上课时长（分钟）",prefs.getInt("genLesson",old[1]-old[0]));int defaultRest=old.length>=4&&Schedule.block(old[0])==Schedule.block(old[2])?old[2]-old[1]:Schedule.DEFAULT_BREAK;EditText rest=numberRow(form,"课间时长（分钟）",prefs.getInt("genRest",defaultRest));
+  int defaultRest=old.length>=4&&Schedule.block(old[0])==Schedule.block(old[2])?old[2]-old[1]:Schedule.DEFAULT_BREAK;
+  int[] durations={prefs.getInt("genLesson",old[1]-old[0]),prefs.getInt("genRest",defaultRest)};
+  for(int i=0;i<2;i++){final int index=i;String label=i==0?"上课时长":"课间时长";final Button[] control={null};control[0]=choiceRow(form,label,durations[index]+" 分钟",v->chooseDuration(label,durations[index],index==1,n->{durations[index]=n;control[0].setText(n+" 分钟");}));}
   AppSheet input=new AppSheet(this,"自动排课",form,"取消","预览");
   input.primary.setOnClickListener(v->{
    try{
-    int[] c=new int[3];for(int i=0;i<3;i++)c[i]=Integer.parseInt(counts[i].getText().toString());
-    int l=Integer.parseInt(lesson.getText().toString()),r=Integer.parseInt(rest.getText().toString());
+    int l=durations[0],r=durations[1];
     int[] preview=Schedule.generateBlocks(first,c,l,r);boolean different=!java.util.Arrays.equals(old,preview);
     LinearLayout list=sheetColumn();int previousBlock=-1;
     for(int idx=0;idx<preview.length;idx+=2){
@@ -410,8 +417,10 @@ public final class Main extends Activity {
   if(Daily.mode(this)!=ReminderMode.STOPPED){sheetInfo("实时胶囊验证","先在计时页停止每日提醒，避免两套提醒同时运行。","知道了");return;}
   long begun=Cue.p(this).getLong("start",0);if(testing&&begun>0&&Timeline.phase(System.currentTimeMillis()-begun)<5)return;
   if(!permissionReady())return;
-  LinearLayout choices=sheetColumn();AppSheet choose=new AppSheet(this,"胶囊样式对比",choices,"取消",null);
-  for(int style:new int[]{ProbeTemplate.NO_ACTION,ProbeTemplate.WITH_ACTION}){Button option=controlButton(ProbeTemplate.label(style),false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.bottomMargin=dp(8);choices.addView(option,lp);option.setOnClickListener(v->{choose.dismiss();if(Daily.mode(this)!=ReminderMode.STOPPED)return;testing=true;Cue.start(this,style);layout();});}
+  int[] styles={ProbeTemplate.NO_ACTION,ProbeTemplate.WITH_ACTION};
+  WheelPicker picker=wheel(java.util.Arrays.asList(ProbeTemplate.label(styles[0]),ProbeTemplate.label(styles[1])),0,"胶囊样式");
+  AppSheet choose=new AppSheet(this,"胶囊样式对比",picker,"取消","确定",false,true);
+  choose.primary.setOnClickListener(v->{int i=picker.finishSelection();if(i<0)return;choose.dismiss();if(Daily.mode(this)!=ReminderMode.STOPPED)return;testing=true;Cue.start(this,styles[i]);layout();});
   choose.show();
  }
  void toggleProbe(){

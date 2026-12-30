@@ -33,6 +33,9 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.ReleaseLinkTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/BellPlayback.java tests/BellPlaybackTest.java
 java -cp out/tests cn.rickystudio.classbell.BellPlaybackTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{AlarmAudioPolicy,BellPlayback}.java tests/{AlarmAudioPolicyTest,AlarmServiceContractTest}.java
+java -cp out/tests cn.rickystudio.classbell.AlarmAudioPolicyTest
+java -cp out/tests cn.rickystudio.classbell.AlarmServiceContractTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/ReminderMode.java src/cn/rickystudio/classbell/CardScope.java src/cn/rickystudio/classbell/LiveAction.java tests/LiveActionTest.java
 java -cp out/tests cn.rickystudio.classbell.LiveActionTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/UsageLedger.java tests/UsageLedgerTest.java src/cn/rickystudio/classbell/DialGeometry.java src/cn/rickystudio/classbell/ImmersiveGeometry.java tests/ImmersiveGeometryTest.java
@@ -60,6 +63,8 @@ java -cp out/tests cn.rickystudio.classbell.ThemeIntegrationTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{BackdropRevision,SheetGeometry,Schedule}.java tests/{BackdropRevisionTest,CourseSheetTest}.java
 java -cp out/tests cn.rickystudio.classbell.BackdropRevisionTest
 java -cp out/tests cn.rickystudio.classbell.CourseSheetTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/WheelMath.java tests/WheelMathTest.java
+java -cp out/tests cn.rickystudio.classbell.WheelMathTest
 "$B/aapt2" compile --dir res -o out/compiled.zip
 "$B/aapt2" link -I "$P" --manifest AndroidManifest.xml --java out/gen --min-sdk-version 26 --target-sdk-version 36 -o out/unsigned.apk out/compiled.zip
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$P" -encoding UTF-8 -classpath "$P" -d out/classes $(find src out/gen -name '*.java')
@@ -68,8 +73,8 @@ java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/cl
 (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
 "$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
 if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
-"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.2.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/ClassBell-0.6.2.apk
-"$B/aapt" dump badging out/ClassBell-0.6.2.apk | head -14
-unzip -t out/ClassBell-0.6.2.apk
-sha256sum out/ClassBell-0.6.2.apk
+"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.3.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/ClassBell-0.6.3.apk
+"$B/aapt" dump badging out/ClassBell-0.6.3.apk | head -14
+unzip -t out/ClassBell-0.6.3.apk
+sha256sum out/ClassBell-0.6.3.apk
