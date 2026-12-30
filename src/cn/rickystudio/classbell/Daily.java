@@ -1,0 +1,83 @@
+package cn.rickystudio.classbell;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.net.Uri;
+import java.time.ZoneId;
+
+public final class Daily extends BroadcastReceiver {
+ static final String RING="daily_class_bell", EVENT="dailyCue", HIDE="dailyHide", CLOSE="dailyClose";
+ static final int CARD=81, ALERT=82;
+ static SharedPreferences p(Context c){return c.getSharedPreferences("daily",0);}
+ static int[] plan(Context c){return Schedule.parse(p(c).getString("plan","540,580,590,630,640,680"));}
+ static int mode(Context c){return ReminderMode.read(p(c).getBoolean("enabled",false),p(c).getBoolean("paused",false));}
+ static boolean enabled(Context c){return ReminderMode.canNotify(mode(c));}
+ static long generation(Context c){return p(c).getLong("runGeneration",0);}
+ static DialState display(Context c,long now){return mode(c)==ReminderMode.PAUSED?DialState.paused():DialState.from(plan(c),enabled(c),now,ZoneId.systemDefault());}
+ static Schedule.State state(Context c){return Schedule.state(plan(c),System.currentTimeMillis(),ZoneId.systemDefault());}
+ static PendingIntent pi(Context c,String action,long expected){
+  Intent intent=new Intent(c,Daily.class).setAction(action).putExtra("expected",expected).putExtra("runGeneration",generation(c));
+  if(!EVENT.equals(action))intent.setData(Uri.parse("classbell://"+action+"/"+expected));
+  return PendingIntent.getBroadcast(c,action.equals(EVENT)?81:82,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+ }
+ static void setup(Context c){
+  NotificationChannel ch=new NotificationChannel(RING,"课表结束与铃声",NotificationManager.IMPORTANCE_HIGH);ch.setSound(null,null);ch.enableVibration(false);Cue.nm(c).createNotificationChannel(ch);
+ }
+ static void cancelCurrent(Context c){Cue.alarm(c).cancel(pi(c,EVENT,0));Cue.nm(c).cancel(CARD);Cue.nm(c).cancel(ALERT);Sound.cancelReminder(c);}
+ static SharedPreferences.Editor suspend(Context c){return p(c).edit().putBoolean("enabled",false).putLong("runGeneration",generation(c)+1).remove("hiddenEdge").remove("scheduled");}
+ static void pause(Context c){
+  if(!enabled(c))return;
+  suspend(c).putBoolean("paused",true).remove("pauseSeconds").remove("pausePhase").commit();cancelCurrent(c);
+ }
+ static void stop(Context c){suspend(c).putBoolean("paused",false).remove("pauseSeconds").remove("pausePhase").commit();cancelCurrent(c);}
+ static void activate(Context c){
+  Cue.stop(c);long now=System.currentTimeMillis();
+  p(c).edit().putBoolean("enabled",true).putBoolean("paused",false).putLong("runGeneration",generation(c)+1).putLong("activeSince",now).remove("pauseSeconds").remove("pausePhase").remove("lastRing").remove("hiddenEdge").remove("scheduled").commit();sync(c,0);
+ }
+ static boolean sync(Context c,long expected){
+  if(!enabled(c))return false;
+  if(!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled()){stop(c);return false;}
+  Schedule.State st=state(c);long now=System.currentTimeMillis();
+  long candidate=expected>0?expected:p(c).getLong("scheduled",0);
+  try{
+   Cue.alarm(c).setAlarmClock(new AlarmManager.AlarmClockInfo(st.next,Cue.main(c)),pi(c,EVENT,st.next));
+   p(c).edit().putLong("scheduled",st.next).commit();
+   if(CardScope.showDaily(p(c).getLong("hiddenEdge",Long.MIN_VALUE),st)){
+    Notification.Builder b=new Notification.Builder(c,Cue.LIVE).setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell)
+    .setContentTitle(st.label()).setContentText(st.phase==Schedule.IN?"距离下课":"距离上课")
+    .setContentIntent(Cue.main(c)).setDeleteIntent(pi(c,HIDE,st.edge)).setOngoing(true).setOnlyAlertOnce(true)
+    .setWhen(st.end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setCategory(Notification.CATEGORY_STOPWATCH);
+    if(Build.VERSION.SDK_INT>=36){Bundle request=new Bundle();request.putBoolean("android.requestPromotedOngoing",true);if(Cue.textFirst(c))request.putCharSequence("android.shortCriticalText",st.label());b.addExtras(request);}
+    Cue.nm(c).notify(CARD,b.build());
+   }else Cue.nm(c).cancel(CARD);
+   // Recompute after reboot or edit; never replay a missed boundary or ring twice.
+   if(ReminderMode.mayRing(mode(c),p(c).getLong("activeSince",0),candidate,st.edge,now,p(c).getLong("lastRing",0),st.ring)){
+    p(c).edit().putLong("lastRing",candidate).commit();
+    String title=st.phase==Schedule.DONE?"今日课程已结束":st.phase==Schedule.IN?"上课时间到了":"下课时间到了";
+    Cue.nm(c).notify(ALERT,new Notification.Builder(c,RING).setContentTitle(title).setContentText("模拟课表")
+    .setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell).setContentIntent(Cue.main(c)).setAutoCancel(true).setTimeoutAfter(st.phase==Schedule.DONE?60000:10000).build());
+    Sound.play(c,false);
+    return true;
+   }
+  }catch(SecurityException ex){stop(c);}
+  return false;
+ }
+ @Override public void onReceive(Context c,Intent i){
+  String action=i.getAction();
+  if(HIDE.equals(action)||CLOSE.equals(action)){
+   long expected=i.getLongExtra("expected",Long.MIN_VALUE);
+   if(enabled(c)&&i.getLongExtra("runGeneration",0)==generation(c)&&CardScope.dailyMatches(expected,state(c))){
+    p(c).edit().putLong("hiddenEdge",expected).commit();
+    if(CLOSE.equals(action))Cue.nm(c).cancel(CARD);
+   }return;
+  }
+  if(!enabled(c))return;
+  if(EVENT.equals(action)&&!ReminderMode.acceptsEvent(mode(c),generation(c),i.getLongExtra("runGeneration",0),p(c).getLong("scheduled",0),i.getLongExtra("expected",0)))return;
+  setup(c);
+  if(!EVENT.equals(action))p(c).edit().remove("scheduled").putLong("activeSince",System.currentTimeMillis()).commit();
+  if(sync(c,EVENT.equals(action)?i.getLongExtra("expected",0):0)){
+   PendingResult pending=goAsync();new Handler(Looper.getMainLooper()).postDelayed(pending::finish,Sound.duration+300);
+  }
+ }
+}

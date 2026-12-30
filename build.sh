@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+P=${ANDROID_JAR:-$PWD/sdk/platforms/android-36/android.jar}
+B=${ANDROID_BUILD_TOOLS:-$PWD/sdk/build-tools/android-16}
+mkdir -p out/{gen,classes,dex,tests} devkeys
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Timeline.java tests/TimelineTest.java
+java -cp out/tests cn.rickystudio.classbell.TimelineTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java tests/ScheduleTest.java
+java -cp out/tests cn.rickystudio.classbell.ScheduleTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockStyle.java tests/DockStyleTest.java
+java -cp out/tests cn.rickystudio.classbell.DockStyleTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/VibrationSpec.java src/cn/rickystudio/classbell/CardScope.java tests/InteractionTest.java
+java -cp out/tests cn.rickystudio.classbell.InteractionTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/FrameSwap.java tests/FrameSwapTest.java
+java -cp out/tests cn.rickystudio.classbell.FrameSwapTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java tests/BlocksTest.java
+java -cp out/tests cn.rickystudio.classbell.BlocksTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/SegmentGeometry.java tests/SegmentGeometryTest.java
+java -cp out/tests cn.rickystudio.classbell.SegmentGeometryTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/DialState.java src/cn/rickystudio/classbell/DialGeometry.java src/cn/rickystudio/classbell/ReminderMode.java tests/DialStateTest.java tests/ReminderModeTest.java
+java -cp out/tests cn.rickystudio.classbell.DialStateTest
+java -cp out/tests cn.rickystudio.classbell.ReminderModeTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/NotificationTemplateTest.java
+java -cp out/tests cn.rickystudio.classbell.NotificationTemplateTest
+"$B/aapt2" compile --dir res -o out/compiled.zip
+"$B/aapt2" link -I "$P" --manifest AndroidManifest.xml --java out/gen --min-sdk-version 26 --target-sdk-version 36 -o out/unsigned.apk out/compiled.zip
+java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$P" -encoding UTF-8 -classpath "$P" -d out/classes $(find src out/gen -name '*.java')
+java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/classes .
+"$B/d8" --lib "$P" --min-api 26 --output out/dex out/classes.jar
+(cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
+"$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
+if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
+"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.5.3.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/ClassBell-0.5.3.apk
+"$B/aapt" dump badging out/ClassBell-0.5.3.apk | head -14
+unzip -t out/ClassBell-0.5.3.apk
+sha256sum out/ClassBell-0.5.3.apk
