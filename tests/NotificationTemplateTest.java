@@ -11,9 +11,9 @@ public final class NotificationTemplateTest {
   String[] required={".setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell)",".setContentTitle(",".setContentText(",".setContentIntent(",".setDeleteIntent(",".setOngoing(true)",".setOnlyAlertOnce(true)",".setWhen(",".setShowWhen(true)",".setUsesChronometer(true)",".setChronometerCountDown(true)",".setCategory(Notification.CATEGORY_STOPWATCH)","android.requestPromotedOngoing", "android.shortCriticalText", "b.addExtras(request)",daily?".setWhen(st.end)":".setWhen(start+Timeline.countdownEnd(phase))"};
   for(String token:required)require(live.contains(token),file+" missing "+token);
   for(String excluded:new String[]{"setColor(","setStyle(","setCustomContentView(","setCustomBigContentView(","setCustomHeadsUpContentView("})require(!live.contains(excluded),file+" changed OEM template: "+excluded);
-  if(daily)require(!live.contains("addAction("),"daily always no-action");else{require(live.contains("if(ProbeTemplate.action(template(c)))b.addAction(closeAction(c,closePi(c,start,phase)));"),"only explicit probe B adds historical action");require(live.indexOf("addAction(")==live.lastIndexOf("addAction("),"only one test action");}
+  if(daily){require(live.contains("ic_pause_card),\"暂停\",pi(c,PAUSE_ACTION,st.edge)")&&live.contains("ic_stop_card),\"停止\",pi(c,STOP_ACTION,st.edge)"),"daily real system actions");require(live.split("b.addAction\\(",-1).length==3,"exactly two standard actions");}else{require(live.contains("if(ProbeTemplate.action(template(c)))b.addAction(closeAction(c,closePi(c,start,phase)));"),"only explicit probe B adds historical action");require(live.indexOf("addAction(")==live.lastIndexOf("addAction("),"only one test action");}
   require(source.contains("CLOSE.equals("),file+" legacy pending action safety handler removed");
-  System.out.println(file+": native live template retained; "+(daily?"daily no-action":"probe A/B explicit guard"));
+  System.out.println(file+": native live template retained; "+(daily?"daily pause/stop actions":"probe A/B explicit guard"));
  }
  public static void main(String[] args)throws Exception{verify("Cue",false);verify("Daily",true);}
 }

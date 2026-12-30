@@ -28,20 +28,29 @@ public final class Main extends Activity {
  void card(){
   box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,23));group.setPadding(dp(16),dp(12),dp(16),dp(12));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
  }
+ void compactCard(){
+  box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,23));group.setPadding(dp(16),dp(3),dp(16),dp(3));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
+ }
  void line(){View v=new View(this);v.setBackgroundColor(separator);box.addView(v,new LinearLayout.LayoutParams(-1,Math.max(1,dp(.5f))));}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
- void infoRow(String primary,String secondary,View.OnClickListener action){
-  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(8),dp(1),dp(8));r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
-  TextView l=simple(primary,17,fg);l.setGravity(Gravity.CENTER_VERTICAL);r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
+ void infoRow(String primary,String secondary,View.OnClickListener action){row(primary,secondary,null,action,false);}
+ void compactInfoRow(String primary,String secondary,String note,View.OnClickListener action){row(primary,secondary,note,action,true);}
+ void row(String primary,String secondary,String note,View.OnClickListener action,boolean compact){
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(compact?3:8),dp(1),dp(compact?3:8));r.setMinimumHeight(dp(compact?48:50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  TextView l=simple(primary,17,fg);l.setGravity(Gravity.CENTER_VERTICAL);
+  if(note==null)r.addView(l,new LinearLayout.LayoutParams(0,-2,1));else{
+   LinearLayout left=new LinearLayout(this);left.setGravity(Gravity.CENTER_VERTICAL);left.addView(l,new LinearLayout.LayoutParams(-2,-2));TextView hint=simple(note,11,muted);hint.setMaxLines(2);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(7);left.addView(hint,hp);r.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+  }
   TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}
  }
  void styleAction(Button b,boolean prominent){int fill=prominent?DockStyle.ACCENT:night?0xff343438:0xffe8e9ee;int color=prominent?DockStyle.ON_ACCENT:fg;b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),rounded(fill,15),rounded(0xffffffff,15)));b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
  interface Pick{void value(int i);}
  void segmented(String[] labels,int chosen,Pick pick){segmented(labels,chosen,pick,null);}
- void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview){
-  final int inset=dp(4),height=dp(49);FrameLayout wrap=new FrameLayout(this);
+ void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview){segmented(labels,chosen,pick,onTouchPreview,false);}
+ void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview,boolean compact){
+  final int inset=dp(4),height=dp(compact?48:49);FrameLayout wrap=new FrameLayout(this);
   wrap.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK,height/2f,0));
-  LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
+  LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
   View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
   TextView[] options=new TextView[labels.length];
@@ -66,23 +75,18 @@ public final class Main extends Activity {
   });
  }
  void switchPage(int next){
-  if(route==null)route=new DockMotion.Route(page);
-  int token=route.request(next);View old=content;
-  if(old==null||!DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground)){
-   if(old!=null){old.animate().cancel();old.setAlpha(1);}commitPage(next);return;
-  }
-  old.animate().cancel();
-  if(next==page){old.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(route.accepts(token,next)&&old==content)dock.requestBackdrop();}).start();return;}
-  // Video reference is a short fade-through: old page disappears before new page is drawn, no horizontal slide.
-  old.animate().alpha(0f).setDuration(DockMotion.OUT_MS).setInterpolator(new android.view.animation.AccelerateInterpolator(.9f)).withEndAction(()->{
-   if(!route.accepts(token,next)||old!=content)return;
-   commitPage(next);View incoming=content;incoming.setAlpha(0f);incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator(1.2f)).withEndAction(()->{if(route.accepts(token,next)&&incoming==content)dock.requestBackdrop();}).start();
-  }).start();
+  if(route==null)route=new DockMotion.Route(page);int token=route.request(next);View old=content;
+  if(old!=null)old.animate().cancel();
+  if(next==page){if(old!=null)old.setAlpha(1f);if(dock!=null)dock.requestBackdrop();return;}
+  boolean animate=old!=null&&DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground);
+  // Keep the last real frame visible until the synchronous destination is ready. No fully faded empty frame.
+  commitPage(next);View incoming=content;
+  if(animate&&incoming!=null){incoming.setAlpha(DockMotion.ENTER_ALPHA);incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(route.accepts(token,next)&&incoming==content)dock.requestBackdrop();}).start();}
  }
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
   if(testing&&next!=1){Cue.stop(this);testing=false;}
-  Sound.stop();previousPage=page;page=next;message="";layout();
+  previousPage=page;page=next;message="";layout();
  }
  void layout(){
   // A settings-triggered rebuild cancels a not-yet-committed navigation, never revives a stale route.
@@ -112,18 +116,18 @@ public final class Main extends Activity {
    LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(boxSize,boxSize);left.rightMargin=dp(DialGeometry.CONTROL_GAP);controls.addView(playControl,left);controls.addView(stopControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());stopControl.setOnClickListener(v->stopDaily());
 
   }else if(page==0){
-   int[] schedule=Daily.plan(this);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节","编辑",v->editPlan());card();infoRow("自动排课","设置时长与节数",v->generatePlan());
+   int[] schedule=Daily.plan(this);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());
    for(int block=0;block<3;block++){
     section(Schedule.BLOCK_NAMES[block]+" · "+counts[block]+" 节",null,null);card();
     if(counts[block]==0){TextView empty=text("无课程",15,muted,5);empty.setPadding(0,0,0,dp(5));continue;}
-    int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();infoRow("第 "+(i/2+1)+" 节",format(schedule[i])+" – "+format(schedule[i+1]),null);}
+    int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;infoRow("第 "+(i/2+1)+" 节",format(schedule[i])+" – "+format(schedule[i+1]),v->editPlan(selectedLesson));}
    }
   }else{
-   section("上下课铃",null,null);card();
-   infoRow("上课铃",Sound.title(this,true),v->chooseTone(true));line();infoRow("下课铃",Sound.title(this,false),v->chooseTone(false));
+   section("上下课铃",null,null);compactCard();
+   compactInfoRow("上课铃",Sound.title(this,true),null,v->chooseTone(true));line();compactInfoRow("下课铃",Sound.title(this,false),null,v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","日间","夜间"},"dark".equals(theme)?2:"light".equals(theme)?1:0,i->{getSharedPreferences("ui",0).edit().putString("theme",new String[]{"system","light","dark"}[i]).apply();layout();});
-   section("系统胶囊",null,null);segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();});
-   View groupSpace=new View(this);content.addView(groupSpace,new LinearLayout.LayoutParams(1,dp(12)));card();infoRow("通知权限",enabled()?"已允许":"未允许",v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+   section("系统胶囊",null,null);compactCard();segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();},null,true);
+   line();compactInfoRow("通知权限",enabled()?"已允许":"未允许","建议全部开启",v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
    aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
 
   }
@@ -146,7 +150,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){fallbackTone(entering);}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.5.5";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.5.6";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -229,12 +233,12 @@ public final class Main extends Activity {
    }catch(NumberFormatException ex){input.error("请输入有效整数");}catch(IllegalArgumentException ex){input.error(ex.getMessage());}
   });input.show();
  }
- void editPlan(){
+ void editPlan(int selectedLesson){
   java.util.ArrayList<Integer> draft=new java.util.ArrayList<>();for(int m:Daily.plan(this))draft.add(m);
-  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");
+  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};
   Runnable update=new Runnable(){public void run(){
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
-   for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=simple("第 "+(k/2+1)+" 节",16,fg);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);
+   for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=simple("第 "+(k/2+1)+" 节",16,fg);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
     LinearLayout row=new LinearLayout(Main.this);row.setGravity(Gravity.CENTER_VERTICAL);
     for(int j=first;j<first+2;j++){final int item=j;Button b=controlButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)),false);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(52),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
       b.setOnClickListener(v->chooseTime(item%2==0?"上课时间":"下课时间",draft.get(item),minute->{draft.set(item,minute);run();}));}
@@ -247,6 +251,8 @@ public final class Main extends Activity {
    dialog.scroll.post(()->dialog.scroll.scrollTo(0,scrollY));
   }};
   update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled").commit();Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}});dialog.show();
+  // Direct tap on a lesson opens the existing editor at that exact lesson; add/remove/save remain unchanged.
+  dialog.scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){dialog.scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(target[0]!=null)dialog.scroll.scrollTo(0,target[0].getTop());}});
  }
  void settings(Intent i){try{startActivity(i);}catch(Exception e){Toast.makeText(this,"请在系统设置中开启相应权限",Toast.LENGTH_LONG).show();tick(true);}}
  boolean enabled(){return Cue.nm(this).areNotificationsEnabled();}

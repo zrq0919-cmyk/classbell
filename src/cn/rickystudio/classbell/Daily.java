@@ -7,7 +7,7 @@ import android.net.Uri;
 import java.time.ZoneId;
 
 public final class Daily extends BroadcastReceiver {
- static final String RING="daily_class_bell", EVENT="dailyCue", HIDE="dailyHide", CLOSE="dailyClose";
+ static final String RING="daily_class_bell", EVENT="dailyCue", HIDE="dailyHide", CLOSE="dailyClose", PAUSE_ACTION="dailyPause", STOP_ACTION="dailyStop";
  static final int CARD=81, ALERT=82;
  static SharedPreferences p(Context c){return c.getSharedPreferences("daily",0);}
  static int[] plan(Context c){return Schedule.parse(p(c).getString("plan","540,580,590,630,640,680"));}
@@ -18,7 +18,7 @@ public final class Daily extends BroadcastReceiver {
  static Schedule.State state(Context c){return Schedule.state(plan(c),System.currentTimeMillis(),ZoneId.systemDefault());}
  static PendingIntent pi(Context c,String action,long expected){
   Intent intent=new Intent(c,Daily.class).setAction(action).putExtra("expected",expected).putExtra("runGeneration",generation(c));
-  if(!EVENT.equals(action))intent.setData(Uri.parse("classbell://"+action+"/"+expected));
+  if(!EVENT.equals(action))intent.setData(Uri.parse("classbell://"+action+"/"+generation(c)+"/"+expected));
   return PendingIntent.getBroadcast(c,action.equals(EVENT)?81:82,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  }
  static void setup(Context c){
@@ -48,6 +48,8 @@ public final class Daily extends BroadcastReceiver {
     .setContentTitle(st.label()).setContentText(st.phase==Schedule.IN?"距离下课":"距离上课")
     .setContentIntent(Cue.main(c)).setDeleteIntent(pi(c,HIDE,st.edge)).setOngoing(true).setOnlyAlertOnce(true)
     .setWhen(st.end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setCategory(Notification.CATEGORY_STOPWATCH);
+    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,cn.rickystudio.classbell.probe.R.drawable.ic_pause_card),"暂停",pi(c,PAUSE_ACTION,st.edge)).build());
+    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,cn.rickystudio.classbell.probe.R.drawable.ic_stop_card),"停止",pi(c,STOP_ACTION,st.edge)).build());
     if(Build.VERSION.SDK_INT>=36){Bundle request=new Bundle();request.putBoolean("android.requestPromotedOngoing",true);if(Cue.textFirst(c))request.putCharSequence("android.shortCriticalText",st.label());b.addExtras(request);}
     Cue.nm(c).notify(CARD,b.build());
    }else Cue.nm(c).cancel(CARD);
@@ -65,6 +67,10 @@ public final class Daily extends BroadcastReceiver {
  }
  @Override public void onReceive(Context c,Intent i){
   String action=i.getAction();
+  if(PAUSE_ACTION.equals(action)||STOP_ACTION.equals(action)){
+   long expected=i.getLongExtra("expected",Long.MIN_VALUE);
+   if(LiveAction.accepts(mode(c),generation(c),i.getLongExtra("runGeneration",Long.MIN_VALUE),expected,state(c))){if(PAUSE_ACTION.equals(action))pause(c);else stop(c);}return;
+  }
   if(HIDE.equals(action)||CLOSE.equals(action)){
    long expected=i.getLongExtra("expected",Long.MIN_VALUE);
    if(enabled(c)&&i.getLongExtra("runGeneration",0)==generation(c)&&CardScope.dailyMatches(expected,state(c))){

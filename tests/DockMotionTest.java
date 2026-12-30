@@ -10,6 +10,6 @@ public final class DockMotionTest {
   DockMotion.Route r=new DockMotion.Route(0);int a=r.request(1),b=r.request(2);check(!r.accepts(a,1)&&r.accepts(b,2),"latest page only");int c=r.request(0);check(!r.accepts(b,2)&&r.accepts(c,0),"reverse tap cancels stale fade");
   check(!DockMotion.enabled(false,true)&&!DockMotion.enabled(true,false)&&DockMotion.enabled(true,true),"reduced motion");
   String dock=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/cn/rickystudio/classbell/GlassDock.java")),java.nio.charset.StandardCharsets.UTF_8);check(dock.contains("surface.addView(lens,")&&dock.contains("surface.addView(pill,")&&dock.contains("surface.addView(labels,")&&dock.contains("surface.setPivotX((r-l)/2f)")&&!dock.contains("surface.getLocationInWindow"),"whole stable-coordinate glass layer");
-  check(DockMotion.OUT_MS+DockMotion.IN_MS<=250,"short fade through");System.out.println("Dock press/release, bounded spring, hit geometry, rubber drag and latest-wins cut passed");
+  check(DockMotion.OUT_MS==0&&DockMotion.IN_MS<=100&&DockMotion.ENTER_ALPHA>=.8f,"immediate cut/no blank frame");System.out.println("Dock press/release, bounded spring, hit geometry, rubber drag and latest-wins cut passed");
  }
 }
