@@ -48,6 +48,7 @@ final class SubjectModel {
         for(String key : archived) result.remove(key);
         return result;
     }
+    List<String> ids() { return new ArrayList<>(names.keySet()); }
     String name(String id) {
         if(id==null || id.isEmpty()) return "未选课";
         String n=names.get(id);
