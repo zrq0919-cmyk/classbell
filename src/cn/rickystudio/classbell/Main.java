@@ -22,22 +22,22 @@ public final class Main extends Activity {
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
  void section(String label,String action,View.OnClickListener click){
-  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
-  TextView caption=simple(label,21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);
+  TextView caption=simple(label,15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
   if(action!=null){TextView a=simple(action,16,fg);a.setGravity(Gravity.CENTER);a.setPadding(dp(9),dp(9),dp(3),dp(9));a.setMinHeight(dp(48));a.setClickable(true);a.setFocusable(true);a.setOnClickListener(click);row.addView(a);}
  }
  void card(){
-  box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,23));group.setPadding(dp(16),dp(12),dp(16),dp(12));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
+  box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,20));group.setPadding(dp(16),dp(2),dp(16),dp(2));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
  }
  void compactCard(){
-  box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,23));group.setPadding(dp(16),dp(3),dp(16),dp(3));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
+  box=content;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setBackground(rounded(cardColor,20));group.setPadding(dp(16),dp(2),dp(16),dp(2));box.addView(group,new LinearLayout.LayoutParams(-1,-2));box=group;
  }
  void line(){View v=new View(this);v.setBackgroundColor(separator);box.addView(v,new LinearLayout.LayoutParams(-1,Math.max(1,dp(.5f))));}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void infoRow(String primary,String secondary,View.OnClickListener action){row(primary,secondary,null,action,false);}
  void compactInfoRow(String primary,String secondary,String note,View.OnClickListener action){row(primary,secondary,note,action,true);}
  void row(String primary,String secondary,String note,View.OnClickListener action,boolean compact){
-  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(compact?3:8),dp(1),dp(compact?3:8));r.setMinimumHeight(dp(compact?48:50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(compact?3:6),dp(1),dp(compact?3:6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   TextView l=simple(primary,17,fg);l.setGravity(Gravity.CENTER_VERTICAL);
   if(note==null)r.addView(l,new LinearLayout.LayoutParams(0,-2,1));else{
    LinearLayout left=new LinearLayout(this);left.setGravity(Gravity.CENTER_VERTICAL);left.addView(l,new LinearLayout.LayoutParams(-2,-2));TextView hint=simple(note,11,muted);hint.setMaxLines(2);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(7);left.addView(hint,hp);r.addView(left,new LinearLayout.LayoutParams(0,-2,1));
@@ -45,7 +45,7 @@ public final class Main extends Activity {
   TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}
  }
  void refreshSwitchRow(){
-  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),0,dp(1),0);r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),0,dp(1),0);r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   TextView label=simple("每日刷新",17,fg);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
   RefreshSwitch toggle=new RefreshSwitch(this,night,DailyRefresh.enabled(this));r.addView(toggle,new LinearLayout.LayoutParams(dp(60),dp(48)));
   label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setOnClickListener(v->toggle.performClick());
@@ -61,7 +61,7 @@ public final class Main extends Activity {
   });
  }
  void lessonRow(int slot,String subject,int begin,int end){
-  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(8),dp(1),dp(8));r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(6),dp(1),dp(6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout label=new LinearLayout(this);label.setGravity(Gravity.CENTER_VERTICAL);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
   if(subject.isEmpty()){
    label.addView(simple("第",17,fg),new LinearLayout.LayoutParams(-2,-2));
@@ -367,10 +367,10 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.2";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.3";}}
  void aboutHeader(){
-  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
-  TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
+  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);
+  TextView caption=simple("关于",15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
   FrameLayout tap=new FrameLayout(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,dp(48));tp.leftMargin=dp(8);row.addView(tap,tp);tap.setClickable(true);tap.setFocusable(true);tap.setContentDescription(ReleaseLink.badge(versionName())+"，查看 GitHub 最新版本");
   TextView badge=simple(ReleaseLink.badge(versionName()),12,muted);badge.setPadding(dp(8),dp(4),dp(8),dp(4));badge.setGravity(Gravity.CENTER);badge.setBackground(rounded(night?0xff353535:0xffdedede,10));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);tap.addView(badge,bp);tap.setOnClickListener(v->openLatestRelease());
  }

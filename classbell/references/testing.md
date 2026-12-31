@@ -138,3 +138,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 ## 0.7.2 独立候选 · 50dp
 运行 `bash build.sh --tests-only`。仓库含 1a989b4 历史时，运行 `python tests/compare_dock_072.py` 对照调度与相同输入的模糊耗时。用 `python tests/replay_theme_dock.py` 回放转场、反向、失效回调和超时。安装 numpy、skia-python 后运行 `python tests/check_tab_shader.py out/compare072/baseline.agsl`、`python tests/check_theme_wave.py` 及 `python tests/check_theme_dock.py <待签APK路径>`。桌面模拟不覆盖 Android 合成器。
 真机待验手势区、三键区、横竖屏、字体放大、滑动回弹、连续换页后立即点外观并反向、关动效、切后台和旋转。逐帧检查无旧页回闪、错位、重复扩散及异常，比较首帧和长帧。
+
+0.7.3：新增 ListDensityTest 源码约束检查分组标题、卡片边距与圆角、最小48dp触控及既有时间列/开关；真机视觉比例待用户验收。
