@@ -155,3 +155,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 
 
 0.7.8：实际Skia 48外缘、18组侧弧、12组亮峰；侧弧平均降13.1–20.2灰阶，4×峰1.125→1.625dp；透明合成、Canvas回退、深色及Sheet像素保持检查；真机观感待验。
+
+0.7.9：实际 Skia 64组验证静态0.7.8逐像素相等、两主题/位置/纹理/越界与Sheet；真实触摸入口重放1037项、主题横屏13056项、切页触觉261项及Android API36源码编译。运行 python tests/check_drag_lens.py、python tests/replay_drag_lens.py；手机确认按住、拖动、松手、取消、切页震动和帧率。
