@@ -1,70 +1,88 @@
-// Original single-pass theme composite. All locations in physical snapshot pixels.
+// Two opaque PixelCopy frames. Geometry and texture coordinates are in window pixels.
 uniform shader sourceScene;
 uniform shader targetScene;
 uniform float2 size;
 uniform float2 origin;
 uniform float progress;
 
-float hash(float2 p) {
-    // Stable spatial noise without temporal random jumps.
-    p = fract(p * float2(0.1031, 0.11369));
-    p += dot(p, p.yx + 19.19);
-    return fract((p.x + p.y) * p.x);
+float randomCell(float2 cell) {
+    float3 v = fract(cell.xyx * float3(0.1081, 0.1032, 0.0973));
+    v += dot(v, v.yxz + 31.09);
+    return fract((v.x + v.y) * v.z);
 }
-float noise2(float2 p) {
-    float2 i = floor(p), f = fract(p);
-    float2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), u.x),
-               mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x), u.y);
+
+float field(float2 p) {
+    float2 cell = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(randomCell(cell), randomCell(cell + float2(1.0, 0.0)), f.x),
+               mix(randomCell(cell + float2(0.0, 1.0)), randomCell(cell + 1.0), f.x), f.y) - 0.5;
 }
-float2 safePixel(float2 p) {
-    return clamp(p, float2(0.5), max(float2(0.5), size - float2(0.5)));
+
+float turbulence(float2 p) {
+    float value = 0.0;
+    float weight = 0.58;
+    for (int i = 0; i < 5; ++i) {
+        value += weight * field(p);
+        p = float2x2(1.69, 1.2, -1.2, 1.69) * p + 8.11;
+        weight *= 0.54;
+    }
+    return value;
 }
-float4 scene(float2 p, float reveal) {
-    return mix(float4(sourceScene.eval(safePixel(p))),
-               float4(targetScene.eval(safePixel(p))), reveal);
+
+// The two sides refract red and blue in opposite directions. BitmapShader
+// clamps the samples at the edges, including off-screen channel offsets.
+float3 outgoing(float2 uv, float2 spread) {
+    return float3(sourceScene.eval(uv + spread).r, sourceScene.eval(uv).g,
+                  sourceScene.eval(uv - spread).b);
 }
+
+float3 incoming(float2 uv, float2 spread) {
+    return float3(targetScene.eval(uv - spread).r, targetScene.eval(uv).g,
+                  targetScene.eval(uv + spread).b);
+}
+
 half4 main(float2 p) {
-    // Never leave a residual effect at either exact endpoint.
     if (progress <= 0.0) return sourceScene.eval(p);
     if (progress >= 1.0) return targetScene.eval(p);
-    float t = smoothstep(0.0, 1.0, progress);
-    float envelope = 4.0 * t * (1.0 - t);
-    float2 center = clamp(origin, float2(0.0), size);
-    float2 farCorner = max(center, size - center);
-    float furthest = max(1.0, length(farCorner));
-    float2 radial = p - center;
-    float physicalDistance = length(radial);
-    float2 direction = radial / max(physicalDistance, 0.001);
-    float d = physicalDistance / furthest;
-    float radius = mix(-0.08, 1.18, t);
 
-    // Only shade the moving front, not the rest of the screen. Since the
-    // bounded noise amplitude is <.05, beyond .16 the reveal is unambiguous.
-    if (d - radius > 0.16) return sourceScene.eval(p);
-    if (d - radius < -0.16) return targetScene.eval(p);
+    float k = smoothstep(0.0, 1.0, progress);
+    float power = smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.79, 1.0, progress));
+    float reach = max(1.0, length(max(origin, size - origin)));
+    float2 radial = (p - origin) / reach;
+    float dist = length(radial);
+    float d = dist - mix(-0.08, 1.18, k);
 
-    float shortSide = max(1.0, min(size.x, size.y));
-    float2 uv = p / shortSide;
-    float n = (noise2(uv * 4.5 + float2(3.3, 1.1)) - 0.5) * 0.052
-            + (noise2(uv * 11.0 + float2(1.7, 7.4)) - 0.5) * 0.021
-            + (noise2(uv * 27.0 + float2(6.3, 2.9)) - 0.5) * 0.009
-            + (hash(floor(p * 0.5)) - 0.5) * 0.0035;
-    float sdf = d - radius + n * envelope;
-    float reveal = 1.0 - smoothstep(-0.010, 0.010, sdf);
-
-    // A localized wave: refraction and color divergence return to zero
-    // outside the narrow front and at both ends of the animation.
-    float crest = exp(-abs(sdf) * 63.0) * envelope;
-    float displacement = shortSide * 0.010 * crest * cos(sdf * 115.0);
-    float chroma = shortSide * 0.0022 * crest;
-    float2 shifted = p + direction * displacement;
-    float4 base = scene(shifted, reveal);
-    if (crest > 0.035) {
-        base.r = scene(shifted + direction * chroma, reveal).r;
-        base.b = scene(shifted - direction * chroma, reveal).b;
+    // Five octaves bound each field by 0.60149. Even at maximum distortion,
+    // skip the noise only when the optical tail is below exp(-8.5).
+    if (abs(d) > 0.50 + 0.286 * power) {
+        if (d > 0.0) return sourceScene.eval(p);
+        return targetScene.eval(p);
     }
-    float shine = exp(-abs(sdf) * 150.0) * envelope * 0.09;
-    base.rgb = mix(base.rgb, float3(base.a), shine);
-    return half4(clamp(base.rgb, float3(0.0), float3(base.a)), base.a);
+
+    // The flow uses a bottom-left origin. Keep bitmap sampling in Android's
+    // top-left coordinates and convert isotropic UV offsets to pixels once.
+    float2 point = radial * float2(1.0, -1.0);
+    float flow = turbulence(point * 6.0 + float2(k * 0.75, -k));
+    float detail = turbulence(point * 19.0 + float2(-k * 2.0, flow * 2.2));
+    d += (flow * 0.35 + detail * 0.125) * power;
+
+    float edge = exp(-abs(d) * 17.0) * power;
+    float2 ray = radial / max(0.001, dist) * size.y;
+    float2 offset = ray * (0.065 * edge * (1.0 + detail * 0.8) * cos(33.0 * d));
+    float2 spread = ray * ((0.004 + 0.006 * abs(flow)) * edge);
+    float2 uv = clamp(p + offset, float2(0.0), size);
+    float3 color;
+    if (d >= 0.013) {
+        color = outgoing(uv, spread);
+    } else if (d <= -0.013) {
+        color = incoming(uv, spread);
+    } else {
+        float reveal = 1.0 - smoothstep(-0.013, 0.013, d);
+        color = mix(outgoing(uv, spread), incoming(uv, spread), reveal);
+    }
+
+    color += float3(0.62, 0.70, 0.77) * edge * edge + float3(0.35, 0.16, 0.04) * edge;
+    color += 0.12 * edge * sin(flow * 10.0 + float3(0.0, 2.0, 4.0));
+    return half4(clamp(color, 0.0, 1.0), 1.0);
 }

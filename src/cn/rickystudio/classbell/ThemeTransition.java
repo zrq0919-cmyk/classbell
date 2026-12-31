@@ -16,13 +16,18 @@ final class ThemeTransition {
  boolean barNight(boolean current){return active&&!switchedBars?oldNight:current;}
  interface Result{void value(Bitmap bitmap);}
  boolean current(int token){return active&&epoch==token&&!owner.isFinishing()&&!owner.isDestroyed();}
- void request(String choice,float x,float y){
-  if(active)finishNow(true);
+ Bitmap takeTarget(){
+  if(!active)return null;
+  Bitmap target=view!=null?view.after:null;
+  finishNow(false);
+  return target;
+ }
+ void request(String choice,float x,float y,Bitmap previousTarget){
   if(!ValueAnimator.areAnimatorsEnabled()||!owner.foreground||owner.frame==null||owner.frame.getWidth()<2||owner.frame.getHeight()<2||owner.themeNight(choice)==owner.night){owner.applyThemeChoice(choice);return;}
   active=true;applied=false;oldNight=owner.night;switchedBars=false;pending=choice;stage=1;final int token=++epoch;
   owner.dock.setCapturePaused(true);
   timeout(token,1,450);
-  copyFrame(token,source->{if(!current(token)||stage!=1)return;if(source==null){finishNow(true);return;}
+  Result begin=source->{if(!current(token)||stage!=1)return;if(source==null){finishNow(true);return;}
    stage=2;
    try{showCover(source,x,y);timeout(token,2,450);
     afterFrame(view,()->{if(!current(token)||stage!=2)return;stage=3;apply();owner.dock.setCapturePaused(false);
@@ -34,7 +39,9 @@ final class ThemeTransition {
      timeout(token,3,650);
     });
    }catch(RuntimeException|LinkageError e){finishNow(true);}
-  });
+  };
+  if(previousTarget!=null)begin.value(previousTarget);
+  else copyFrame(token,begin);
  }
  void timeout(int token,int step,long ms){handler.postDelayed(()->{if(current(token)&&stage==step)finishNow(true);},ms);}
  void apply(){if(!applied&&pending!=null){applied=true;owner.applyThemeChoice(pending);}}
@@ -52,8 +59,37 @@ final class ThemeTransition {
   if(Build.VERSION.SDK_INT>=29&&v.isHardwareAccelerated()&&v.getViewTreeObserver().isAlive())try{v.getViewTreeObserver().registerFrameCommitCallback(()->handler.post(once));v.invalidate();handler.postDelayed(once,100);return;}catch(RuntimeException ignored){}
   v.postOnAnimation(()->v.postOnAnimation(once));handler.postDelayed(once,100);
  }
+ // The cover consumes all other input. Only a tap starting and ending on the
+ // same visible appearance segment may interrupt the wave.
+ int segmentAt(MotionEvent e){
+  ViewGroup labels=owner.themeLabels;
+  if(labels==null||!labels.isShown())return -1;
+  int[] pos=new int[2];Rect visible=new Rect();
+  for(int i=0;i<labels.getChildCount();i++){
+   View child=labels.getChildAt(i);
+   if(!child.getLocalVisibleRect(visible))continue;
+   child.getLocationOnScreen(pos);
+   if(visible.contains((int)Math.floor(e.getRawX()-pos[0]),(int)Math.floor(e.getRawY()-pos[1])))return i;
+  }
+  return -1;
+ }
  void showCover(Bitmap source,float x,float y){
   view=new ThemeRevealView(owner,source,x,y,owner.frame.getWidth(),owner.frame.getHeight());
+  final int token=epoch;
+  GestureDetector taps=new GestureDetector(owner,new GestureDetector.SimpleOnGestureListener(){
+   int down;
+   @Override public boolean onDown(MotionEvent e){down=segmentAt(e);return true;}
+   @Override public boolean onSingleTapUp(MotionEvent e){
+    if(current(token)&&down>=0&&down==segmentAt(e)){
+     int[] pos=new int[2];owner.frame.getLocationOnScreen(pos);
+     owner.themeTouchX=e.getRawX()-pos[0];owner.themeTouchY=e.getRawY()-pos[1];
+     owner.requestTheme(down);
+    }
+    return true;
+   }
+  });
+  taps.setOnDoubleTapListener(null);
+  view.setOnTouchListener((v,e)->{taps.onTouchEvent(e);return true;});
   cover=new Dialog(owner,cn.rickystudio.classbell.probe.R.style.ClassBellThemeRevealWindow);cover.requestWindowFeature(Window.FEATURE_NO_TITLE);cover.setContentView(view);cover.setCancelable(false);cover.setCanceledOnTouchOutside(false);
   Window w=cover.getWindow();if(w==null)throw new IllegalStateException("no cover window");
   w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);w.setDimAmount(0);w.setWindowAnimations(0);w.setStatusBarColor(Color.TRANSPARENT);w.setNavigationBarColor(Color.TRANSPARENT);
@@ -64,10 +100,12 @@ final class ThemeTransition {
  void animate(int token){
   if(!ValueAnimator.areAnimatorsEnabled()){finishNow(true);return;}
   animator=ValueAnimator.ofFloat(0,1);animator.setDuration(ThemeWave.DURATION_MS);animator.setInterpolator(new android.view.animation.LinearInterpolator());animator.addUpdateListener(a->{if(!current(token))return;float progress=(float)a.getAnimatedValue();view.setProgress(progress);
-   if(!switchedBars&&progress>=.55f){switchedBars=true;owner.edgeBars();}
+   if(!switchedBars&&progress>=.46f){switchedBars=true;owner.edgeBars();}
   });
-  animator.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(!current(token))return;stage=6;view.setProgress(1);owner.dock.showOptics(true);owner.edgeBars();afterFrame(owner.frame,()->{if(current(token)&&stage==6)finishNow(true);});}});
-  animator.start();timeout(token,5,ThemeWave.DURATION_MS+450);timeout(token,6,400);
+  animator.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(!current(token))return;stage=6;timeout(token,6,400);view.setProgress(1);owner.dock.showOptics(true);owner.edgeBars();afterFrame(owner.frame,()->{if(current(token)&&stage==6)finishNow(true);});}});
+  float scale=Build.VERSION.SDK_INT>=33?ValueAnimator.getDurationScale():1f;
+  animator.start();
+  timeout(token,5,Math.round(ThemeWave.DURATION_MS*Math.max(1f,scale))+450L);
  }
  void finishNow(boolean applyPending){
   if(!active)return;epoch++;active=false;stage=0;

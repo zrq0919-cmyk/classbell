@@ -11,6 +11,11 @@ final class ThemeRevealView extends View {
  final float touchX,touchY;final int originalW,originalH;
  float progress;RuntimeShader shader;boolean tried;int shaderW,shaderH;
  ThemeRevealView(Context c,Bitmap source,float x,float y,int w,int h){super(c);before=source;touchX=x;touchY=y;originalW=w;originalH=h;setClickable(true);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+ @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+  super.onSizeChanged(w,h,oldW,oldH);
+  // A resized window needs new pixel-to-texture matrices and a rescaled origin.
+  shader=null;tried=false;
+ }
  void setTarget(Bitmap target){after=target;tried=false;invalidate();}
  void setProgress(float value){progress=value;invalidate();}
  String shaderSource(){try(java.io.InputStream in=getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.theme_wave);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
@@ -20,14 +25,18 @@ final class ThemeRevealView extends View {
  void prepareShader(Canvas canvas){if(tried||after==null||getWidth()<=0||getHeight()<=0)return;tried=true;
   if(Build.VERSION.SDK_INT<33||!canvas.isHardwareAccelerated())return;
   try{shader=new RuntimeShader(shaderSource());shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("origin",x(),y());shader.setInputShader("sourceScene",texture(before));shader.setInputShader("targetScene",texture(after));shaderW=getWidth();shaderH=getHeight();}
-  catch(RuntimeException|LinkageError e){shader=null;}
+  catch(RuntimeException|LinkageError e){useFallback(e);}
+ }
+ void useFallback(Throwable error){
+  shader=null;paint.setShader(null);
+  android.util.Log.w("ClassBellStartup","theme wave fallback "+error.getClass().getSimpleName());
  }
  @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);bounds.set(0,0,getWidth(),getHeight());paint.setShader(null);paint.setColor(Color.WHITE);paint.setXfermode(null);paint.setAlpha(255);
   if(after==null||progress<=0){canvas.drawBitmap(before,null,bounds,paint);return;}
   if(progress>=1){canvas.drawBitmap(after,null,bounds,paint);return;}
   prepareShader(canvas);
   if(shader!=null&&shaderW==getWidth()&&shaderH==getHeight()){
-   try{shader.setFloatUniform("progress",progress);paint.setShader(shader);canvas.drawRect(bounds,paint);paint.setShader(null);return;}catch(RuntimeException|LinkageError e){shader=null;paint.setShader(null);}
+   try{shader.setFloatUniform("progress",progress);paint.setShader(shader);canvas.drawRect(bounds,paint);paint.setShader(null);return;}catch(RuntimeException|LinkageError e){useFallback(e);}
   }
   // Official old-device fallback: a soft circular mask over the actual snapshots, never a fake theme.
   canvas.drawBitmap(before,null,bounds,paint);float radius=(float)ThemeWave.fallbackRadius(getWidth(),getHeight(),x(),y(),progress);if(radius<=0)return;

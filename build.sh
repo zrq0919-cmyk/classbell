@@ -88,15 +88,31 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.DailyRefreshUiTest
 if [ "${1:-}" = "--tests-only" ]; then exit 0; fi
 "$B/aapt2" compile --dir res -o out/compiled.zip
-"$B/aapt2" link -I "$P" --manifest AndroidManifest.xml --java out/gen --min-sdk-version 26 --target-sdk-version 36 -o out/unsigned.apk out/compiled.zip
+manifest=AndroidManifest.xml
+link_args=()
+key=devkeys/local.p12
+apk=out/ClassBell-0.7.2.apk
+if [ "${1:-}" = "--preview" ]; then
+  # Independent sandbox, launcher label and key. Keep the generated R namespace.
+  manifest=out/AndroidManifest.xml
+  sed 's/android:label="课铃"/android:label="课铃预览"/' AndroidManifest.xml > "$manifest"
+  link_args=(--rename-manifest-package cn.rickystudio.classbell.preview --custom-package cn.rickystudio.classbell.probe)
+  key=devkeys/preview.p12
+  apk=out/ClassBell-0.7.2-preview.apk
+fi
+"$B/aapt2" link -I "$P" --manifest "$manifest" "${link_args[@]}" --java out/gen --min-sdk-version 26 --target-sdk-version 36 -o out/unsigned.apk out/compiled.zip
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$P" -encoding UTF-8 -classpath "$P" -d out/classes $(find src out/gen -name '*.java')
 java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/classes .
 "$B/d8" --lib "$P" --min-api 26 --output out/dex out/classes.jar
 (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
 "$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
-if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
-"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.7.1.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/ClassBell-0.7.1.apk
-"$B/aapt" dump badging out/ClassBell-0.7.1.apk | head -14
-unzip -t out/ClassBell-0.7.1.apk
-sha256sum out/ClassBell-0.7.1.apk
+if [ "${1:-}" = "--unsigned" ]; then
+  "$B/zipalign" -c -p 4 out/aligned.apk
+  exit 0
+fi
+if ! [ -f "$key" ]; then keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
+"$B/apksigner" sign --ks "$key" --ks-pass pass:android --out "$apk" out/aligned.apk
+"$B/apksigner" verify --verbose "$apk"
+"$B/aapt" dump badging "$apk" | head -14
+unzip -t "$apk"
+sha256sum "$apk"

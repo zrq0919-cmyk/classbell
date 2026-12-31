@@ -7,7 +7,7 @@ public final class ThemeIntegrationTest{
  public static void main(String[]args)throws Exception{
   String main=read("src/cn/rickystudio/classbell/Main.java"),controller=read("src/cn/rickystudio/classbell/ThemeTransition.java"),reveal=read("src/cn/rickystudio/classbell/ThemeRevealView.java"),glass=read("src/cn/rickystudio/classbell/SharedGlass.java"),manifest=read("AndroidManifest.xml"),shader=read("res/raw/theme_wave.agsl");
   check(main.contains("event.getRawX()")&&main.contains("frame.getLocationOnScreen(framePos)")&&main.contains("this::requestTheme"),"real touch origin");
-  check(controller.contains("PixelCopy.request(owner.getWindow()")&&controller.contains("copyFrame(token,source")&&controller.contains("copyFrame(token,target"),"actual source and target main window captures");
+  check(controller.contains("PixelCopy.request(owner.getWindow()")&&controller.contains("copyFrame(token,begin)")&&controller.contains("Result begin=source->")&&controller.contains("copyFrame(token,target"),"actual source and target main window captures");
   check(controller.contains("owner.dock.setCapturePaused(true)")&&controller.contains("owner.dock.showOptics(false)")&&controller.contains("owner.dock.showOptics(true)")&&controller.contains("owner.dock.clearMaterialListener()"),"suspend shared optics, restore");
   check(controller.contains("if(!current(token)")&&controller.contains("epoch++")&&controller.contains("cover.dismiss()")&&controller.contains("ValueAnimator.areAnimatorsEnabled()"),"stale generation, dismissal and reduced motion");
   check(!manifest.contains("SYSTEM_ALERT_WINDOW")&&!manifest.contains("INTERNET"),"app scoped overlay and no network");
@@ -17,6 +17,9 @@ public final class ThemeIntegrationTest{
   check(glass.contains("newSingleThreadExecutor")&&glass.contains("submitted.execute(()->")&&glass.contains("BackdropRevision.accepts(generation,revision,g,latest)")&&glass.contains("held||working")&&glass.contains("setCapturePaused(boolean"),"one worker blur, stale frame guard and suspension");
   check(glass.split("new RuntimeShader",-1).length==2&&!glass.contains("RenderEffect.create")&&glass.contains("paint.setShader(shader);c.drawRect")&&glass.contains("setInputShader(\"source\""),"retain native AGSL without per-frame RenderEffect");
   check(main.contains("themeTransition.finishNow(true);cancelTabFade()")&&main.contains("themeTransition.finishNow(true);return;"),"rotation/background/back cancellation");
-  System.out.println("Theme/Tab integration: 11 source contracts passed (real device rendering/frametime still pending)");
+  check(main.contains("themeTransition.takeTarget()")&&main.contains("requested.equals(themeTransition.pending)")&&controller.contains("down==segmentAt(e)")&&controller.contains("begin.value(previousTarget)")&&controller.contains("owner.requestTheme(down)"),"only repeat taps on the theme selector can interrupt, reuse complete target");
+  check(controller.contains("stage=6;timeout(token,6,400)")&&controller.contains("ValueAnimator.getDurationScale()")&&reveal.contains("onSizeChanged(")&&reveal.contains("shader=null;tried=false;"),"end-of-animation watchdog, system speed and window resize");
+  check(main.contains("content!=body||frame.getWidth()!=width||frame.getHeight()!=height")&&main.contains("themeTransition.request(requested,x,y,null)")&&reveal.contains("theme wave fallback"),"deferred follow-system request avoids stale frames, diagnostic fallback");
+  System.out.println("Theme/Tab integration: 14 source contracts passed (real device rendering/frametime still pending)");
  }
 }

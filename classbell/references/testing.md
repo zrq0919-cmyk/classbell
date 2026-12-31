@@ -127,3 +127,10 @@ PhaseVisualTest 核对七种状态图标/色值及实际日常两通知入口；
 
 ### 0.7.1
 DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，覆盖40项默认关闭、开关、同日重启、多日未结算旧锚、未选/补选、旧/新模板、重排、归档、重命名、损坏拒写、时区/回拨、过期编辑及数据守恒；原持久化40/累计22/补选24继续跑。DailyRefreshUiTest 检查真实存储回调、可访问性、拖动后才写入和日期入口。真机核对开关视觉和滑动、跨午夜后台提醒/暂停、重新打开选课、关闭恢复模板、导航安全底距。
+
+### 0.7.2
+运行 `bash build.sh --tests-only` 检查波纹几何、界限、首尾和窗口生命周期。可选桌面验证用 NumPy 和 skia-python 运行 `python tests/check_theme_wave.py`，直接编译应用的 AGSL。横竖屏各取四角、中心和外观按钮附近，双向检查首尾像素一致，并在 25%、50%、75% 检查彩边、透明度和推进方向。
+
+在设置 → 外观切换浅色和深色，观察文字、卡片、底栏是否跟随液体波峰弯曲，结束后四角和彩边应完全恢复。连点同项、反向点按、旋转、返回、切后台、系统停用动画及跟随系统都要验证。ColorOS 真机还需确认 PixelCopy、实际帧时间与系统栏。只出现圆形回退时可查 ClassBellStartup 中的 theme wave fallback。
+
+独立预览包为 cn.rickystudio.classbell.preview，使用 devkeys/preview.p12 和独立数据。原包名 cn.rickystudio.classbell.probe 使用 --unsigned 构建时不生成密钥，需在原签名环境签署并比对正式证书后才能覆盖。

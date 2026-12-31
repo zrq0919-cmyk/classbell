@@ -11,6 +11,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
+ FrameLayout themeLabels;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -83,6 +84,7 @@ public final class Main extends Activity {
   LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
   View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
+  if(themeControl)themeLabels=labelsLayer;
   TextView[] options=new TextView[labels.length];
   for(int i=0;i<labels.length;i++){
    final int index=i;TextView t=simple(labels[i],15,i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg);options[i]=t;
@@ -91,7 +93,9 @@ public final class Main extends Activity {
    final float[] touch={Float.NaN,Float.NaN};
    if(themeControl)t.setOnTouchListener((v,event)->{if(event.getActionMasked()==MotionEvent.ACTION_UP){touch[0]=event.getRawX();touch[1]=event.getRawY();}return false;});
    t.setOnClickListener(v->{
-    if(onTouchPreview!=null)onTouchPreview.value(index);if(index==chosen)return;
+    if(onTouchPreview!=null)onTouchPreview.value(index);
+    boolean switchingTheme=themeControl&&(followPending!=null||(themeTransition!=null&&themeTransition.active));
+    if(index==chosen&&!switchingTheme)return;
     if(themeControl){int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);themeTouchX=(Float.isNaN(touch[0])?labelPos[0]+t.getWidth()/2f:touch[0])-framePos[0];themeTouchY=(Float.isNaN(touch[1])?labelPos[1]+t.getHeight()/2f:touch[1])-framePos[1];touch[0]=touch[1]=Float.NaN;pick.value(index);return;}
     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pick.value(index);return;}
     for(TextView option:options)if(option!=null)option.setClickable(false);
@@ -179,16 +183,30 @@ public final class Main extends Activity {
  void queueLaunchThemeSync(){handler.removeCallbacks(launchThemeSync);handler.post(launchThemeSync);}
  void paintLaunchWindow(boolean dark){int color=LaunchTheme.color(dark);if(paintedWindow==color)return;paintedWindow=color;getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));}
  void requestTheme(int index){
-  cancelTabFade();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}if(themeTransition==null)themeTransition=new ThemeTransition(this);else if(themeTransition.active)themeTransition.finishNow(true);
+  cancelTabFade();
+  if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}
+  if(themeTransition==null)themeTransition=new ThemeTransition(this);
   String requested=new String[]{"system","light","dark"}[index];final float x=themeTouchX,y=themeTouchY;
+  if(requested.equals(themeTransition.pending))return;
+  // A second tap starts from the completed target, including its glass dock.
+  // Never capture the underlying window while the dock is hidden for animation.
+  final android.graphics.Bitmap previousTarget=themeTransition.takeTarget();
   if(Build.VERSION.SDK_INT>=31&&index==0&&!ThemeMode.explicitSystem(this)&&!"system".equals(ThemeMode.choice(this))){
    // The device may use automatic/custom global night mode. Clear only the app override,
    // keep the old manually painted UI intact, then let the reveal capture its real frame.
-   followPending=()->{followPending=null;if(!isFinishing()&&!isDestroyed())themeTransition.request(requested,x,y);};
+   final View body=content;
+   final int width=frame.getWidth(),height=frame.getHeight();
+   followPending=()->{
+    followPending=null;
+    if(isFinishing()||isDestroyed())return;
+    // The user may rotate, scroll or leave Settings while waiting for the OS.
+    if(content!=body||frame.getWidth()!=width||frame.getHeight()!=height){applyThemeChoice(requested);return;}
+    themeTransition.request(requested,x,y,null);
+   };
    handler.removeCallbacks(launchThemeSync);ThemeMode.clearOverride(this);
    handler.postDelayed(followPending,180);return;
   }
-  themeTransition.request(requested,x,y);
+  themeTransition.request(requested,x,y,previousTarget);
  }
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
@@ -278,7 +296,7 @@ public final class Main extends Activity {
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
+  themeLabels=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
@@ -349,7 +367,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.1";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.2";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
