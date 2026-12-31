@@ -8,7 +8,7 @@ public final class TabBackdropTest {
  static String read(String p)throws Exception{return new String(Files.readAllBytes(Paths.get(p)),StandardCharsets.UTF_8);}
  public static void main(String[] args)throws Exception{
   TabBackdrop tab=new TabBackdrop();
-  check(!tab.canSample(.45f)&&tab.delay(-1)==26,"ordinary partial layout or scroll cadence");
+  check(!tab.canSample(.45f)&&tab.delay(-1)==0,"ordinary partial layout or scroll cadence");
   int[] a={0,5,30,780,0,0,940,2048,940,3200,840,160,0};
   int[] b=a.clone();b[9]=2048;
   check(BackdropRevision.sameViewport(a,b)&&!BackdropRevision.accepts(1,1,a,b),"crossfade vs completion");
@@ -31,7 +31,7 @@ public final class TabBackdropTest {
      last=tab.weight;
     }
    }
-   check(!tab.pending()&&tab.delay(-1)==26&&!tab.canSample(.45f),"scroll throttle restored");
+   check(!tab.pending()&&tab.delay(-1)==0&&!tab.canSample(.45f),"frame cadence restored");
   }
   for(int i=0;i<10000;i++){
    tab.begin(true);tab.publish(true);tab.advance((i%100)/100f);
@@ -52,7 +52,7 @@ public final class TabBackdropTest {
   check(path.contains("dock.selectPage(next)")&&path.indexOf("dock.selectPage(next)")<path.indexOf("commitPage(next)")&&!path.contains("setCapturePaused")&&!path.contains("postOnAnimation")&&!path.contains("whenMaterialReady"),"selection/build or frame barrier");
   check(path.contains("route.accepts(token,next)")&&path.contains("serial==tabFadeSerial&&tabLayer==retained")&&path.contains("dock.optics.beginTab(false)"),"fade ownership");
   check(path.contains("interrupted?tabLayer:retainPage(old)")&&path.contains("dock.optics.endTab(true)")&&path.contains("interrupted?old.getAlpha()"),"do not expose intermediate page");
-  check(glass.contains("postDelayed(capture,tab.delay(")&&glass.contains("body!=currentBody")&&glass.contains("volatile int revision")&&glass.contains("if(generation!=revision)return null;"),"capture ownership or obsolete blur");
+  check(glass.contains("else refresh(); // Capture the latest geometry in this traversal")&&glass.contains("if(warmup>0)")&&glass.contains("!queued&&!working")&&glass.contains("body!=currentBody")&&glass.contains("volatile int revision")&&glass.contains("if(generation!=revision)return null;"),"capture ownership or obsolete blur");
   check(glass.indexOf("BackdropRevision.accepts")<glass.indexOf("tab.publish(")&&glass.contains("if(submitted!=blurWorker)return"),"worker ownership");
   check(main.indexOf("usageSecond=System.currentTimeMillis()/1000;")<main.indexOf("usageChart.bind(")&&main.contains("usageSecond=System.currentTimeMillis()/1000;"),"duplicate first refresh");
   System.out.println("Tab backdrop: 201 completion offsets, 10000 interruption sequences, warm-up, reduced motion and source contracts passed");

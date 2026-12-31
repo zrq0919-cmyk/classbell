@@ -33,11 +33,11 @@ final class GlassDock extends FrameLayout{
   // The stationary dock owns hit testing and backdrop coordinates. Only its entire rendered surface is scaled.
   setElevation(0);setOutlineProvider(null);setClipChildren(false);setClipToPadding(false);
   surface=new FrameLayout(c);surface.setElevation(0);surface.setClipChildren(false);surface.setClipToPadding(false);addView(surface,new LayoutParams(-1,-1));surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{surface.setPivotX((r-l)/2f);surface.setPivotY((b-t)/2f);});
-  pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));surface.addView(pill,new LayoutParams(0,0));
-  LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(dp(8),dp(4),dp(8),dp(4));surface.addView(labels,new LayoutParams(-1,-1));
+  pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp((ImmersiveGeometry.HEIGHT-8)/2f),0));surface.addView(pill,new LayoutParams(0,0));
+  LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(0,dp(4),0,dp(4));surface.addView(labels,new LayoutParams(-1,-1));
   for(int i=0;i<count;i++){final int idx=i;LinearLayout cell=new LinearLayout(c);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setFocusable(true);cell.setClickable(true);cell.setSelected(i==selection);
    cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{pressCell(idx);releaseCell();tapShell();selectTab(idx);});
-   int textColor=i==selection?(night?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT):fg;Glyph glyph=new Glyph(c,kinds[i],i==selection?DockStyle.ACCENT:fg);glyphs[i]=glyph;cell.addView(glyph,new LinearLayout.LayoutParams(dp(28),dp(28)));
+   int textColor=i==selection?(night?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT):fg;Glyph glyph=new Glyph(c,kinds[i],i==selection?DockStyle.ACCENT:fg);glyphs[i]=glyph;cell.addView(glyph,new LinearLayout.LayoutParams(dp(25),dp(25)));
    TextView t=new TextView(c);texts[i]=t;t.setText(titles[i]);t.setTextSize(10);t.setTextColor(textColor);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setIncludeFontPadding(false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(1);cell.addView(t,lp);
   }
   pill.setVisibility(selection>=0?VISIBLE:INVISIBLE);setClickable(true);setFocusable(false);
@@ -58,7 +58,7 @@ final class GlassDock extends FrameLayout{
   for(int i=0;i<count;i++){int color=i==selected?chosen:normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==selected?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
-   pill.setBackground(shape(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(27),0));
+   pill.setBackground(shape(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp((ImmersiveGeometry.HEIGHT-8)/2f),0));
 
   }
  }

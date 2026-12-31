@@ -21,7 +21,7 @@ final class SharedGlass extends View{
  final OnLayoutChangeListener changed=(v,l,t,r,b,ol,ot,or,ob)->requestBackdrop();
  final ViewTreeObserver.OnPreDrawListener pre=()->{inspect();return true;};
  final ViewTreeObserver.OnScrollChangedListener scroll=()->requestBackdrop();
- final Runnable capture=()->{queued=false;refresh();};
+ final Runnable capture=()->{queued=false;postInvalidateOnAnimation();};
  SharedGlass(Context c,ScrollView s,boolean dark){super(c);source=s;night=materialNight=dark;setClickable(false);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
  void bind(GlassDock a,GlassDock b){left=a;right=b;}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -48,7 +48,7 @@ final class SharedGlass extends View{
   }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;}
   invalidate();
  }
- void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!held)postInvalidateOnAnimation();}
+ void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!held&&!working)postInvalidateOnAnimation();}
  void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){tab.reset();revision++;requestSerial++;removeCallbacks(capture);queued=false;}else requestBackdrop();}
  void whenMaterialReady(Runnable listener){materialListener=listener;requestBackdrop();}
  void clearMaterialListener(){materialListener=null;}
@@ -63,7 +63,11 @@ final class SharedGlass extends View{
   if(held||!stable())return;
   View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;
   int[] g=geometry(body);if(!java.util.Arrays.equals(g,prior)){prior=g;dirty=true;requestSerial++;}
-  if(dirty&&!queued&&!working){queued=true;postDelayed(capture,tab.delay(300-(SystemClock.uptimeMillis()-attachedAt)));}
+  if(dirty&&!queued&&!working){
+   long warmup=tab.delay(300-(SystemClock.uptimeMillis()-attachedAt));
+   if(warmup>0){queued=true;postDelayed(capture,warmup);}
+   else refresh(); // Capture the latest geometry in this traversal, not 26ms after it.
+  }
  }
  void syncTransforms(){if(left==null||right==null)return;float a=left.surface.getScaleX(),b=left.surface.getScaleY(),c=right.surface.getScaleX(),d=right.surface.getScaleY();if(Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)<.001f)return;lx=a;ly=b;rx=c;ry=d;if(nativeReady&&shader!=null){try{shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;}}invalidate();}
  String raw(){try(java.io.InputStream in=getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.prism_split);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
@@ -125,7 +129,6 @@ final class SharedGlass extends View{
  }
  void retryLatest(){
   dirty=true;if(held)return;
-  if(tab.pending())inspect();
   if(!queued)postInvalidateOnAnimation();
  }
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(left==null||right==null||getWidth()<=0||getHeight()<=0)return;rect.set(0,0,getWidth(),getHeight());paint.setShader(null);paint.setColor(Color.WHITE);
@@ -144,11 +147,14 @@ final class SharedGlass extends View{
   int w=source.getWidth(),h=source.getHeight();int[] a=new int[w*h],b=new int[w*h];source.getPixels(a,0,w,0,0,w,h);
   // Match upstream haze concept (sigma 15.6 dp): 3 separable box passes approximate the preblur.
   int window=2*radius+1;
+  int[] xLo=new int[w],xHi=new int[w],yLo=new int[h],yHi=new int[h];
+  for(int x=0;x<w;x++){xLo[x]=Math.max(0,x-radius);xHi[x]=Math.min(w-1,x+radius+1);}
+  for(int y=0;y<h;y++){yLo[y]=Math.max(0,y-radius)*w;yHi[y]=Math.min(h-1,y+radius+1)*w;}
   for(int pass=0;pass<3;pass++){
    if(generation!=revision)return null;
-   for(int y=0;y<h;y++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=a[y*w+Math.max(0,Math.min(w-1,k))];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int x=0;x<w;x++){b[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=a[y*w+Math.max(0,x-radius)],hi=a[y*w+Math.min(w-1,x+radius+1)];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
+   for(int y=0;y<h;y++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=a[y*w+Math.max(0,Math.min(w-1,k))];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int x=0;x<w;x++){b[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=a[y*w+xLo[x]],hi=a[y*w+xHi[x]];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
    if(generation!=revision)return null;
-   for(int x=0;x<w;x++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=b[Math.max(0,Math.min(h-1,k))*w+x];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int y=0;y<h;y++){a[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=b[Math.max(0,y-radius)*w+x],hi=b[Math.min(h-1,y+radius+1)*w+x];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
+   for(int x=0;x<w;x++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=b[Math.max(0,Math.min(h-1,k))*w+x];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int y=0;y<h;y++){a[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=b[yLo[y]+x],hi=b[yHi[y]+x];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
   }
   return generation==revision?Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888):null;
  }

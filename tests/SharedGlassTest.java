@@ -13,7 +13,7 @@ public final class SharedGlassTest{
   check(shader.contains("return half4(0.0)")&&shader.contains("*half(mask)")&&shader.contains("localSize=right?")&&shader.contains("leftScale")&&shader.contains("rightScale"),"masked two shapes and per-shape transforms");
   for(String original:new String[]{"20.0*density","60.0*density","0.72","0.67*density","1.3*density","0.298*under.a","roundedBoxNormal","0.2126,0.7152,0.0722"})check(shader.contains(original),"old optical parameter "+original);
   for(String original:new String[]{"dp(5.5f)","dp(15.6f)","1.925f:2.1f",".35f:.6f","147/255f",".48f"})check(renderer.contains(original),"old optical parameter "+original);
-  int cases=0;for(double d:new double[]{1,1.5,2,2.75,3.5,4})for(int width=224;width<=342;width+=2){double w=width*d,h=62*d,l=w-h-10*d,g=l+5*d;
+  int cases=0;for(double d:new double[]{1,1.5,2,2.75,3.5,4})for(int width=209;width<=310;width+=2){double w=width*d,h=56*d,l=w-h-9*d,g=l+4.5*d;
    check(mask(l/2,h/2,w,h,l,1,1,1,1)==1,"left center");
    check(mask(w-h/2,h/2,w,h,l,1,1,1,1)==1,"right center");
    check(mask(g,h/2,w,h,l,1,1,1,1)==0,"clear gap");

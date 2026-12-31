@@ -1,7 +1,7 @@
 package cn.rickystudio.classbell;
 /** Stable geometry in dp. Layout safe area belongs to content, not the viewport. */
 final class ImmersiveGeometry {
- static final int HEIGHT=62,GAP=10,MAX_DOCK=342,MIN_TAP=48,BASE_MARGIN=20,TOP_FADE=18,BOTTOM_FADE=20,CONTENT_CLEARANCE=22;
+ static final int HEIGHT=56,GAP=9,MAX_DOCK=310,MIN_TAP=48,BASE_MARGIN=20,TOP_FADE=18,BOTTOM_FADE=20,CONTENT_CLEARANCE=22;
  static final int[] LEFT_PAGES={0,1,3};
  static int leftIndex(int page){for(int i=0;i<LEFT_PAGES.length;i++)if(LEFT_PAGES[i]==page)return i;return -1;}
  static int rightIndex(int page){return page==2?0:-1;}
@@ -9,7 +9,7 @@ final class ImmersiveGeometry {
  static int leftWidth(int total){return Math.max(0,total-HEIGHT-GAP);}
  static int contentTop(int inset){return Math.max(0,inset)+DialGeometry.PADDING_TOP;}
  static int contentBottom(int inset){return dockBottom(inset)+HEIGHT+CONTENT_CLEARANCE;}
- // prism_ui NavigationDock uses max(edgeMargin, MediaQuery.padding.bottom), not addition.
+ // Keep shell above actual system safe boundary; smaller 14dp minimum on gesture-free edges.
  static int dockBottom(int inset){return dockBottom(inset,DialGeometry.DOCK_BOTTOM);}
  static int dockBottom(int inset,int margin){return Math.max(Math.max(0,inset),margin); }
  static int topFade(int inset){return inset>0?inset+TOP_FADE:0;}

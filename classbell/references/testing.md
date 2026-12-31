@@ -116,3 +116,6 @@ GlassFidelityTest 10201 contrast数值案例及单采样/扩展和旧模式合�
 ### 0.6.8 内部候选
 JDK 21、Bash 下运行 `bash build.sh --tests-only`，不进入打包和签名。TabBackdropTest 回放 201 种完成时刻、10000 次中断及无动效、视口和代次合同。可选桌面 Skia 144.1、NumPy 下运行 `git show 46e5180:res/raw/prism_split.agsl > out/old.agsl` 和 `python tests/check_tab_shader.py out/old.agsl`，核对 24 个端点与 12 个中间态的透明间隔。
 用原签名在测试机比较 0.6.7 和候选版。先暖机，四页来回、A→B→A、A→B→C、快速连按、拖动取消、关闭动画、滚动时切页、主题切换、横竖屏和退后台恢复。检查双壳选中互斥、首帧无旧字回闪、暗亮边缘及计时浮钮。记录 FrameTimeline、主线程、RenderThread、CB.tab.build / fadeStart 与 CB.glass.capture / blur / publish。签名、Android GPU 和设备实测单列。
+
+### 0.6.9
+CompactDockTest 检查小/大屏、实际命中、30–144Hz与多种worker耗时的简化调度模型，原滚动600帧代次、切页中断、主题与横竖屏回归。比对原AGSL文件无改动。真机在浅/深主题、手势/三键导航、横竖屏连续滑动检查跟手、帧时序、轻影、不挡系统手势；主机模拟不代表真机同帧率。

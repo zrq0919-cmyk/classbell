@@ -11,7 +11,7 @@ final class TabBackdrop {
   if(!animate)weight=1;
  }
  boolean canSample(float alpha){return alpha>=.999f || fading;}
- long delay(long warmupLeft){return Math.max(urgent?0L:26L,warmupLeft);}
+ long delay(long warmupLeft){return Math.max(0L,warmupLeft);}
  boolean pending(){return urgent;}
  void publish(boolean compatible){
   // A previous mix frozen by a second tap cannot be used as a new source.
