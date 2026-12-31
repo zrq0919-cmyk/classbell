@@ -26,6 +26,10 @@ java -cp out/tests cn.rickystudio.classbell.SegmentGeometryTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/DialState.java src/cn/rickystudio/classbell/DialGeometry.java src/cn/rickystudio/classbell/ReminderMode.java tests/DialStateTest.java tests/ReminderModeTest.java
 java -cp out/tests cn.rickystudio.classbell.DialStateTest
 java -cp out/tests cn.rickystudio.classbell.ReminderModeTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{Schedule,DialState,ReminderMode}.java tests/RestLabelTest.java
+java -cp out/tests cn.rickystudio.classbell.RestLabelTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{Schedule,PhaseVisual}.java tests/PhaseVisualTest.java
+java -cp out/tests cn.rickystudio.classbell.PhaseVisualTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/NotificationTemplateTest.java
 java -cp out/tests cn.rickystudio.classbell.NotificationTemplateTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockMotion.java tests/DockMotionTest.java
@@ -54,6 +58,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.ChartFlipTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{UsageLedger,Schedule,HistoryTotals}.java tests/HistoryTotalsTest.java
 java -cp out/tests cn.rickystudio.classbell.HistoryTotalsTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{UsageLedger,Schedule,LessonHistory}.java tests/LessonHistoryTest.java
+java -cp out/tests cn.rickystudio.classbell.LessonHistoryTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/SharedGlassTest.java
 java -cp out/tests cn.rickystudio.classbell.SharedGlassTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/GlassFidelityTest.java
@@ -87,8 +93,8 @@ java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/cl
 (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
 "$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
 if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
-"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.9.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/ClassBell-0.6.9.apk
-"$B/aapt" dump badging out/ClassBell-0.6.9.apk | head -14
-unzip -t out/ClassBell-0.6.9.apk
-sha256sum out/ClassBell-0.6.9.apk
+"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.7.0.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/ClassBell-0.7.0.apk
+"$B/aapt" dump badging out/ClassBell-0.7.0.apk | head -14
+unzip -t out/ClassBell-0.7.0.apk
+sha256sum out/ClassBell-0.7.0.apk

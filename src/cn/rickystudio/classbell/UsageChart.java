@@ -13,7 +13,7 @@ final class UsageChart extends View {
    this.cumulative=cumulative;this.subjects=new TreeMap<>(subjects);this.palette=new HashMap<>(palette);this.names=new HashMap<>(names);this.total=total;
    long sum=0;for(long ms:subjects.values())if(ms>0)sum=sum>Long.MAX_VALUE-ms?Long.MAX_VALUE:sum+ms;elapsed=sum;
   }
-  String title(){return cumulative?"累计学习时长":"今日学习时长";}
+  String title(){return cumulative?"累计上课时长":"今日上课时长";}
  }
  interface Delegate {Data load(boolean cumulative);void changed(Data data);}
  final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface regular=Typeface.create("sans-serif-medium",0);
@@ -78,7 +78,7 @@ final class UsageChart extends View {
   brush.setShader(null);brush.setColor(Color.WHITE);if(f==null||Math.abs(f.yaw)<88.5f)c.drawBitmap(diskBitmap==null?base:diskBitmap,null,new RectF(0,0,400,480),brush);
   if(f!=null&&Math.abs(f.yaw)<88.5f&&f.shine>.005){brush.setShader(new LinearGradient(42,10,350,388,new int[]{0x00ffffff,((int)(255*f.shine))<<24|0xffffff,0x00ffffff},new float[]{0,.38f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);}
   c.restore();
-  brush.setTypeface(regular);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日学习时长":shown.title(),200,403,brush);
+  brush.setTypeface(regular);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,403,brush);
   brush.setTextSize(36);brush.setColor(fg);long ms=shown==null?0:shown.elapsed;String text=(ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
  }
 }

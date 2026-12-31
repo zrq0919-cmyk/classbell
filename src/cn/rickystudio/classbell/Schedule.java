@@ -49,8 +49,12 @@ final class Schedule {
  static long at(LocalDate day,int minute,ZoneId zone){return day.atTime(minute/60,minute%60).atZone(zone).toInstant().toEpochMilli();}
  static class State {
   final int phase, lesson; final long end,next,edge; final boolean ring;
-  State(int phase,int lesson,long end,long next,long edge,boolean ring){this.phase=phase;this.lesson=lesson;this.end=end;this.next=next;this.edge=edge;this.ring=ring;}
-  String label(){return phase==WAIT?"等待上课":NAMES[phase];}
+  final String restLabel;
+  State(int phase,int lesson,long end,long next,long edge,boolean ring){this(phase,lesson,end,next,edge,ring,NAMES[BREAK]);}
+  State(int phase,int lesson,long end,long next,long edge,boolean ring,String restLabel){this.phase=phase;this.lesson=lesson;this.end=end;this.next=next;this.edge=edge;this.ring=ring;this.restLabel=restLabel;}
+  String label(){return phase==WAIT?"等待上课":phase==BREAK?restLabel:NAMES[phase];}
+  String alertTitle(){return phase==DONE?NAMES[DONE]:phase==IN?"上课时间到了":phase==BREAK&&!NAMES[BREAK].equals(restLabel)?restLabel:"下课时间到了";}
+  String countdownText(){return phase==IN?"距离下课":"距离上课";}
   boolean showCard(){return phase>=BEFORE&&phase<=BREAK;}
  }
  static State state(int[] p,long now,ZoneId z) {
@@ -63,7 +67,11 @@ final class Schedule {
     long ready=a-1000L*IMMINENT;
     if(now>=ready)return new State(BEFORE,i,a,a,ready,false);
     long oldEnd=at(d,p[i*2-1],z);
-    return new State(BREAK,i,a,ready,oldEnd,true);
+    // Only a real gap between different existing plan groups gets a long-rest label.
+    // Skipped groups use the destination group; no hard-coded midday alarm or shifted boundary.
+    int previousBlock=block(p[(i-1)*2]),nextBlock=block(p[i*2]);
+    String rest=previousBlock==nextBlock?NAMES[BREAK]:nextBlock==2?"晚间休息":"午间休息";
+    return new State(BREAK,i,a,ready,oldEnd,true,rest);
    }
    if(now<b)return new State(IN,i,b,b,a,true);
   }

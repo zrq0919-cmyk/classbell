@@ -46,10 +46,13 @@ public final class Main extends Activity {
  void lessonRow(int slot,String subject,int begin,int end){
   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(8),dp(1),dp(8));r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout label=new LinearLayout(this);label.setGravity(Gravity.CENTER_VERTICAL);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-  label.addView(simple("第",17,fg),new LinearLayout.LayoutParams(-2,-2));
-  TextView number=simple(Integer.toString(slot+1),17,fg);number.setTypeface(Typeface.MONOSPACE);number.setGravity(Gravity.CENTER);label.addView(number,new LinearLayout.LayoutParams(dp(22),-2));
-  label.addView(simple("节",17,fg),new LinearLayout.LayoutParams(-2,-2));
-  if(!subject.isEmpty()){TextView subjectText=simple(" · "+subject,16,fg);subjectText.setSingleLine(true);subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END);label.addView(subjectText,new LinearLayout.LayoutParams(0,-2,1));}
+  if(subject.isEmpty()){
+   label.addView(simple("第",17,fg),new LinearLayout.LayoutParams(-2,-2));
+   TextView number=simple(Integer.toString(slot+1),17,fg);number.setTypeface(Typeface.MONOSPACE);number.setGravity(Gravity.CENTER);label.addView(number,new LinearLayout.LayoutParams(dp(22),-2));
+   label.addView(simple("节",17,fg),new LinearLayout.LayoutParams(-2,-2));
+  }else{
+   TextView subjectText=simple(subject,17,fg);subjectText.setSingleLine(true);subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END);label.addView(subjectText,new LinearLayout.LayoutParams(0,-2,1));
+  }
   TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setSingleLine(true);time.setFontFeatureSettings("'tnum'");if(Build.VERSION.SDK_INT>=26)time.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
   r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
@@ -272,9 +275,9 @@ public final class Main extends Activity {
    usageChart=new UsageChart(this,night,fg,muted);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
    usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
   }else if(page==0){
-   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());
+   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日课程",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());
    for(int block=0;block<3;block++){
-    section(Schedule.BLOCK_NAMES[block]+" · "+counts[block]+" 节",null,null);card();
+    section(Schedule.BLOCK_NAMES[block],null,null);card();
     if(counts[block]==0){TextView empty=text("无课程",15,muted,5);empty.setPadding(0,0,0,dp(5));continue;}
     int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;lessonRow(selectedLesson,subjects!=null&&!slots[i/2].isEmpty()?subjects.name(slots[i/2]):"",schedule[i],schedule[i+1]);}
    }
@@ -396,7 +399,7 @@ public final class Main extends Activity {
   LinearLayout form=sheetColumn();EditText input=new EditText(this);input.setSingleLine(true);input.setTextColor(fg);input.setHintTextColor(muted);input.setTextSize(17);input.setHint("输入课程名称");input.setText(id==null?"":current.name(id));input.setSelectAllOnFocus(true);input.setPadding(dp(14),0,dp(14),0);input.setBackground(rounded(night?0xff35353a:0xfff0f0f4,15));form.addView(input,new LinearLayout.LayoutParams(-1,dp(56)));
   AppSheet sheet=new AppSheet(this,id==null?"添加课程":"编辑课程",form,"取消","保存");
   if(id!=null){Button archive=controlButton("移除课程",false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49));lp.topMargin=dp(12);form.addView(archive,lp);
-   archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的学习时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}try{latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();changed.run();}catch(RuntimeException ex){confirm.error("无法保存，原记录未修改");}});confirm.show();});
+   archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的上课时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}try{latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();changed.run();}catch(RuntimeException ex){confirm.error("无法保存，原记录未修改");}});confirm.show();});
   }
   sheet.primary.setOnClickListener(v->{try{SubjectModel latest=SubjectStore.read(this);if(id==null)latest.add(input.getText().toString());else latest.rename(id,input.getText().toString());SubjectStore.save(this,latest);sheet.dismiss();changed.run();}catch(RuntimeException e){sheet.error(e.getMessage()==null?"无法保存":e.getMessage());}});sheet.show();
  }
@@ -467,7 +470,7 @@ public final class Main extends Activity {
    Button remove=controlButton("减少一节",false);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(52),1);rp.leftMargin=dp(8);changes.addView(remove,rp);remove.setEnabled(draft.size()>2);remove.setAlpha(draft.size()>2?1f:.45f);remove.setOnClickListener(v->{assignments.assign(draft.size()/2-1,SubjectModel.NONE);draft.remove(draft.size()-1);draft.remove(draft.size()-1);dialog.error("");run();});
    dialog.scroll.post(()->dialog.scroll.scrollTo(0,scrollY));
   }};
-  update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled");SubjectStore.stage(this,save,assignments);UsageStats.stage(this,save,Daily.enabled(this),edited,assignments);if(!save.commit()){dialog.error("保存未完成");return;}Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}});dialog.show();
+  update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled");SubjectStore.stage(this,save,assignments);UsageStats.stage(this,save,Daily.enabled(this),edited,assignments);if(!save.commit()){dialog.error("保存未完成");return;}Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}catch(RuntimeException ex){dialog.error("无法保存，原记录未修改");}});dialog.show();
   // Direct tap on a lesson opens the existing editor at that exact lesson; add/remove/save remain unchanged.
   dialog.scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){dialog.scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(target[0]!=null)dialog.scroll.scrollTo(0,target[0].getTop());}});
  }

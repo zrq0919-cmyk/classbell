@@ -16,6 +16,15 @@ public final class Daily extends BroadcastReceiver {
  static long generation(Context c){return p(c).getLong("runGeneration",0);}
  static DialState display(Context c,long now){return mode(c)==ReminderMode.PAUSED?DialState.paused():DialState.from(plan(c),enabled(c),now,ZoneId.systemDefault());}
  static Schedule.State state(Context c){return Schedule.state(plan(c),System.currentTimeMillis(),ZoneId.systemDefault());}
+ static int phaseIcon(Schedule.State st){
+  switch(PhaseVisual.kind(st)){
+   case PhaseVisual.BOOK:return cn.rickystudio.classbell.probe.R.drawable.ic_phase_book;
+   case PhaseVisual.COFFEE:return cn.rickystudio.classbell.probe.R.drawable.ic_phase_coffee;
+   case PhaseVisual.SUN:return cn.rickystudio.classbell.probe.R.drawable.ic_phase_sun;
+   case PhaseVisual.MOON:return cn.rickystudio.classbell.probe.R.drawable.ic_phase_moon;
+   default:return cn.rickystudio.classbell.probe.R.drawable.bell;
+  }
+ }
  static PendingIntent pi(Context c,String action,long expected){
   Intent intent=new Intent(c,Daily.class).setAction(action).putExtra("expected",expected).putExtra("runGeneration",generation(c));
   if(!EVENT.equals(action))intent.setData(Uri.parse("classbell://"+action+"/"+generation(c)+"/"+expected));
@@ -44,8 +53,8 @@ public final class Daily extends BroadcastReceiver {
    Cue.alarm(c).setAlarmClock(new AlarmManager.AlarmClockInfo(st.next,Cue.main(c)),pi(c,EVENT,st.next));
    p(c).edit().putLong("scheduled",st.next).commit();
    if(CardScope.showDaily(p(c).getLong("hiddenEdge",Long.MIN_VALUE),st)){
-    Notification.Builder b=new Notification.Builder(c,Cue.LIVE).setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell)
-    .setContentTitle(st.label()).setContentText(st.phase==Schedule.IN?"距离下课":"距离上课")
+    Notification.Builder b=new Notification.Builder(c,Cue.LIVE).setSmallIcon(phaseIcon(st)).setColor(PhaseVisual.color(st))
+    .setContentTitle(st.label()).setContentText(st.countdownText())
     .setContentIntent(Cue.main(c)).setDeleteIntent(pi(c,HIDE,st.edge)).setOngoing(true).setOnlyAlertOnce(true)
     .setWhen(st.end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setCategory(Notification.CATEGORY_STOPWATCH);
     b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,cn.rickystudio.classbell.probe.R.drawable.ic_pause_card),"暂停",pi(c,PAUSE_ACTION,st.edge)).build());
@@ -56,9 +65,9 @@ public final class Daily extends BroadcastReceiver {
    // Recompute after reboot or edit; never replay a missed boundary or ring twice.
    if(ReminderMode.mayRing(mode(c),p(c).getLong("activeSince",0),candidate,st.edge,now,p(c).getLong("lastRing",0),st.ring)){
     p(c).edit().putLong("lastRing",candidate).commit();
-    String title=st.phase==Schedule.DONE?"今日课程已结束":st.phase==Schedule.IN?"上课时间到了":"下课时间到了";
+    String title=st.alertTitle();
     Cue.nm(c).notify(ALERT,new Notification.Builder(c,RING).setContentTitle(title).setContentText("模拟课表")
-    .setSmallIcon(cn.rickystudio.classbell.probe.R.drawable.bell).setContentIntent(Cue.main(c)).setAutoCancel(true).setTimeoutAfter(st.phase==Schedule.DONE?60000:10000).build());
+    .setSmallIcon(phaseIcon(st)).setColor(PhaseVisual.color(st)).setContentIntent(Cue.main(c)).setAutoCancel(true).setTimeoutAfter(st.phase==Schedule.DONE?60000:10000).build());
     Sound.play(c,false,BellTone.entering(st.phase));
     return true;
    }

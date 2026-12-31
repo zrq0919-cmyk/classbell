@@ -18,21 +18,62 @@ final class UsageStats {
  static long start(SharedPreferences p,Sample s){return Math.max(p.getLong(WALL,0),s.wall-(s.elapsed-p.getLong(ELAPSED,s.elapsed)));}
  static String[] frozen(SharedPreferences p,int[] plan){if(!p.contains(SUBJECTS)||plan==null)return null;String[] s=p.getString(SUBJECTS,"").split(",",-1);return s.length==plan.length/2?s:null;}
  static String subjectPrefix(LocalDate day){return SUBJECT_DAY+day+".";}
- static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){stage(c,edit,active,currentPlan,SubjectStore.readSafely(c));}
+ static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){
+  account(c,edit,active,currentPlan,SubjectStore.readSafely(c),false);
+ }
  static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model){
-  try{SharedPreferences p=Daily.p(c);Sample s=new Sample(c);
+  account(c,edit,active,currentPlan,model,true);
+ }
+ static String[] currentLessonIds(SharedPreferences p,int[] previousPlan){
+  if(!p.contains(LessonHistory.PLAN)&&!p.contains(LessonHistory.IDS))return LessonHistory.reconcile(null,null,previousPlan);
+  int[] storedPlan=Schedule.parse(p.getString(LessonHistory.PLAN,""));
+  String[] stored=LessonHistory.decodeIds(p.getString(LessonHistory.IDS,null),storedPlan.length/2);
+  if(stored==null)throw new IllegalStateException("课节编号不可读");
+  return LessonHistory.reconcile(storedPlan,stored,previousPlan);
+ }
+ static void account(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model,boolean assignmentTransaction){
+  try{
+   SharedPreferences p=Daily.p(c);Sample s=new Sample(c);
+   int[] previousPlan=Daily.plan(c);String[] previousIds=currentLessonIds(p,previousPlan);
+   String[] nextIds=LessonHistory.reconcile(previousPlan,previousIds,currentPlan);
+   String[] nextSubjects=model==null?null:model.slots(currentPlan.length/2);
+   LessonHistory.Writes writes=new LessonHistory.Writes(p.getAll());
    if(valid(p,s)){
-    int[] plan=oldPlan(p);String[] slots=frozen(p,plan);long from=start(p,s);LocalDate first=Instant.ofEpochMilli(from).atZone(s.zone).toLocalDate();LocalDate earliest=s.day.minusDays(MAX_CATCHUP_DAYS-1);if(first.isBefore(earliest))first=earliest;
-    for(LocalDate day=first;!day.isAfter(s.day);day=day.plusDays(1)){
-     long add=UsageLedger.eligible(from,s.wall,plan,day,s.zone);String key=DAY+day;if(add>0)edit.putLong(key,UsageLedger.sum(p.getLong(key,0),add));
-     if(slots!=null)for(Map.Entry<String,Long> e:SubjectLedger.intersect(from,s.wall,plan,slots,day,s.zone).entrySet()){
-      String subject=subjectPrefix(day)+e.getKey();edit.putLong(subject,UsageLedger.sum(p.getLong(subject,0),e.getValue()));
+    int[] plan=oldPlan(p);String[] slots=frozen(p,plan);long from=start(p,s);
+    String[] frozenLessons=null;
+    if(plan!=null){
+     // v0.6.9 did not store lesson IDs. Its still-live, continuous frozen plan
+     // can be attributed by exact interval; its already-saved aggregate cannot.
+     frozenLessons=p.contains(LessonHistory.ANCHOR)
+       ?LessonHistory.decodeIds(p.getString(LessonHistory.ANCHOR,null),plan.length/2)
+       :LessonHistory.reconcile(previousPlan,previousIds,plan);
+    }
+    for(LocalDate day=firstCatchupDay(s,from);!day.isAfter(s.day);day=day.plusDays(1)){
+     long add=UsageLedger.eligible(from,s.wall,plan,day,s.zone);writes.add(DAY+day,add);
+     if(slots!=null){
+      long[] lessons=LessonHistory.intersections(from,s.wall,plan,day,s.zone);
+      for(int i=0;i<lessons.length;i++)
+       writes.classTime(day,frozenLessons==null?null:frozenLessons[i],slots[i],lessons[i]);
      }
     }
    }
+   if(assignmentTransaction&&nextSubjects!=null){
+    SubjectModel prior=SubjectStore.read(c);
+    // An explicit selection moves only current day's actual unassigned time of
+    // surviving stable lesson IDs. All prior subject history and dates remain immutable.
+    LessonHistory.migrate(writes,s.day,previousIds,prior.slots(previousPlan.length/2),nextIds,nextSubjects);
+   }
+   // One editor commit persists aggregate, per-lesson detail, subject selection
+   // and the new anchor. Never write a partial migration if validation failed.
+   for(Map.Entry<String,Long> e:writes.changes.entrySet())edit.putLong(e.getKey(),e.getValue());
+   edit.putString(LessonHistory.PLAN,Schedule.serialize(currentPlan)).putString(LessonHistory.IDS,LessonHistory.encodeIds(nextIds))
+      .putString(LessonHistory.ANCHOR,LessonHistory.encodeIds(nextIds));
    edit.putLong(WALL,s.wall).putLong(ELAPSED,s.elapsed).putInt(BOOT,s.boot).putString(ZONE,s.zone.getId()).putString(PLAN,Schedule.serialize(currentPlan)).putBoolean(ACTIVE,active);
-   if(model!=null)edit.putString(SUBJECTS,String.join(",",model.slots(currentPlan.length/2)));else edit.remove(SUBJECTS);
-  }catch(RuntimeException ignored){edit.remove(WALL).remove(SUBJECTS).putBoolean(ACTIVE,false);}
+   if(nextSubjects!=null)edit.putString(SUBJECTS,String.join(",",nextSubjects));else edit.remove(SUBJECTS);
+  }catch(RuntimeException failure){
+   if(assignmentTransaction)throw new IllegalStateException("科目归因未保存，原记录保留",failure);
+   edit.remove(WALL).remove(SUBJECTS).remove(LessonHistory.ANCHOR).putBoolean(ACTIVE,false);
+  }
  }
  static void checkpoint(Context c){SharedPreferences.Editor edit=Daily.p(c).edit();stage(c,edit,Daily.enabled(c),Daily.plan(c));edit.commit();}
  static long current(Context c){try{SharedPreferences p=Daily.p(c);Sample s=new Sample(c);long saved=p.getLong(DAY+s.day,0);if(valid(p,s)&&Daily.enabled(c))saved=UsageLedger.sum(saved,UsageLedger.eligible(start(p,s),s.wall,oldPlan(p),s.day,s.zone));return saved;}catch(RuntimeException ignored){return 0;}}

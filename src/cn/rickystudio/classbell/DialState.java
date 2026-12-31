@@ -16,7 +16,7 @@ final class DialState {
    return new DialState("已停止",(tomorrow?"明日首节 ":"下一节上课 ")+String.format(Locale.ROOT,"%02d:%02d",time.getHour(),time.getMinute()),"00:00",0,false);
   }
   if(s.phase==Schedule.DONE)return new DialState(s.label(),"", "00:00",0,true);
-  String detail=s.phase==Schedule.WAIT?"距离首节课":(s.lesson+1)+" / "+plan.length/2+" 节 · "+(s.phase==Schedule.IN?"距离下课":"距离上课");
+  String detail=s.phase==Schedule.WAIT?"距离首节课":(s.lesson+1)+" / "+plan.length/2+" 节 · "+s.countdownText();
   return new DialState(s.label(),detail,"00:00",s.end,true);
  }
  static DialState paused(){return new DialState("已暂停","","00:00",0,false);}
