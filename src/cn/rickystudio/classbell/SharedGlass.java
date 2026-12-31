@@ -11,7 +11,8 @@ import android.widget.ScrollView;
  * Immutable blur textures prepared off the main thread; no RenderEffect allocation during shell motion.
  */
 final class SharedGlass extends View{
- final Paint fallbackRim=new Paint(Paint.ANTI_ALIAS_FLAG),fallbackOuter=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Paint fallbackRim=new Paint(Paint.ANTI_ALIAS_FLAG),fallbackOuter=new Paint(Paint.ANTI_ALIAS_FLAG),fallbackGlint=new Paint(Paint.ANTI_ALIAS_FLAG),fallbackEdgeBase=new Paint(Paint.ANTI_ALIAS_FLAG);
+ Bitmap fallbackEdgeTexture;int fallbackEdgeW=-1,fallbackEdgeH=-1,fallbackEdgePad=-1;
  int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path();
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
@@ -97,7 +98,7 @@ final class SharedGlass extends View{
  }
 
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();revision++;blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;}
- @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);super.onDetachedFromWindow();}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(w!=ow||h!=oh)revision++;requestBackdrop();}
  int[] geometry(View body){int[] from=new int[2],to=new int[2],vp=new int[2];body.getLocationInWindow(from);getLocationInWindow(to);source.getLocationInWindow(vp);return new int[]{from[0],from[1],to[0],to[1],vp[0],vp[1],source.getWidth(),source.getHeight(),body.getWidth(),body.getHeight(),getWidth(),getHeight(),source.getScrollY()};}
  boolean stable(){return isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
@@ -188,15 +189,27 @@ final class SharedGlass extends View{
   // Clip is still active: only the inner half of this hairline can be painted.
   if(fallbackH!=getHeight()||fallbackDark!=materialNight){
    fallbackH=getHeight();fallbackDark=materialNight;fallbackRim.setStyle(Paint.Style.STROKE);
-   fallbackRim.setStrokeWidth((materialNight?1.6f:3.6f)*getResources().getDisplayMetrics().density);
-   int glint=materialNight?0x42ffffff:0x9af1f1f1,join=materialNight?0x2cffffff:0x54e4e4e4,end=materialNight?0x24000000:0x39000000;
+   fallbackRim.setStrokeWidth((materialNight?1.6f:6.0f)*getResources().getDisplayMetrics().density);
+   int glint=materialNight?0x42ffffff:0x47ffffff,join=materialNight?0x2cffffff:0x20ffffff,end=materialNight?0x24000000:0x10000000;
    fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    if(!materialNight){
-    fallbackOuter.setStyle(Paint.Style.STROKE);fallbackOuter.setStrokeWidth(1.34f*getResources().getDisplayMetrics().density);
-    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x08000000,0x2b000000,0x08000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+    fallbackGlint.setStyle(Paint.Style.STROKE);fallbackGlint.setStrokeWidth(4.3f*getResources().getDisplayMetrics().density);
+    fallbackGlint.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x99ffffff,0x20ffffff,0x00ffffff,0x20ffffff,0x99ffffff},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+    fallbackOuter.setStyle(Paint.Style.STROKE);fallbackOuter.setStrokeWidth(1.34f*getResources().getDisplayMetrics().density);fallbackEdgeBase.setStyle(Paint.Style.STROKE);fallbackEdgeBase.setStrokeWidth(fallbackOuter.getStrokeWidth());
+    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x08000000,0x55000000,0x08000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    }
   }
-  c.drawPath(clip,fallbackRim);if(!materialNight)c.drawPath(clip,fallbackOuter);c.restoreToCount(save);
+  c.drawPath(clip,fallbackRim);if(!materialNight){
+   c.drawPath(clip,fallbackGlint);
+   // Restore the actual captured card in the fine outer strip before its
+   // angular ink, so a bright fallback glint cannot wash the outline away.
+   if(fallbackEdgeTexture!=haze||fallbackEdgeW!=getWidth()||fallbackEdgeH!=getHeight()||fallbackEdgePad!=materialPad){
+    fallbackEdgeTexture=haze;fallbackEdgeW=getWidth();fallbackEdgeH=getHeight();fallbackEdgePad=materialPad;
+    if(haze==null){fallbackEdgeBase.setShader(null);fallbackEdgeBase.setColor(0xfff2f2f4);}
+    else{BitmapShader edge=new BitmapShader(haze,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);Matrix m=new Matrix();m.setScale((getWidth()+2*materialPad)/(float)haze.getWidth(),(getHeight()+2*materialPad)/(float)haze.getHeight());m.postTranslate(-materialPad,-materialPad);edge.setLocalMatrix(m);fallbackEdgeBase.setColor(Color.WHITE);fallbackEdgeBase.setShader(edge);fallbackEdgeBase.setFilterBitmap(true);}
+   }
+   c.drawPath(clip,fallbackEdgeBase);c.drawPath(clip,fallbackOuter);
+  }c.restoreToCount(save);
  }
  // The executor is replaced at reattach. Its predecessor must never share writable arrays.
  private final ThreadLocal<HazeKernel> scratch=ThreadLocal.withInitial(HazeKernel::new);

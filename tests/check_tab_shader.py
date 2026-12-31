@@ -109,7 +109,8 @@ for night in (False,True):
                 outer=color_at(im,x,edge);glint=color_at(im,x,inner)
                 assert im[edge,x,3]>=240
                 assert outer<=242-15 and glint>=outer+15 and glint>=mid,(x,edge,outer,glint,mid)
-        assert side>=175 and side<=242 and abs(side-color_at(before,552,50))<=18
+        assert 160<=side<242
+        if has_single:assert side<=color_at(before,552,50)+1
     else:
         assert top>diagonal>side and abs(top-bot)<2 and mid>side
         if has_single:assert np.array_equal(im,before)

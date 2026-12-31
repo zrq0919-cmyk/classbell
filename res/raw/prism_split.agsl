@@ -108,10 +108,10 @@ half4 main(float2 p) {
   if(single<0.5&&hairline>0.0){
     // Same anisotropic reflection as the dark dock, moved a fraction of a
     // dp inward so the outer dark contour cannot consume the bright ridge.
-    // Full 1.13dp peak, gentle falloff, and no added haze in the interior.
-    float ridge=(inset/density)-1.13;
-    float lightBand=clamp(1.0-abs(ridge)/(ridge<0.0?0.58:1.03),0.0,1.0);
-    float shiftedShine=min((rim+0.23)*facing*lightBand,1.0);
+    // Broad, softly feathered ridge centred at 1.58dp, still local to the bevel.
+    float ridge=(inset/density)-1.58;
+    float lightBand=1.0-smoothstep(0.31,ridge<0.0?1.03:1.46,abs(ridge));
+    float shiftedShine=min((rim+0.34)*facing*lightBand,1.0);
     shine=mix(shine,shiftedShine,smoothstep(0.62,0.96,facing));
   }
   glass+=(float3(coverage)-glass)*shine;
@@ -127,9 +127,12 @@ half4 main(float2 p) {
       // Directional ink: lateral poles deepest, diagonal shoulders
       // least dark, horizontal rails retain the preceding 0.7.5 edge.
       float corner=4.0*facing*side;
-      float edgeDepth=0.10+0.035*side-0.075*corner+0.018*side*side*(1.0-corner);
+      // Broad lateral arcs, not a single dark point at each pole.
+      // The transition starts after the 45-degree shoulder.
+      float lateralArc=smoothstep(0.42,0.83,side);
+      float edgeDepth=0.10+0.035*side-0.075*corner+0.018*side*side*(1.0-corner)+0.085*lateralArc;
       float3 outerDark=max(under.rgb/under.a-edgeDepth,0.0)*coverage;
-      glass=mix(glass,min(glass,outerDark),outerBand*(0.86+0.14*facing));
+      glass=mix(glass,min(glass,outerDark),outerBand*(0.86+0.14*facing+0.12*lateralArc*side));
     }
   }
   return half4(min(glass,float3(coverage)),coverage)*half(mask);
