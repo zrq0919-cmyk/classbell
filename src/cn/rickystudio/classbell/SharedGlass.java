@@ -193,7 +193,7 @@ final class SharedGlass extends View{
    fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    if(!materialNight){
     fallbackOuter.setStyle(Paint.Style.STROKE);fallbackOuter.setStrokeWidth(1.34f*getResources().getDisplayMetrics().density);
-    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x14000000,0x09000000,0x14000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x08000000,0x27000000,0x08000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    }
   }
   c.drawPath(clip,fallbackRim);if(!materialNight)c.drawPath(clip,fallbackOuter);c.restoreToCount(save);

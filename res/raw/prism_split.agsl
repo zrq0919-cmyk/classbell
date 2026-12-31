@@ -115,8 +115,12 @@ half4 main(float2 p) {
       // backdrop even at the brightest top/bottom. The inner highlight
       // remains untouched; this happens AFTER it, never outside the mask.
       float outerBand=clamp(0.80*density-inset+0.5,0.0,1.0);
-      float3 outerDark=max(under.rgb/under.a-0.10,0.0)*coverage;
-      glass=mix(glass,min(glass,outerDark),outerBand*(0.72+0.28*facing));
+      // Directional ink: lateral poles deepest, diagonal shoulders
+      // least dark, horizontal rails retain the preceding 0.7.5 edge.
+      float corner=4.0*facing*side;
+      float edgeDepth=0.10+0.035*side-0.075*corner;
+      float3 outerDark=max(under.rgb/under.a-edgeDepth,0.0)*coverage;
+      glass=mix(glass,min(glass,outerDark),outerBand*(0.86+0.14*facing));
     }
   }
   return half4(min(glass,float3(coverage)),coverage)*half(mask);

@@ -44,6 +44,46 @@ for level in (215,242,255):
         if d==2.:
             print(f'bg {level}: outer top/bottom {pixel(after,left//2,0,level):.1f}/{pixel(after,left//2,h-1,level):.1f}, inner top {pixel(after,left//2,2,level):.1f}')
 print(f'{len(rows)} alpha-qualified top/bottom samples at 1–3x; min background separation {min(l-v for l,d,v,i in rows):.1f}; min outer/inner separation {min(i-v for l,d,v,i in rows):.1f}; dark and sheet materials pixel-identical')
+# Read actual pixels from a narrow inset band; the normal identifies each
+# diagonal shoulder rather than treating screen-space corners as a rectangle.
+def direction_samples(a,level,d):
+    h,w=a.shape[:2];left=round(219*d);bands=[]
+    for x0,W,circle in ((0,left,False),(w-h,h,True)):
+        row,col=np.indices((h,W))
+        X=col+.5-W/2;Y=row+.5-h/2
+        b=h/2
+        if circle:
+            r=np.hypot(X,Y);sgn=r-b;facing=(Y/np.maximum(.0001,r))**2
+        else:
+            cap=min(W/2,b*1.1);u=np.maximum(0,(abs(X)-W/2+cap)/cap)
+            k=np.maximum(0,1-u);ease=1-k**8;v=Y/b
+            r=np.sqrt(u*u*ease+v*v);g=u*(ease+4*u*k**7)*b/cap;grad=np.hypot(g,v)
+            sgn=np.where(u>0,(r-1)*b*r/np.maximum(.0001,grad),abs(Y)-b)
+            facing=np.where(u>0,(v/np.maximum(.0001,grad))**2,1)
+        patch=a[:,x0:x0+W]
+        alpha=patch[:,:,3]/255
+        lum=patch[:,:,:3].mean(axis=2)*alpha+level*(1-alpha)
+        edge=(alpha>=225/255)&(sgn<0)&(sgn>-.80*d)
+        sides=[float(np.median(lum[edge&(facing<.04)&((X*sign)>0)])) for sign in (-1,1)]
+        corners=[float(np.median(lum[edge&(facing>.40)&(facing<.60)&(X*sx>0)&(Y*sy>0)])) for sy in (-1,1) for sx in (-1,1)]
+        rails=[float(lum[0,W//2]),float(lum[-1,W//2])]
+        bands.append((sides,corners,rails))
+    return bands
+
+for level in (215,242,255):
+    for d in (2.,3.,4.):
+        after=render(new,level,d);before=render(old,level,d)
+        for (sides,corners,rails),(oldSides,oldCorners,oldRails) in zip(direction_samples(after,level,d),direction_samples(before,level,d)):
+            assert np.isfinite(sides+corners+rails).all()
+            assert max(sides)<min(corners)-10,(level,d,sides,corners)
+            assert max(sides)<min(rails)-2,(level,d,sides,rails)
+            assert min(corners)>=max(rails)+3,(level,d,corners,rails)
+            assert max(corners)<=level-5,(level,d,corners)
+            assert np.allclose(oldRails,rails,atol=1),"top/bottom retain 075"
+            assert max(sides)<=max(oldSides)+1 and min(corners)>min(oldCorners)+3
+        if d==2.:
+            print(f'{level} / 2x left: sides/diagonals/rails {direction_samples(after,level,d)[0]}')
+print('18 actual left/right shell groups: darker side poles, lighter four corners, retained continuous dark rails')
 if len(sys.argv)>2:
     out=Path(sys.argv[2]);out.mkdir(exist_ok=True,parents=True)
     board=Image.new('RGB',(640,540),'#f5f5f5');label=ImageDraw.Draw(board)
@@ -58,3 +98,19 @@ if len(sys.argv)>2:
             board.paste(detail,(x,y+84))
             label.text((x,y+145),'5x: outer line at top, highlight within',fill='black')
     board.save(out/'edge-ab.png')
+
+    angular=Image.new('RGB',(770,845),'#f5f5f5');text=ImageDraw.Draw(angular)
+    for i,level in enumerate((215,242,255)):
+        for j,eff in enumerate((old,new)):
+            a=render(eff,level,2.);x=15+j*380;y=10+i*275
+            rgba=Image.fromarray(a.astype('uint8'),'RGBA')
+            bg=Image.new('RGBA',rgba.size,(level,level,level,255));bg.alpha_composite(rgba)
+            text.text((x,y),f'{"0.7.5" if not j else "New edge" } / background {level}',fill='black')
+            angular.paste(bg.resize((350,63),Image.Resampling.LANCZOS),(x,y+20))
+            # Real cap crop at 2x display scale, not an illustrated contour.
+            angular.paste(bg.crop((0,0,62,100)).resize((105,168),Image.Resampling.NEAREST),(x,y+90))
+            text.text((x+117,y+100),'Top/bottom: dark fine rim',fill='black')
+            text.text((x+117,y+122),'Outer left/right: deeper',fill='black')
+            text.text((x+117,y+144),'Diagonal shoulders: lighter',fill='black')
+    # Three rows need room for the final enlarged tip.
+    angular.save(out/'angular-ab.png')
