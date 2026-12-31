@@ -96,8 +96,9 @@ half4 main(float2 p) {
   // All lighting lives INSIDE the mask. The diagonals carry less edge ink
   // than the two ends. Glints sit above the hairline, not underneath it.
   float ink=(0.20+0.80*side*side)*line;
+  float4 under=float4(0.0);
   if(ink>0.0){
-    float4 under=float4(source.eval(origin+local));
+    under=float4(source.eval(origin+local));
     if(tabWeight<1.0)under=mix(float4(previousSource.eval(origin+local)),under,tabWeight);
     float3 dark=max(under.rgb-0.298*under.a,0.22*under.rgb);
     float3 edgeDark=min(glass*0.86,mix(under.rgb,dark,max(hairline,0.16)));
@@ -107,6 +108,16 @@ half4 main(float2 p) {
   glass+=(float3(coverage)-glass)*shine;
   // Light: one quiet, continuous edge (not a second drawn outline).
   // The extra ink is confined to the existing narrow edge after its glint.
-  if(hairline>0.0)glass*=1.0-0.045*line;
+  if(hairline>0.0){
+    glass*=1.0-0.045*line;
+    if(single<0.5&&ink>0.0&&under.a>0.001){
+      // Dock only. The first 0.8dp stays darker than the real undecorated
+      // backdrop even at the brightest top/bottom. The inner highlight
+      // remains untouched; this happens AFTER it, never outside the mask.
+      float outerBand=clamp(0.80*density-inset+0.5,0.0,1.0);
+      float3 outerDark=max(under.rgb/under.a-0.10,0.0)*coverage;
+      glass=mix(glass,min(glass,outerDark),outerBand*(0.72+0.28*facing));
+    }
+  }
   return half4(min(glass,float3(coverage)),coverage)*half(mask);
 }

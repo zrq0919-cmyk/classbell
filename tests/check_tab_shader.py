@@ -88,29 +88,32 @@ for dark in (False,True):
                 xor=np.count_nonzero((alpha>=128)!=(canvas[press]>=128))
                 assert xor < np.ceil(.001*w*h),(press,xor)
                 if k in (0,1):assert np.any(after != mid)
+                if dark and has_single:assert not delta.any(),"dark mode unchanged from 0.7.4"
 assert changed>0, "expected a visible optical adjustment"
 print(f'Desktop Skia {skia.__version__}: {frames} frames, {samples} pixels, {changed} edge/cap sample changes; central material max delta {core_delta}, circle alpha, gap and fallback contour passed')
 # Neutral input isolates edge illumination from the backdrop.
 def flat(level):
     p=np.full((h,w,4),level,np.uint8);p[:,:,3]=255
     return skia.Image.fromarray(p,copy=True).makeShader()
-flat_image=flat(146);left=right=(flat_image,flat_image)
+flat_image=flat(242);left=right=(flat_image,flat_image)
 def color_at(im,x,y):return float(im[y,x,:3].mean())
 for night in (False,True):
     im=render(new,night,0,True,1);before=render(old,night,0,True,1)
-    side=color_at(im,503+49,50);top=color_at(im,503,0);bot=color_at(im,503,99)
+    side=color_at(im,552,50);top=color_at(im,503,0);bot=color_at(im,503,99)
     diagonal=color_at(im,538,15);mid=color_at(im,503,50)
-    assert top>diagonal>side and abs(top-bot)<2 and mid>side,(night,top,bot,diagonal,side,mid)
-    if has_blend:
-        # This compares a07e086 prior optical surface, not older pre-073 shape.
-        if 'shellEdge' in Path(sys.argv[1]).read_text(encoding='utf-8') and not has_single:
-            if not night:
-                for x,y in [(503,0),(552,50),(538,15),(503,99),(0,50),(219,0)]:
-                    assert color_at(im,x,y)<color_at(before,x,y)
-            else:
-                assert top<color_at(before,503,0) and bot<color_at(before,503,99)
-                assert side==color_at(before,552,50)
-    print(f'{"dark" if night else "light"}: top/bottom {top:.1f}/{bot:.1f}, diagonal {diagonal:.1f}, side {side:.1f}, center {mid:.1f}')
+    if not night:
+        # First visible pixel of the edge must be darker than the backdrop,
+        # rather than just darker than the former near-white glint.
+        for x in (219,503):
+            for edge,inner in ((0,2),(99,97)):
+                outer=color_at(im,x,edge);glint=color_at(im,x,inner)
+                assert im[edge,x,3]>=240
+                assert outer<=242-15 and glint>=outer+15 and glint>=mid,(x,edge,outer,glint,mid)
+        assert side>=175 and side<=242 and abs(side-color_at(before,552,50))<=18
+    else:
+        assert top>diagonal>side and abs(top-bot)<2 and mid>side
+        if has_single:assert np.array_equal(im,before)
+    print(f'{"dark" if night else "light"}: top/bottom {top:.1f}/{bot:.1f}, inner glint {color_at(im,503,2):.1f}, side {side:.1f}, center {mid:.1f}')
 if len(sys.argv)>2:
     from PIL import Image,ImageDraw
     folder=Path(sys.argv[2]);folder.mkdir(parents=True,exist_ok=True)

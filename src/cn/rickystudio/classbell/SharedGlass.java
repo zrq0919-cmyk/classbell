@@ -11,7 +11,7 @@ import android.widget.ScrollView;
  * Immutable blur textures prepared off the main thread; no RenderEffect allocation during shell motion.
  */
 final class SharedGlass extends View{
- final Paint fallbackRim=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Paint fallbackRim=new Paint(Paint.ANTI_ALIAS_FLAG),fallbackOuter=new Paint(Paint.ANTI_ALIAS_FLAG);
  int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path();
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
@@ -191,8 +191,12 @@ final class SharedGlass extends View{
    fallbackRim.setStrokeWidth(1.6f*getResources().getDisplayMetrics().density);
    int glint=materialNight?0x42ffffff:0x9af1f1f1,join=materialNight?0x2cffffff:0x54e4e4e4,end=materialNight?0x24000000:0x39000000;
    fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+   if(!materialNight){
+    fallbackOuter.setStyle(Paint.Style.STROKE);fallbackOuter.setStrokeWidth(1.34f*getResources().getDisplayMetrics().density);
+    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x14000000,0x09000000,0x14000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+   }
   }
-  c.drawPath(clip,fallbackRim);c.restoreToCount(save);
+  c.drawPath(clip,fallbackRim);if(!materialNight)c.drawPath(clip,fallbackOuter);c.restoreToCount(save);
  }
  // The executor is replaced at reattach. Its predecessor must never share writable arrays.
  private final ThreadLocal<HazeKernel> scratch=ThreadLocal.withInitial(HazeKernel::new);
