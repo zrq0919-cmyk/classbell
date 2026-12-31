@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 P=${ANDROID_JAR:-$PWD/sdk/platforms/android-36/android.jar}
 B=${ANDROID_BUILD_TOOLS:-$PWD/sdk/build-tools/android-16}
 mkdir -p out/{gen,classes,dex,tests} devkeys
+if command -v python3 >/dev/null 2>&1; then python3 tests/generate_launcher_grain.py --check; fi
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Timeline.java tests/TimelineTest.java
 java -cp out/tests cn.rickystudio.classbell.TimelineTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java tests/ScheduleTest.java
@@ -79,8 +80,8 @@ java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/cl
 (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
 "$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
 if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
-"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.5.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/ClassBell-0.6.5.apk
-"$B/aapt" dump badging out/ClassBell-0.6.5.apk | head -14
-unzip -t out/ClassBell-0.6.5.apk
-sha256sum out/ClassBell-0.6.5.apk
+"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.6.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/ClassBell-0.6.6.apk
+"$B/aapt" dump badging out/ClassBell-0.6.6.apk | head -14
+unzip -t out/ClassBell-0.6.6.apk
+sha256sum out/ClassBell-0.6.6.apk
