@@ -7,6 +7,7 @@ import java.util.*;
 /** On-device course directory + current slot assignments. IDs, not titles, are used in statistics. */
 final class SubjectModel {
     static final String NONE = "";
+    String loadedRefreshDay; // transient, never encoded; rejects stale date-scoped editors
     private static final int MAX_SLOTS = 24;
     private final LinkedHashMap<String,String> names = new LinkedHashMap<>();
     private final HashSet<String> archived = new HashSet<>();

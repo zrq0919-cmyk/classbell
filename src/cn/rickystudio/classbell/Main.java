@@ -11,7 +11,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
- LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
@@ -42,6 +42,22 @@ public final class Main extends Activity {
    LinearLayout left=new LinearLayout(this);left.setGravity(Gravity.CENTER_VERTICAL);left.addView(l,new LinearLayout.LayoutParams(-2,-2));TextView hint=simple(note,11,muted);hint.setMaxLines(2);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(7);left.addView(hint,hp);r.addView(left,new LinearLayout.LayoutParams(0,-2,1));
   }
   TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}
+ }
+ void refreshSwitchRow(){
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),0,dp(1),0);r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  TextView label=simple("每日刷新",17,fg);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+  RefreshSwitch toggle=new RefreshSwitch(this,night,DailyRefresh.enabled(this));r.addView(toggle,new LinearLayout.LayoutParams(dp(60),dp(48)));
+  label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setOnClickListener(v->toggle.performClick());
+  final boolean[] reverting={false};final View body=content;
+  Runnable redraw=()->{if(page==0&&content==body)layout();};
+  toggle.setOnCheckedChangeListener((button,checked)->{
+   if(reverting[0])return;
+   try{
+    DailyRefresh.setEnabled(this,checked);
+    if(DailyRefresh.enabled(this)!=checked)throw new IllegalStateException("未保存");
+    toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?180:0);
+   }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();}
+  });
  }
  void lessonRow(int slot,String subject,int begin,int end){
   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(8),dp(1),dp(8));r.setMinimumHeight(dp(50));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
@@ -243,6 +259,7 @@ public final class Main extends Activity {
   if(dock!=null&&frame!=null){int width=frame.getWidth()>0?frame.getWidth():getResources().getDisplayMetrics().widthPixels;float density=getResources().getDisplayMetrics().density;int available=Math.max(1,width-safeLeft-safeRight);int dockW=Math.min(available,dp(ImmersiveGeometry.dockWidth(Math.round(width/density),(int)Math.ceil(safeLeft/density),(int)Math.ceil(safeRight/density))));int shadowX=Math.min(dp(SplitDock.SHADOW_PAD),Math.max(0,(available-dockW)/2)),shadowY=dp(SplitDock.SHADOW_PAD);dock.setShadowPadding(shadowX,shadowY);int outerWidth=dockW+2*shadowX;FrameLayout.LayoutParams d=new FrameLayout.LayoutParams(outerWidth,dp(ImmersiveGeometry.HEIGHT)+2*shadowY,Gravity.BOTTOM|Gravity.LEFT);d.leftMargin=landscape()?Math.max(safeLeft,safeLeft+available-dockW-Math.max(dp(LandscapeGeometry.SIDE_MARGIN),shadowX)-shadowX):safeLeft+(available-outerWidth)/2;d.bottomMargin=dockGapPx()-shadowY;setFrameParams(dock,d);dock.requestBackdrop();}
  }
  void layout(){
+  DailyRefresh.ensure(this);
   if(!committingTab&&tabLayer!=null)cancelTabFade();
   // A settings-triggered rebuild cancels a not-yet-committed navigation, never revives a stale route.
   if(route!=null&&route.target!=page)route.request(page);
@@ -275,14 +292,14 @@ public final class Main extends Activity {
    usageChart=new UsageChart(this,night,fg,muted);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
    usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
   }else if(page==0){
-   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日课程",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());
+   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("课程",null,null);card();infoRow("排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());line();refreshSwitchRow();timetableDay=java.time.LocalDate.now();
    for(int block=0;block<3;block++){
     section(Schedule.BLOCK_NAMES[block],null,null);card();
     if(counts[block]==0){TextView empty=text("无课程",15,muted,5);empty.setPadding(0,0,0,dp(5));continue;}
     int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;lessonRow(selectedLesson,subjects!=null&&!slots[i/2].isEmpty()?subjects.name(slots[i/2]):"",schedule[i],schedule[i+1]);}
    }
   }else{
-   section("上下课铃",null,null);compactCard();
+   section("课铃",null,null);compactCard();
    compactInfoRow("上课铃",Sound.title(this,true),null,v->chooseTone(true));line();compactInfoRow("下课铃",Sound.title(this,false),null,v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
    section("系统胶囊",null,null);compactCard();segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();},null,true);
@@ -332,7 +349,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.8";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.1";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -413,7 +430,7 @@ public final class Main extends Activity {
   java.util.Map<String,String> choices=new java.util.LinkedHashMap<>();choices.put(SubjectModel.NONE,"未选课");choices.putAll(subjects.active());String current=subjects.slots(slot+1)[slot];
   java.util.List<String> ids=new java.util.ArrayList<>(choices.keySet());WheelPicker picker=wheel(new java.util.ArrayList<>(choices.values()),Math.max(0,ids.indexOf(current)),"选择课程");
   AppSheet sheet=new AppSheet(this,"选择课程",picker,"取消","确定",false,true);
-  sheet.primary.setOnClickListener(v->{try{int index=picker.finishSelection();if(index<0||index>=ids.size())return;subjects.assign(slot,ids.get(index));done.run();sheet.dismiss();}catch(RuntimeException ex){sheet.error("无法保存，原记录未修改");}});
+  sheet.primary.setOnClickListener(v->{try{int index=picker.finishSelection();if(index<0||index>=ids.size())return;subjects.assign(slot,ids.get(index));done.run();sheet.dismiss();}catch(RuntimeException ex){String why=ex.getMessage();sheet.error("日期已变化，请重新打开选课".equals(why)||"选课模式已变化，请重新打开选课".equals(why)?why:"无法保存，原记录未修改");}});
   sheet.show();
  }
  void generatePlan(){
@@ -433,7 +450,7 @@ public final class Main extends Activity {
   int defaultRest=old.length>=4&&Schedule.block(old[0])==Schedule.block(old[2])?old[2]-old[1]:Schedule.DEFAULT_BREAK;
   int[] durations={prefs.getInt("genLesson",old[1]-old[0]),prefs.getInt("genRest",defaultRest)};
   for(int i=0;i<2;i++){final int index=i;String label=i==0?"上课时长":"课间时长";final Button[] control={null};control[0]=choiceRow(form,label,durations[index]+" 分钟",v->chooseDuration(label,durations[index],index==1,n->{durations[index]=n;control[0].setText(n+" 分钟");}));}
-  AppSheet input=new AppSheet(this,"自动排课",form,"取消","预览");
+  AppSheet input=new AppSheet(this,"排课",form,"取消","预览");
   input.primary.setOnClickListener(v->{
    try{
     int l=durations[0],r=durations[1];
@@ -538,7 +555,13 @@ public final class Main extends Activity {
   }
  }
  String duration(long ms){return (ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";}
- final Runnable pulse=new Runnable(){public void run(){if(foreground){tick(++ticks%5==0);handler.postDelayed(this,400);}}};
- protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
+ void refreshVisibleDay(){
+  DailyRefresh.ensure(this);
+  // Background alarm may have performed the reset before Activity resumes. Compare actual displayed date,
+  // and never destroy an open editor; stale model commits are rejected by SubjectStore.
+  if(page==0&&DailyRefresh.enabled(this)&&openSheets.isEmpty()&&timetableDay!=null&&!timetableDay.equals(java.time.LocalDate.now()))layout();
+ }
+ final Runnable pulse=new Runnable(){public void run(){if(foreground){if(ticks%3==0)refreshVisibleDay();tick(++ticks%5==0);handler.postDelayed(this,400);}}};
+ protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
  protected void onPause(){TonePreview.stopActive();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

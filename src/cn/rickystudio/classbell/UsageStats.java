@@ -11,6 +11,7 @@ final class UsageStats {
  static final int MAX_CATCHUP_DAYS=32;
  static class Sample{
   final long wall,elapsed;final int boot;final ZoneId zone;final LocalDate day;
+  Sample(long wall,long elapsed,int boot,ZoneId zone){this.wall=wall;this.elapsed=elapsed;this.boot=boot;this.zone=zone;day=Instant.ofEpochMilli(wall).atZone(zone).toLocalDate();}
   Sample(Context c){wall=System.currentTimeMillis();elapsed=SystemClock.elapsedRealtime();int b=-1;try{b=Settings.Global.getInt(c.getContentResolver(),Settings.Global.BOOT_COUNT,-1);}catch(RuntimeException ignored){}boot=b;zone=ZoneId.systemDefault();day=Instant.ofEpochMilli(wall).atZone(zone).toLocalDate();}
  }
  static boolean valid(SharedPreferences p,Sample s){return p.getBoolean(ACTIVE,false)&&UsageLedger.continuous(p.getLong(WALL,0),s.wall,p.getLong(ELAPSED,-1),s.elapsed,p.getInt(BOOT,-1),s.boot,p.getString(ZONE,null),s.zone.getId());}
@@ -19,10 +20,11 @@ final class UsageStats {
  static String[] frozen(SharedPreferences p,int[] plan){if(!p.contains(SUBJECTS)||plan==null)return null;String[] s=p.getString(SUBJECTS,"").split(",",-1);return s.length==plan.length/2?s:null;}
  static String subjectPrefix(LocalDate day){return SUBJECT_DAY+day+".";}
  static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan){
-  account(c,edit,active,currentPlan,SubjectStore.readSafely(c),false);
+  DailyRefresh.ensure(c);
+  account(c,edit,active,currentPlan,SubjectStore.readSafely(c,true),false,false,new Sample(c));
  }
  static void stage(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model){
-  account(c,edit,active,currentPlan,model,true);
+  account(c,edit,active,currentPlan,model,true,true,new Sample(c));
  }
  static String[] currentLessonIds(SharedPreferences p,int[] previousPlan){
   if(!p.contains(LessonHistory.PLAN)&&!p.contains(LessonHistory.IDS))return LessonHistory.reconcile(null,null,previousPlan);
@@ -31,9 +33,12 @@ final class UsageStats {
   if(stored==null)throw new IllegalStateException("课节编号不可读");
   return LessonHistory.reconcile(storedPlan,stored,previousPlan);
  }
- static void account(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model,boolean assignmentTransaction){
+ static void stageRefresh(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model,Sample s){
+  account(c,edit,active,currentPlan,model,false,true,s);
+ }
+ static void account(Context c,SharedPreferences.Editor edit,boolean active,int[] currentPlan,SubjectModel model,boolean assignmentTransaction,boolean strict,Sample s){
   try{
-   SharedPreferences p=Daily.p(c);Sample s=new Sample(c);
+   SharedPreferences p=Daily.p(c);
    int[] previousPlan=Daily.plan(c);String[] previousIds=currentLessonIds(p,previousPlan);
    String[] nextIds=LessonHistory.reconcile(previousPlan,previousIds,currentPlan);
    String[] nextSubjects=model==null?null:model.slots(currentPlan.length/2);
@@ -52,13 +57,15 @@ final class UsageStats {
      long add=UsageLedger.eligible(from,s.wall,plan,day,s.zone);writes.add(DAY+day,add);
      if(slots!=null){
       long[] lessons=LessonHistory.intersections(from,s.wall,plan,day,s.zone);
+      String[] daySlots=DailyRefresh.subjectsForDay(p,day,slots);
       for(int i=0;i<lessons.length;i++)
-       writes.classTime(day,frozenLessons==null?null:frozenLessons[i],slots[i],lessons[i]);
+       writes.classTime(day,frozenLessons==null?null:frozenLessons[i],daySlots[i],lessons[i]);
      }
     }
    }
    if(assignmentTransaction&&nextSubjects!=null){
-    SubjectModel prior=SubjectStore.read(c);
+    if(DailyRefresh.enabled(p)&&!DailyRefresh.dated(p,s.day))throw new IllegalStateException("日期已变化，请重新打开选课");
+    SubjectModel prior=SubjectStore.readRaw(c);
     // An explicit selection moves only current day's actual unassigned time of
     // surviving stable lesson IDs. All prior subject history and dates remain immutable.
     LessonHistory.migrate(writes,s.day,previousIds,prior.slots(previousPlan.length/2),nextIds,nextSubjects);
@@ -71,7 +78,7 @@ final class UsageStats {
    edit.putLong(WALL,s.wall).putLong(ELAPSED,s.elapsed).putInt(BOOT,s.boot).putString(ZONE,s.zone.getId()).putString(PLAN,Schedule.serialize(currentPlan)).putBoolean(ACTIVE,active);
    if(nextSubjects!=null)edit.putString(SUBJECTS,String.join(",",nextSubjects));else edit.remove(SUBJECTS);
   }catch(RuntimeException failure){
-   if(assignmentTransaction)throw new IllegalStateException("科目归因未保存，原记录保留",failure);
+   if(strict)throw new IllegalStateException("科目归因未保存，原记录保留",failure);
    edit.remove(WALL).remove(SUBJECTS).remove(LessonHistory.ANCHOR).putBoolean(ACTIVE,false);
   }
  }
@@ -81,7 +88,7 @@ final class UsageStats {
   Map<String,Long> saved=new LinkedHashMap<>();
   try{SharedPreferences p=Daily.p(c);Sample s=new Sample(c);String prefix=subjectPrefix(s.day);
    for(Map.Entry<String,?> e:p.getAll().entrySet())if(e.getKey().startsWith(prefix)&&e.getValue() instanceof Long&&(Long)e.getValue()>0)saved.put(e.getKey().substring(prefix.length()),(Long)e.getValue());
-   if(valid(p,s)&&Daily.enabled(c)){int[] plan=oldPlan(p);String[] slots=frozen(p,plan);if(slots!=null)for(Map.Entry<String,Long> e:SubjectLedger.intersect(start(p,s),s.wall,plan,slots,s.day,s.zone).entrySet())saved.put(e.getKey(),UsageLedger.sum(saved.getOrDefault(e.getKey(),0L),e.getValue()));}
+   if(valid(p,s)&&Daily.enabled(c)){int[] plan=oldPlan(p);String[] slots=frozen(p,plan);if(slots!=null)for(Map.Entry<String,Long> e:SubjectLedger.intersect(start(p,s),s.wall,plan,DailyRefresh.subjectsForDay(p,s.day,slots),s.day,s.zone).entrySet())saved.put(e.getKey(),UsageLedger.sum(saved.getOrDefault(e.getKey(),0L),e.getValue()));}
   }catch(RuntimeException ignored){}
   return saved;
  }
@@ -94,7 +101,7 @@ final class UsageStats {
    if(valid(p,s)&&Daily.enabled(c)){
     int[] plan=oldPlan(p);String[] slots=frozen(p,plan);long from=start(p,s);
     if(slots!=null)for(LocalDate day=firstCatchupDay(s,from);!day.isAfter(s.day);day=day.plusDays(1)){
-     for(Map.Entry<String,Long> entry:SubjectLedger.intersect(from,s.wall,plan,slots,day,s.zone).entrySet()){
+     for(Map.Entry<String,Long> entry:SubjectLedger.intersect(from,s.wall,plan,DailyRefresh.subjectsForDay(p,day,slots),day,s.zone).entrySet()){
       String id=entry.getKey();long old=p.getLong(subjectPrefix(day)+id,0);
       // Match checkpoint's per-day safety cap, then sum days without imposing a one-day ceiling.
       HistoryTotals.add(result,id,UsageLedger.sum(old,entry.getValue())-Math.max(0,old));

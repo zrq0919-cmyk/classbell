@@ -36,15 +36,17 @@ public final class Daily extends BroadcastReceiver {
  static void cancelCurrent(Context c){Cue.alarm(c).cancel(pi(c,EVENT,0));Cue.nm(c).cancel(CARD);Cue.nm(c).cancel(ALERT);Sound.cancelReminder(c);}
  static SharedPreferences.Editor suspend(Context c){return p(c).edit().putBoolean("enabled",false).putLong("runGeneration",generation(c)+1).remove("hiddenEdge").remove("scheduled");}
  static void pause(Context c){
+  DailyRefresh.ensure(c);
   if(!enabled(c))return;
   SharedPreferences.Editor edit=suspend(c).putBoolean("paused",true).remove("pauseSeconds").remove("pausePhase");UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c);
  }
- static void stop(Context c){SharedPreferences.Editor edit=suspend(c).putBoolean("paused",false).remove("pauseSeconds").remove("pausePhase");UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c);}
+ static void stop(Context c){DailyRefresh.ensure(c);SharedPreferences.Editor edit=suspend(c).putBoolean("paused",false).remove("pauseSeconds").remove("pausePhase");UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c);}
  static void activate(Context c){
-  Cue.stop(c);long now=System.currentTimeMillis();
+  DailyRefresh.ensure(c);Cue.stop(c);long now=System.currentTimeMillis();
   SharedPreferences.Editor edit=p(c).edit().putBoolean("enabled",true).putBoolean("paused",false).putLong("runGeneration",generation(c)+1).putLong("activeSince",now).remove("pauseSeconds").remove("pausePhase").remove("lastRing").remove("hiddenEdge").remove("scheduled");UsageStats.stage(c,edit,true,plan(c));edit.commit();sync(c,0);
  }
  static boolean sync(Context c,long expected){
+  DailyRefresh.ensure(c);
   if(!enabled(c)){UsageStats.checkpoint(c);return false;}
   if(!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled()){stop(c);return false;}
   UsageStats.checkpoint(c);Schedule.State st=state(c);long now=System.currentTimeMillis();

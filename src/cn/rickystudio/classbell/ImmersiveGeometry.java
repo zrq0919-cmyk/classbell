@@ -9,7 +9,7 @@ final class ImmersiveGeometry {
  static int leftWidth(int total){return Math.max(0,total-HEIGHT-GAP);}
  static int contentTop(int inset){return Math.max(0,inset)+DialGeometry.PADDING_TOP;}
  static int contentBottom(int inset){return dockBottom(inset)+HEIGHT+CONTENT_CLEARANCE;}
- // Keep shell above actual system safe boundary; smaller 14dp minimum on gesture-free edges.
+ // Keep shell above actual system safe boundary; smaller 10dp minimum on gesture-free edges.
  static int dockBottom(int inset){return dockBottom(inset,DialGeometry.DOCK_BOTTOM);}
  static int dockBottom(int inset,int margin){return Math.max(Math.max(0,inset),margin); }
  static int topFade(int inset){return inset>0?inset+TOP_FADE:0;}

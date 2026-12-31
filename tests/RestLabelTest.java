@@ -25,7 +25,7 @@ public final class RestLabelTest{
   int[] adjacent=Schedule.parse("690,720,720,765");c(Schedule.state(adjacent,Schedule.at(day,720,z),z).phase==Schedule.IN,"no gap, no invented rest");
   c(Schedule.state(plan,Schedule.at(day,1245,z),z).label().equals("今日课程已结束"),"day ends");
   String p="src/cn/rickystudio/classbell/",main=read(p+"Main.java"),daily=read(p+"Daily.java"),clock=read(p+"ClockFace.java"),chart=read(p+"UsageChart.java");
-  c(main.contains("section(\"每日课程\",null,null)")&&main.contains("section(Schedule.BLOCK_NAMES[block],null,null)")&&main.contains("if(subject.isEmpty())")&&main.contains("simple(subject,17,fg)"),"minimal timetable labels");
+  c(main.contains("section(\"课程\",null,null)")&&main.contains("section(Schedule.BLOCK_NAMES[block],null,null)")&&main.contains("if(subject.isEmpty())")&&main.contains("simple(subject,17,fg)"),"minimal timetable labels");
   c(daily.contains(".setContentTitle(st.label()).setContentText(st.countdownText())")&&daily.contains("android.shortCriticalText\",st.label()")&&daily.contains("String title=st.alertTitle()"),"all daily system labels same state");
   c(clock.contains("if(!night){\n   float outline=.65f")&&clock.contains("r-outline/2f,p")&&clock.contains("p.setStyle(Paint.Style.FILL)"),"day clock only physical hairline");
   c(chart.contains("今日上课时长")&&chart.contains("累计上课时长")&&!chart.contains("学习时长"),"chart title");
