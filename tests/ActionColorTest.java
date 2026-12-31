@@ -14,6 +14,11 @@ public class ActionColorTest{
   ok(sheet.contains("primary=confirm==null?null:button(confirm,true)")&&main.contains("sheetInfo(\"开源许可证\",\"ClassBell \"+versionName()"),"license Close and other confirm entries use style");
   ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.7.3\""),"runtime version title, attribution retained");
   ok(main.contains("night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED")&&main.contains("i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg")&&DockStyle.DARK_SEGMENT_SELECTED==0xff54555d&&DockStyle.LIGHT_SEGMENT_SELECTED==0xffffffff,"including system capsule, segmented unchanged");
+  String glass=read("src/cn/rickystudio/classbell/SheetGlass.java"),shader=read("res/raw/prism_split.agsl");
+  ok(main.contains("new SheetGlass(this,night,prominent,fill,cardColor)")&&main.contains("new DockSilhouette.Chip(0xffffffff,false)")&&glass.contains("DockSilhouette.add(silhouette")&&glass.contains("uniform")&&shader.contains("single>0.5?size"),"same continuous glass shape for background/ripple");
+  ok(glass.contains("new LruCache<>(12)")&&glass.contains("materials.get(key)")&&glass.contains("materials.put(key,p)")&&glass.contains("d.panel,d.panel")&&!glass.contains("PixelCopy")&&!glass.contains("createBitmap")&&!glass.contains("RenderEffect.create"),"one bounded shared card-material cache; no secondary capture or render effect");
+  ok(glass.contains("Build.VERSION.SDK_INT>=33&&canvas.isHardwareAccelerated()")&&glass.contains("if(!drawn)")&&glass.contains("unavailable=true;materials.evictAll()")&&glass.contains("drawPath(silhouette"),"legacy/software/failure fallback retains matching silhouette");
+  ok(glass.contains("enabled?alpha:Math.round(alpha*.55f)")&&glass.contains("onStateChange(int[] state)")&&main.contains("b.setMinHeight(dp(52))")&&main.contains("form.addView(controls,new LinearLayout.LayoutParams(-1,dp(48)))")&&main.contains("addp=new LinearLayout.LayoutParams(-1,dp(48))"),"disabled dim, 48dp minimum actual sheet touch targets");
   System.out.println("Action colours and license title: "+n+" checks passed");
  }
 }

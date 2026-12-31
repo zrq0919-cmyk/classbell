@@ -8,6 +8,8 @@ uniform shader previousSource;
 uniform shader previousHaze;
 uniform float tabWeight;
 uniform float2 size;
+// Zero for the original split dock; one for a sheet action using the same material.
+uniform float single;
 uniform float leftWidth;
 uniform float2 leftScale;
 uniform float2 rightScale;
@@ -42,8 +44,8 @@ float3 shellEdge(float2 p,float2 halfSize,bool circle) {
 }
 half4 main(float2 p) {
   // One shared capture/effect. Choose the local pill before evaluating the unmodified optical formula.
-  bool right=p.x>leftWidth+(size.x-leftWidth-size.y)*0.5;
-  float2 localSize=right?float2(size.y,size.y):float2(leftWidth,size.y);
+  bool right=single<0.5&&p.x>leftWidth+(size.x-leftWidth-size.y)*0.5;
+  float2 localSize=single>0.5?size:(right?float2(size.y,size.y):float2(leftWidth,size.y));
   float2 origin=right?float2(size.x-size.y,0.0):float2(0.0);
   float2 scale=max(right?rightScale:leftScale,float2(0.001));
   float2 local=(p-origin-localSize*0.5)/scale+localSize*0.5;
@@ -101,7 +103,10 @@ half4 main(float2 p) {
     float3 edgeDark=min(glass*0.86,mix(under.rgb,dark,max(hairline,0.16)));
     glass=mix(glass,edgeDark,ink*0.75);
   }
-  float shine=min((rim+0.07)*facing*band,1.0);
+  float shine=min((hairline>0.0?rim+0.07:rim*.90+0.015)*facing*band,1.0);
   glass+=(float3(coverage)-glass)*shine;
+  // Light: one quiet, continuous edge (not a second drawn outline).
+  // The extra ink is confined to the existing narrow edge after its glint.
+  if(hairline>0.0)glass*=1.0-0.045*line;
   return half4(min(glass,float3(coverage)),coverage)*half(mask);
 }

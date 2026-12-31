@@ -96,7 +96,7 @@ public final class Main extends Activity {
   TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setMaxLines(2);time.setFontFeatureSettings("'tnum'");r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
   r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
- void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),rounded(fill,15),rounded(0xffffffff,15)));b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
+ void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new SheetGlass(this,night,prominent,fill,cardColor),new DockSilhouette.Chip(0xffffffff,false)));b.setBackgroundTintList(null);b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
  interface Pick{void value(int i);}
  void segmented(String[] labels,int chosen,Pick pick){segmented(labels,chosen,pick,null);}
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview){segmented(labels,chosen,pick,onTouchPreview,false);}
@@ -373,7 +373,7 @@ public final class Main extends Activity {
   WheelPicker wheel=wheel(labels,keys.indexOf(current),entering?"上课铃":"下课铃");form.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));
   AppSheet dialog=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消","确定",false,true);
   // Audition uses the unfrozen candidate only; it never mutates the real saved bell.
-  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(46)));
+  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(48)));
   Button preview=controlButton("试听",false);controls.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
   TonePreview audition=new TonePreview(this,()->preview.setText("试听"));
   Runnable update=()->{int choice=wheel.getSelectedIndex();boolean availableTone=choice>=0&&choice<keys.size()&&!keys.get(choice).isEmpty();preview.setEnabled(availableTone);preview.setAlpha(availableTone?1f:.5f);};
@@ -445,7 +445,7 @@ public final class Main extends Activity {
    SubjectModel subjects=SubjectStore.readSafely(Main.this);
    if(subjects==null){sheet.primary.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
    Runnable changed=()->{layout();run();};java.util.Map<String,String> active=subjects.active();ids.addAll(active.keySet());
-   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(46));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
+   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(48));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
    java.util.List<String> labels=new java.util.ArrayList<>(active.values());if(labels.isEmpty())labels.add("暂无课程");
    WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.primary.setEnabled(!ids.isEmpty());
    sheet.primary.setOnClickListener(v->{int index=wheel.finishSelection();if(index<0||index>=ids.size())return;String id=ids.get(index);selectedId[0]=id;subjectEditor(id,changed);});

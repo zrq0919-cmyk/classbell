@@ -6,6 +6,7 @@ import skia
 
 old, new = [skia.RuntimeEffect.MakeForShader(Path(p).read_text(encoding='utf-8'))
             for p in (sys.argv[1], 'res/raw/prism_split.agsl')]
+has_single = 'uniform float single;' in Path(sys.argv[1]).read_text(encoding='utf-8')
 has_blend = 'tabWeight' in Path(sys.argv[1]).read_text(encoding='utf-8')
 w, h = 554, 100
 rng = np.random.default_rng(29)
@@ -24,6 +25,7 @@ def render(effect, night, pressed, extended, weight):
                   contrast=(-.4 if night else .4) if extended else 0.,
                   fidelity=float(extended), saturation=1.925 if night else 2.1,
                   rim=.35 if night else .6, hairline=0. if night else .35)
+    if effect is new or has_single: params['single']=0.
     if effect is new or has_blend:
         params['tabWeight'] = float(weight)
         builder.setChild('previousSource',left[0])
@@ -95,10 +97,19 @@ def flat(level):
 flat_image=flat(146);left=right=(flat_image,flat_image)
 def color_at(im,x,y):return float(im[y,x,:3].mean())
 for night in (False,True):
-    im=render(new,night,0,True,1)
+    im=render(new,night,0,True,1);before=render(old,night,0,True,1)
     side=color_at(im,503+49,50);top=color_at(im,503,0);bot=color_at(im,503,99)
     diagonal=color_at(im,538,15);mid=color_at(im,503,50)
     assert top>diagonal>side and abs(top-bot)<2 and mid>side,(night,top,bot,diagonal,side,mid)
+    if has_blend:
+        # This compares a07e086 prior optical surface, not older pre-073 shape.
+        if 'shellEdge' in Path(sys.argv[1]).read_text(encoding='utf-8') and not has_single:
+            if not night:
+                for x,y in [(503,0),(552,50),(538,15),(503,99),(0,50),(219,0)]:
+                    assert color_at(im,x,y)<color_at(before,x,y)
+            else:
+                assert top<color_at(before,503,0) and bot<color_at(before,503,99)
+                assert side==color_at(before,552,50)
     print(f'{"dark" if night else "light"}: top/bottom {top:.1f}/{bot:.1f}, diagonal {diagonal:.1f}, side {side:.1f}, center {mid:.1f}')
 if len(sys.argv)>2:
     from PIL import Image,ImageDraw

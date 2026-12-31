@@ -121,7 +121,7 @@ final class SharedGlass extends View{
   if(nativeDisabled||Build.VERSION.SDK_INT<33||!isHardwareAccelerated()||haze==null||soft==null||!stable())return;
   try{
    if(shader==null)shader=new RuntimeShader(raw());
-   shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("density",getResources().getDisplayMetrics().density);shader.setFloatUniform("leftWidth",left.getWidth());
+   shader.setFloatUniform("single",0f);shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("density",getResources().getDisplayMetrics().density);shader.setFloatUniform("leftWidth",left.getWidth());
    float shade=materialNight?.218f:244/255f;shader.setFloatUniform("tint",shade,shade,materialNight?.245f:shade,materialNight?.48f:147/255f);
    shader.setFloatUniform("fidelity",materialPad>0?1f:0f);shader.setFloatUniform("contrast",materialPad>0?(materialNight?-.4f:.4f):0f);shader.setFloatUniform("saturation",materialNight?1.925f:2.1f);shader.setFloatUniform("rim",materialNight?.35f:.6f);shader.setFloatUniform("hairline",materialNight?0f:.35f);
    BitmapShader nextSharp=texture(soft),nextHaze=texture(haze);
@@ -189,7 +189,7 @@ final class SharedGlass extends View{
   if(fallbackH!=getHeight()||fallbackDark!=materialNight){
    fallbackH=getHeight();fallbackDark=materialNight;fallbackRim.setStyle(Paint.Style.STROKE);
    fallbackRim.setStrokeWidth(1.6f*getResources().getDisplayMetrics().density);
-   int glint=materialNight?0x5fffffff:0x9affffff,join=materialNight?0x2cffffff:0x54ffffff,end=materialNight?0x24000000:0x2a000000;
+   int glint=materialNight?0x42ffffff:0x9af1f1f1,join=materialNight?0x2cffffff:0x54e4e4e4,end=materialNight?0x24000000:0x39000000;
    fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
   }
   c.drawPath(clip,fallbackRim);c.restoreToCount(save);

@@ -13,7 +13,7 @@ public final class SharedGlassTest{
   check(!child.contains("new RuntimeShader")&&!child.contains("RenderEffect.create")&&!child.contains("body.draw("),"touch shells cannot render independently");
   check(parent.split("new SharedGlass",-1).length==2&&renderer.split("new RuntimeShader",-1).length==2&&renderer.split("body.draw\\(",-1).length==2,"one capture, renderer, shader creation");
   check(renderer.contains("if(shader==null)")&&renderer.contains("300-(SystemClock.uptimeMillis()-attachedAt)")&&renderer.contains("getWidth()>getHeight()"),"defer native rendering until measured and stable");
-  check(shader.contains("return half4(0.0)")&&shader.contains("*half(mask)")&&shader.contains("localSize=right?")&&shader.contains("leftScale")&&shader.contains("rightScale"),"masked two shapes and per-shape transforms");
+  check(shader.contains("return half4(0.0)")&&shader.contains("*half(mask)")&&shader.contains("localSize=single>0.5?size:(right?")&&shader.contains("leftScale")&&shader.contains("rightScale"),"masked two shapes and per-shape transforms");
   for(String original:new String[]{"20.0*density","60.0*density","0.72","0.67*density","1.3*density","0.298*under.a","shellEdge","0.2126,0.7152,0.0722"})check(shader.contains(original),"old optical parameter "+original);
   for(String original:new String[]{"dp(5.5f)","dp(15.6f)","1.925f:2.1f",".35f:.6f","147/255f",".48f"})check(renderer.contains(original),"old optical parameter "+original);
   int cases=0;for(double d:new double[]{1,1.5,2,2.75,3.5,4})for(int width=202;width<=277;width+=2){double w=width*d,h=50*d,l=w-h-8*d,g=l+4*d;
