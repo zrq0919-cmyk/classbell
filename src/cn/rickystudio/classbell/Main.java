@@ -12,7 +12,7 @@ import android.widget.*;
 
 public final class Main extends Activity {
  FrameLayout themeLabels;
- LinearLayout box; ScrollView root; TextView title,digits,details,hint; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
@@ -35,14 +35,14 @@ public final class Main extends Activity {
  void line(){View v=new View(this);v.setBackgroundColor(separator);box.addView(v,new LinearLayout.LayoutParams(-1,Math.max(1,dp(.5f))));}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void infoRow(String primary,String secondary,View.OnClickListener action){row(primary,secondary,null,action,false);}
- void compactInfoRow(String primary,String secondary,String note,View.OnClickListener action){row(primary,secondary,note,action,true);}
- void row(String primary,String secondary,String note,View.OnClickListener action,boolean compact){
+ TextView compactInfoRow(String primary,String secondary,String note,View.OnClickListener action){return row(primary,secondary,note,action,true);}
+ TextView row(String primary,String secondary,String note,View.OnClickListener action,boolean compact){
   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(compact?3:6),dp(1),dp(compact?3:6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   TextView l=simple(primary,17,fg);l.setGravity(Gravity.CENTER_VERTICAL);
   if(note==null)r.addView(l,new LinearLayout.LayoutParams(0,-2,1));else{
    LinearLayout left=new LinearLayout(this);left.setGravity(Gravity.CENTER_VERTICAL);left.addView(l,new LinearLayout.LayoutParams(-2,-2));TextView hint=simple(note,11,muted);hint.setMaxLines(2);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(7);left.addView(hint,hp);r.addView(left,new LinearLayout.LayoutParams(0,-2,1));
   }
-  TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}
+  TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}return a;
  }
  void refreshSwitchRow(){
   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),0,dp(1),0);r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
@@ -53,11 +53,15 @@ public final class Main extends Activity {
   Runnable redraw=()->{if(page==0&&content==body)layout();};
   toggle.setOnCheckedChangeListener((button,checked)->{
    if(reverting[0])return;
+   boolean before=DailyRefresh.enabled(this);
    try{
     DailyRefresh.setEnabled(this,checked);
     if(DailyRefresh.enabled(this)!=checked)throw new IllegalStateException("未保存");
-    toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?180:0);
-   }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();}
+   }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();return;}
+   // Use the ordinary OS haptic path (no ignore-global-setting flag), once after a real saved change.
+   if(SettingsUiFeedback.shouldPulse(before,checked,DailyRefresh.enabled(this),toggle.isHapticFeedbackEnabled()))
+    toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+   toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?180:0);
   });
  }
  // Keep a shared time column. Only wrap the layout when the actual text at the
@@ -315,7 +319,7 @@ public final class Main extends Activity {
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  themeLabels=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
+  themeLabels=null;notificationStatus=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
@@ -340,7 +344,7 @@ public final class Main extends Activity {
    compactInfoRow("上课铃",Sound.title(this,true),null,v->chooseTone(true));line();compactInfoRow("下课铃",Sound.title(this,false),null,v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
    section("系统胶囊",null,null);compactCard();segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();},null,true);
-   line();compactInfoRow("通知权限",enabled()?"已允许":"未允许","建议全部开启",v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+   line();notificationStatus=compactInfoRow("通知权限",notificationStatusLabel(),null,v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
    aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
 
   }
@@ -529,7 +533,23 @@ public final class Main extends Activity {
   dialog.scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){dialog.scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(target[0]!=null)dialog.scroll.scrollTo(0,target[0].getTop());}});
  }
  void settings(Intent i){try{startActivity(i);}catch(Exception e){Toast.makeText(this,"请在系统设置中开启相应权限",Toast.LENGTH_LONG).show();tick(true);}}
- boolean enabled(){return Cue.nm(this).areNotificationsEnabled();}
+ boolean enabled(){return Cue.nm(this).areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED);}
+ boolean notificationChannelEnabled(String id){
+  NotificationChannel channel=Cue.nm(this).getNotificationChannel(id);
+  return channel!=null&&channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+ }
+ String notificationStatusLabel(){
+  // Only report notification capabilities exposed by public Android APIs.
+  // Exact-alarm access is checked separately by permissionReady(), not by this row.
+  boolean promoted=Build.VERSION.SDK_INT<36||Cue.nm(this).canPostPromotedNotifications();
+  return SettingsUiFeedback.notificationLabel(enabled(),notificationChannelEnabled(Cue.LIVE),notificationChannelEnabled(Daily.RING),promoted);
+ }
+ void refreshNotificationStatus(){
+  if(page!=1||notificationStatus==null)return;
+  String value=notificationStatusLabel()+"   ›";
+  if(!value.contentEquals(notificationStatus.getText()))notificationStatus.setText(value);
+ }
+
  boolean permissionReady(){
   if(!enabled()){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&!getPreferences(0).getBoolean("asked",false)){getPreferences(0).edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}else settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));return false;}
   if(!Cue.exact(this)){settings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));return false;}
@@ -559,7 +579,7 @@ public final class Main extends Activity {
   if(Daily.mode(this)!=ReminderMode.STOPPED){sheetInfo("实时胶囊验证","请先停止每日提醒。","知道了");return;}
   if(permissionReady())openProbe();
  }
- public void onRequestPermissionsResult(int code,String[] p,int[] res){super.onRequestPermissionsResult(code,p,res);tick(true);}
+ public void onRequestPermissionsResult(int code,String[] p,int[] res){super.onRequestPermissionsResult(code,p,res);refreshNotificationStatus();tick(true);}
  void tick(boolean diag){
   if(page==3&&usageChart!=null){long now=System.currentTimeMillis()/1000;if(now!=usageSecond){usageSecond=now;refreshUsage();}return;}
   if(page==2&&clockFace!=null&&playControl!=null){
@@ -599,6 +619,6 @@ public final class Main extends Activity {
   if(page==0&&DailyRefresh.enabled(this)&&openSheets.isEmpty()&&timetableDay!=null&&!timetableDay.equals(java.time.LocalDate.now()))layout();
  }
  final Runnable pulse=new Runnable(){public void run(){if(foreground){if(ticks%3==0)refreshVisibleDay();tick(++ticks%5==0);handler.postDelayed(this,400);}}};
- protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
+ protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
  protected void onPause(){TonePreview.stopActive();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

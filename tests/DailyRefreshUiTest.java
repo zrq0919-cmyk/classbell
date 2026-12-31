@@ -13,6 +13,17 @@ public final class DailyRefreshUiTest{
   c(main.contains("openSheets.isEmpty()")&&main.contains("timetableDay.equals(java.time.LocalDate.now())")&&main.contains("refreshVisibleDay();tick("),"deferred sheet-safe day refresh");
   c(daily.split("DailyRefresh.ensure\\(c\\)",-1).length==5,"all daily state/sync entries ensure date");
   c(ImmersiveGeometry.dockBottom(0)==7&&ImmersiveGeometry.dockBottom(24)==24&&ImmersiveGeometry.dockBottom(48)==48,"lower only when actual safe insets allow");
+  for(boolean before:new boolean[]{false,true})for(boolean wanted:new boolean[]{false,true})for(boolean saved:new boolean[]{false,true})for(boolean enabled:new boolean[]{false,true}){
+   c(SettingsUiFeedback.shouldPulse(before,wanted,saved,enabled)==(before!=wanted&&wanted==saved&&enabled),"only persisted on/off changes with haptics enabled");
+  }
+  c(main.contains("catch(RuntimeException ex){reverting[0]=true;")&&main.contains("原选课保留\",Toast.LENGTH_SHORT).show();return;}")&&main.indexOf("toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)")>main.indexOf("if(DailyRefresh.enabled(this)!=checked)"),"failed commit returns before haptic; rollback guarded");
+  c(!sw.contains("performHapticFeedback")&&main.split("toggle.performHapticFeedback",-1).length==2,"one haptic path, none during drag or cancellation");
+  for(int mask=0;mask<16;mask++){
+   c(SettingsUiFeedback.notificationLabel((mask&1)!=0,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0).equals(mask==15?"已允许":"建议全部开启"),"all detectable notification capabilities");
+  }
+  c(main.contains("notificationStatus=compactInfoRow(\"通知权限\",notificationStatusLabel(),null,")&&main.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS"),"single status at right, still links to settings");
+  c(main.contains("checkSelfPermission(\"android.permission.POST_NOTIFICATIONS\")")&&main.contains("areNotificationsEnabled()")&&main.contains("notificationChannelEnabled(Cue.LIVE)")&&main.contains("notificationChannelEnabled(Daily.RING)")&&main.contains("Build.VERSION.SDK_INT<36||Cue.nm(this).canPostPromotedNotifications()"),"only actual Android notification capabilities");
+  c(main.contains("refreshNotificationStatus();refreshVisibleDay();tick(true)")&&main.contains("super.onRequestPermissionsResult(code,p,res);refreshNotificationStatus()")&&main.contains("themeLabels=null;notificationStatus=null")&&main.contains("if(!value.contentEquals(notificationStatus.getText()))notificationStatus.setText(value)"),"refresh on return without rebuilding page or leaking retired view");
   System.out.println("Daily refresh switch and integration source contracts: "+n+" checks passed");
  }
 }

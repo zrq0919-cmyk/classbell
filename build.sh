@@ -86,7 +86,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.HazeKernelTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DialGeometry,ImmersiveGeometry}.java tests/CompactDockTest.java
 java -cp out/tests cn.rickystudio.classbell.CompactDockTest
-java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DialGeometry,ImmersiveGeometry}.java tests/DailyRefreshUiTest.java
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DialGeometry,ImmersiveGeometry,SettingsUiFeedback}.java tests/DailyRefreshUiTest.java
 java -cp out/tests cn.rickystudio.classbell.DailyRefreshUiTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/LessonRowGeometry.java tests/ListDensityTest.java
 java -cp out/tests cn.rickystudio.classbell.ListDensityTest
