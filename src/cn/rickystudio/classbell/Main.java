@@ -390,7 +390,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.5";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.7.6";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);
   TextView caption=simple("关于",15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));

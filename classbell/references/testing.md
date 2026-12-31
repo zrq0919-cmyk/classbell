@@ -146,3 +146,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.7.4：45项设置交互专项，60帧Tabbar及108组按钮材质、48帧主题组合Skia离线验证，完整主机回归；实际手机触感、按钮材质和ColorOS权限待验。
 
 0.7.5：check_dock_hairline.py 验证1–3x浅背景顶底外缘灰度低于背景、内高光仍亮，深色与Sheet光学像素不变；真实ColorOS观感待确认。
+
+
+0.7.6：检查实际Skia角向边缘亮度与原有内反光；课表字段几何、色彩入口、选择逻辑及回归测试，手机观感待验。
