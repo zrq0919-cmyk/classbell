@@ -134,7 +134,7 @@ def fallback(level,d):
     def gradient(colors,positions):
         return skia.GradientShader.MakeLinear([(0,0),(0,h)],colors,positions,skia.TileMode.kClamp)
     c.drawRect(skia.Rect.MakeWH(w,h),skia.Paint(Shader=gradient([0xc6ffffff,0x83f4f4f4,0xbfe9ebef],None)))
-    for width,colors in ((6.0,[0x47ffffff,0x20ffffff,0x10000000,0x20ffffff,0x47ffffff]),
+    for width,colors in ((6.0,[0x47ffffff,0x20ffffff,0x00ffffff,0x20ffffff,0x47ffffff]),
                           (4.3,[0x99ffffff,0x20ffffff,0x00ffffff,0x20ffffff,0x99ffffff]),
                           (1.34,[skia.Color(level,level,level)]*5),
                           (1.34,[0x20000000,0x08000000,0x55000000,0x08000000,0x20000000])):
