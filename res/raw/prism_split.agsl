@@ -1,5 +1,5 @@
 // Port of prism_ui shaders/liquid_glass.frag (GPL-3.0), c661c8040033daac613f12e8bedae0f4d061e69f.
-// Android AGSL single-pill specialization. Flutter atlas -> Android shader coordinates;
+// Android AGSL shared split-dock specialization. Flutter atlas -> Android shader coordinates;
 // the haze capture is a separately preblurred BitmapShader. See THIRD_PARTY.md.
 uniform shader source;
 uniform shader haze;
@@ -18,14 +18,27 @@ uniform float rim;
 uniform float hairline;
 uniform float fidelity;
 uniform float contrast;
-float roundedBoxDistance(float2 p,float2 halfSize,float radius) {
-  float2 q=abs(p)-halfSize+radius;
-  return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
-}
-float2 roundedBoxNormal(float2 p,float2 halfSize,float radius) {
-  float2 q=abs(p)-halfSize+radius;
-  float2 n=q.x>0.0&&q.y>0.0?normalize(q):(q.x>q.y?float2(1.0,0.0):float2(0.0,1.0));
-  return n*float2(p.x<0.0?-1.0:1.0,p.y<0.0?-1.0:1.0);
+// Pixel distance at edge and unit normal. A true circle on the timer and
+// a longer, curvature-continuous shoulder leading into the nav's flat rail.
+float3 shellEdge(float2 p,float2 halfSize,bool circle) {
+  float b=halfSize.y;
+  if(circle){
+    float d=length(p);
+    return float3(d-b,d>0.0001?p/d:float2(0.0,1.0));
+  }
+  float a=min(b*1.10,halfSize.x);
+  float u=max(0.0,(abs(p.x)-(halfSize.x-a))/a);
+  if(u<=0.0)return float3(abs(p.y)-b,0.0,p.y<0.0?-1.0:1.0);
+  // E=u^2*(1-(1-u)^8)+v^2. The first term grows cubically from the
+  // shoulder, matching the straight rail's horizontal tangent/zero curvature.
+  float k=max(0.0,1.0-u),k2=k*k,k4=k2*k2;
+  float ease=1.0-k4*k4;
+  float v=p.y/b;
+  float radial=sqrt(max(u*u*ease+v*v,0.0));
+  float2 g=float2((p.x<0.0?-1.0:1.0)*u*(ease+4.0*u*k4*k2*k)*b/a,v);
+  float grad=length(g);
+  if(grad<0.0001)return float3(-b,0.0,1.0);
+  return float3((radial-1.0)*b*radial/grad,g/grad);
 }
 half4 main(float2 p) {
   // One shared capture/effect. Choose the local pill before evaluating the unmodified optical formula.
@@ -37,11 +50,12 @@ half4 main(float2 p) {
   float2 halfSize=localSize*0.5;
   float halfMinor=min(halfSize.x,halfSize.y);
   float2 centered=local-halfSize;
-  float signedDistance=roundedBoxDistance(centered,halfSize,halfMinor);
+  float3 edge=shellEdge(centered,halfSize,right);
+  float signedDistance=edge.x;
   float mask=clamp(0.5-signedDistance,0.0,1.0);
   if(mask<=0.0)return half4(0.0);
   float inset=max(-signedDistance,0.0);
-  float2 normal=roundedBoxNormal(centered,halfSize,halfMinor);
+  float2 normal=edge.yz;
   // Upstream refraction depth, fitted circular bevel. Units convert dp -> px.
   float bevel=max(min(20.0*density,halfMinor*0.5),0.001);
   float rise=1.0-clamp(inset/bevel,0.0,1.0);
@@ -75,15 +89,19 @@ half4 main(float2 p) {
   float within=max(inset-kLine,0.0);
   float facing=normal.y*normal.y;
   float band=clamp(1.0-within/(1.3*density),0.0,1.0);
-  float shine=min(rim*facing*band,1.0);
-  glass+=(float3(coverage)-glass)*shine;
   float line=clamp((kLine-inset)+0.5,0.0,1.0);
-  if (hairline>0.0&&line>0.0) {
+  float side=1.0-facing;
+  // All lighting lives INSIDE the mask. The diagonals carry less edge ink
+  // than the two ends. Glints sit above the hairline, not underneath it.
+  float ink=(0.20+0.80*side*side)*line;
+  if(ink>0.0){
     float4 under=float4(source.eval(origin+local));
     if(tabWeight<1.0)under=mix(float4(previousSource.eval(origin+local)),under,tabWeight);
     float3 dark=max(under.rgb-0.298*under.a,0.22*under.rgb);
-    glass=mix(glass,mix(under.rgb,dark,hairline),line);
-    coverage=mix(coverage,under.a,line);
+    float3 edgeDark=min(glass*0.86,mix(under.rgb,dark,max(hairline,0.16)));
+    glass=mix(glass,edgeDark,ink*0.75);
   }
+  float shine=min((rim+0.07)*facing*band,1.0);
+  glass+=(float3(coverage)-glass)*shine;
   return half4(min(glass,float3(coverage)),coverage)*half(mask);
 }

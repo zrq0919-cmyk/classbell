@@ -11,6 +11,8 @@ import android.widget.ScrollView;
  * Immutable blur textures prepared off the main thread; no RenderEffect allocation during shell motion.
  */
 final class SharedGlass extends View{
+ final Paint fallbackRim=new Paint(Paint.ANTI_ALIAS_FLAG);
+ int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path();
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
  Bitmap soft,haze;int materialPad;boolean expandedCapture=true;RuntimeShader shader;float lx=1,ly=1,rx=1,ry=1;boolean materialNight;
@@ -180,11 +182,18 @@ final class SharedGlass extends View{
    catch(RuntimeException|LinkageError e){paint.setShader(null);nativeReady=false;nativeDisabled=true;}
   }
   // Only for unsupported/failed native API or before the first stable frame.
-  clip.rewind();addShape(clip,0,left.getWidth(),lx,ly);addShape(clip,getWidth()-right.getWidth(),right.getWidth(),rx,ry);int save=c.save();c.clipPath(clip);
+  clip.rewind();DockSilhouette.add(clip,0,0,left.getWidth(),getHeight(),lx,ly,false);DockSilhouette.add(clip,getWidth()-right.getWidth(),0,right.getWidth(),getHeight(),rx,ry,true);int save=c.save();c.clipPath(clip);
   if(haze!=null)c.drawBitmap(haze,null,new RectF(-materialPad,-materialPad,getWidth()+materialPad,getHeight()+materialPad),paint);else c.drawColor(materialNight?0xff30313a:0xfff2f2f4);
-  paint.setShader(new LinearGradient(0,0,0,Math.max(1,getHeight()),materialNight?new int[]{0x9c42434a,0x7035363d,0x943d3e46}:new int[]{0xc6ffffff,0x83f4f4f4,0xbfe9ebef},null,Shader.TileMode.CLAMP));c.drawRect(rect,paint);paint.setShader(null);c.restoreToCount(save);
+  paint.setShader(new LinearGradient(0,0,0,Math.max(1,getHeight()),materialNight?new int[]{0x9c42434a,0x7035363d,0x943d3e46}:new int[]{0xc6ffffff,0x83f4f4f4,0xbfe9ebef},null,Shader.TileMode.CLAMP));c.drawRect(rect,paint);paint.setShader(null);
+  // Clip is still active: only the inner half of this hairline can be painted.
+  if(fallbackH!=getHeight()||fallbackDark!=materialNight){
+   fallbackH=getHeight();fallbackDark=materialNight;fallbackRim.setStyle(Paint.Style.STROKE);
+   fallbackRim.setStrokeWidth(1.6f*getResources().getDisplayMetrics().density);
+   int glint=materialNight?0x5fffffff:0x9affffff,join=materialNight?0x2cffffff:0x54ffffff,end=materialNight?0x24000000:0x2a000000;
+   fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+  }
+  c.drawPath(clip,fallbackRim);c.restoreToCount(save);
  }
- void addShape(Path p,float x,float width,float sx,float sy){float h=getHeight();if(width<=0||h<=0)return;RectF r=new RectF(x+width*(1-sx)/2,h*(1-sy)/2,x+width*(1+sx)/2,h*(1+sy)/2);p.addRoundRect(r,Math.min(r.width(),r.height())/2,Math.min(r.width(),r.height())/2,Path.Direction.CW);}
  // The executor is replaced at reattach. Its predecessor must never share writable arrays.
  private final ThreadLocal<HazeKernel> scratch=ThreadLocal.withInitial(HazeKernel::new);
  Bitmap gaussianHaze(Bitmap source,int radius,int generation){

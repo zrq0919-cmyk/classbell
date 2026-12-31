@@ -25,12 +25,13 @@ public final class CompactDockTest{
    }
    check(published>=Math.floor(599.0/Math.ceil(latency/dt))-1,"continuous capture throughput");
   }
-  String p="src/cn/rickystudio/classbell/",g=read(p+"SharedGlass.java"),s=read(p+"GlassShadow.java"),dock=read(p+"GlassDock.java");
+  String p="src/cn/rickystudio/classbell/",g=read(p+"SharedGlass.java"),s=read(p+"SplitDock.java"),dock=read(p+"GlassDock.java");
   check(g.contains("else refresh(); // Capture the latest geometry in this traversal")&&g.contains("if(warmup>0)"),"same traversal, startup guard");
   check(g.contains("!held&&!working")&&g.contains("if(held||working||!dirty")&&g.contains("if(submitted!=blurWorker)return"),"one worker, no extra queued frame");
-  check(s.contains("brush.setColor(0x24000000)")&&!s.contains("night?")&&s.contains("Math.min(4f*ImmersiveGeometry.SCALE*density"),"equal light shadow in both themes");
+  check(!s.contains("GlassShadow")&&!s.contains("void onDraw(")&&s.contains("setWillNotDraw(true)")&&s.contains("setElevation(0)"),"no cast shadow in either theme");
+  check(s.contains("setPadding(x,y,x,y)")&&s.contains("optics.syncTransforms()"),"same physical anchors and whole-shell feedback");
   check(dock.contains("dp(ImmersiveGeometry.ICON),dp(ImmersiveGeometry.ICON)")&&dock.contains("labels.setPadding(0,dp(ImmersiveGeometry.INSET),0,dp(ImmersiveGeometry.INSET))"),"compact icons; full-width accessible controls");
   check(g.contains("dp(48f)")&&g.contains("fullW/2")&&g.contains("dp(15.6f)"),"preserve spatial sampling quality");
-  System.out.println("Compact dock "+count+" geometry and frame/worker scheduling cases; common shadow and unchanged capture quality contracts passed");
+  System.out.println("Compact dock "+count+" geometry and frame/worker scheduling cases; shadow-free shells and unchanged capture quality contracts passed");
  }
 }

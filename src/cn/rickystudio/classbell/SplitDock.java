@@ -8,9 +8,9 @@ import android.widget.ScrollView;
 /** Two touch surfaces over ONE optical renderer, one capture and one RuntimeShader/effect. */
 final class SplitDock extends FrameLayout {
  static final int SHADOW_PAD=13;
- final GlassDock left,right;final SharedGlass optics;final LinearLayout controls;final GlassShadow leftShadow=new GlassShadow(),rightShadow=new GlassShadow();int shadowX,shadowY;boolean dark;
+ final GlassDock left,right;final SharedGlass optics;final LinearLayout controls;int shadowX,shadowY;boolean dark;
  SplitDock(Context context,ScrollView source,boolean dark,int page,int previous,int accent,int fg,int muted,GlassDock.OnTab action){
-  super(context);this.dark=dark;setWillNotDraw(false);setClipChildren(false);setClipToPadding(false);setElevation(0);setOutlineProvider(null);
+  super(context);this.dark=dark;setWillNotDraw(true);setClipChildren(false);setClipToPadding(false);setElevation(0);setOutlineProvider(null);
   optics=new SharedGlass(context,source,dark);addView(optics,new FrameLayout.LayoutParams(-1,dp(ImmersiveGeometry.HEIGHT),Gravity.CENTER_VERTICAL));
   controls=new LinearLayout(context);controls.setGravity(Gravity.CENTER_VERTICAL);controls.setClipChildren(false);controls.setClipToPadding(false);addView(controls,new FrameLayout.LayoutParams(-1,dp(ImmersiveGeometry.HEIGHT),Gravity.CENTER_VERTICAL));
   left=new GlassDock(context,source,dark,ImmersiveGeometry.leftIndex(page),ImmersiveGeometry.leftIndex(previous),accent,fg,muted,new String[]{"课表","设置","统计"},new int[]{0,1,3},i->action.select(ImmersiveGeometry.LEFT_PAGES[i]));
@@ -26,10 +26,6 @@ final class SplitDock extends FrameLayout {
  }
  void pageContentChanged(View body,boolean dark,int page,int accent,int fg,int muted){this.dark=dark;invalidate();left.pageContentChanged(body,dark,ImmersiveGeometry.leftIndex(page),accent,fg,muted);right.pageContentChanged(body,dark,ImmersiveGeometry.rightIndex(page),accent,fg,muted);optics.pageContentChanged(body,dark);}
  void setShadowPadding(int x,int y){if(x==shadowX&&y==shadowY)return;shadowX=x;shadowY=y;setPadding(x,y,x,y);invalidate();}
- @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float density=getResources().getDisplayMetrics().density;
-  int blurPad=Math.max(1,Math.min(shadowY,shadowX));leftShadow.prepare(left.getWidth(),left.getHeight(),blurPad,dark,density);rightShadow.prepare(right.getWidth(),right.getHeight(),blurPad,dark,density);
-  leftShadow.draw(c,controls.getLeft()+left.getLeft(),controls.getTop()+left.getTop(),left.surface.getScaleX(),left.surface.getScaleY());rightShadow.draw(c,controls.getLeft()+right.getLeft(),controls.getTop()+right.getTop(),right.surface.getScaleX(),right.surface.getScaleY());
- }
  void requestBackdrop(){optics.requestBackdrop();}
  void setCapturePaused(boolean paused){optics.setCapturePaused(paused);}
  void whenMaterialReady(Runnable listener){optics.whenMaterialReady(listener);}

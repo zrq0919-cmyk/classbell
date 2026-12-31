@@ -33,7 +33,7 @@ final class GlassDock extends FrameLayout{
   // The stationary dock owns hit testing and backdrop coordinates. Only its entire rendered surface is scaled.
   setElevation(0);setOutlineProvider(null);setClipChildren(false);setClipToPadding(false);
   surface=new FrameLayout(c);surface.setElevation(0);surface.setClipChildren(false);surface.setClipToPadding(false);addView(surface,new LayoutParams(-1,-1));surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{surface.setPivotX((r-l)/2f);surface.setPivotY((b-t)/2f);});
-  pill=new View(c);pill.setBackground(shape(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(ImmersiveGeometry.HEIGHT/2f-ImmersiveGeometry.INSET),0));surface.addView(pill,new LayoutParams(0,0));
+  pill=new View(c);pill.setBackground(new DockSilhouette.Chip(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,count==1));surface.addView(pill,new LayoutParams(0,0));
   LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER);labels.setPadding(0,dp(ImmersiveGeometry.INSET),0,dp(ImmersiveGeometry.INSET));surface.addView(labels,new LayoutParams(-1,-1));
   for(int i=0;i<count;i++){final int idx=i;LinearLayout cell=new LinearLayout(c);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setFocusable(true);cell.setClickable(true);cell.setSelected(i==selection);
    cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{pressCell(idx);releaseCell();tapShell();selectTab(idx);});
@@ -58,7 +58,7 @@ final class GlassDock extends FrameLayout{
   for(int i=0;i<count;i++){int color=i==selected?chosen:normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==selected?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
-   pill.setBackground(shape(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,dp(ImmersiveGeometry.HEIGHT/2f-ImmersiveGeometry.INSET),0));
+   pill.setBackground(new DockSilhouette.Chip(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,count==1));
 
   }
  }
