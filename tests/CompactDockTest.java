@@ -4,10 +4,13 @@ public final class CompactDockTest{
  static void check(boolean v,String m){if(!v)throw new AssertionError(m);}
  static String read(String p)throws Exception{return new String(Files.readAllBytes(Paths.get(p)),java.nio.charset.StandardCharsets.UTF_8);}
  public static void main(String[] args)throws Exception{
+  check(ImmersiveGeometry.dockWidth(390,0,0)==277&&ImmersiveGeometry.leftWidth(277)==219,"full size dock");
+  check(DialGeometry.DOCK_BOTTOM==7&&ImmersiveGeometry.CONTENT_CLEARANCE==20,"minimum edge and clearance");
+  check(Math.abs(ImmersiveGeometry.LABEL_SP-8.93f)<.01f&&Math.abs(ImmersiveGeometry.ICON-22.32f)<.01f,"artwork scaling");
   int count=0;for(int w=240;w<1440;w+=3)for(int l=0;l<=16;l+=4)for(int r=0;r<=16;r+=4){
    int width=ImmersiveGeometry.dockWidth(w,l,r),left=ImmersiveGeometry.leftWidth(width);
-   if(w-l-r>=209)check(left/3>=48,"each accessible cell width");
-   check(ImmersiveGeometry.HEIGHT>=48&&width<=w-l-r&&width<=310,"same height and safe width");count++;
+   if(w-l-r>=202)check(left/3>=48,"each accessible cell width");
+   check(ImmersiveGeometry.HEIGHT==50&&ImmersiveGeometry.GAP==8&&width<=w-l-r&&width<=277,"same height and safe width");count++;
   }
   // Simplified frame/worker scheduling model: no timer wait, no pending job queue,
   // latest same-scene completion accepted even when many scroll frames have elapsed.
@@ -25,8 +28,8 @@ public final class CompactDockTest{
   String p="src/cn/rickystudio/classbell/",g=read(p+"SharedGlass.java"),s=read(p+"GlassShadow.java"),dock=read(p+"GlassDock.java");
   check(g.contains("else refresh(); // Capture the latest geometry in this traversal")&&g.contains("if(warmup>0)"),"same traversal, startup guard");
   check(g.contains("!held&&!working")&&g.contains("if(held||working||!dirty")&&g.contains("if(submitted!=blurWorker)return"),"one worker, no extra queued frame");
-  check(s.contains("brush.setColor(0x24000000)")&&!s.contains("night?")&&s.contains("Math.min(4f*density"),"equal light shadow in both themes");
-  check(dock.contains("dp(25),dp(25)")&&dock.contains("labels.setPadding(0,dp(4),0,dp(4))"),"compact icons; full-width accessible controls");
+  check(s.contains("brush.setColor(0x24000000)")&&!s.contains("night?")&&s.contains("Math.min(4f*ImmersiveGeometry.SCALE*density"),"equal light shadow in both themes");
+  check(dock.contains("dp(ImmersiveGeometry.ICON),dp(ImmersiveGeometry.ICON)")&&dock.contains("labels.setPadding(0,dp(ImmersiveGeometry.INSET),0,dp(ImmersiveGeometry.INSET))"),"compact icons; full-width accessible controls");
   check(g.contains("dp(48f)")&&g.contains("fullW/2")&&g.contains("dp(15.6f)"),"preserve spatial sampling quality");
   System.out.println("Compact dock "+count+" geometry and frame/worker scheduling cases; common shadow and unchanged capture quality contracts passed");
  }

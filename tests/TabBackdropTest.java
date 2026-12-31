@@ -33,6 +33,16 @@ public final class TabBackdropTest {
    }
    check(!tab.pending()&&tab.delay(-1)==0&&!tab.canSample(.45f),"frame cadence restored");
   }
+  for(int i=1;i<1000;i++){
+   tab.begin(true);tab.advance(.1f);check(!tab.publish(true),"first pair must bind outgoing");
+   float progress=.1f+.9f*i/1000f;tab.advance(progress);
+   float before=tab.weight;
+   check(before>=i/1000f-1e-6f&&before<=progress,"lag reduction without overshoot");
+   check(tab.publish(true)&&tab.weight==before,"same destination must preserve old input and progress");
+   tab.advance(progress);check(tab.weight==before,"no restart");
+   check(!tab.publish(false)&&tab.weight==1,"never mix across incompatible geometry");
+   tab.end(false);
+  }
   for(int i=0;i<10000;i++){
    tab.begin(true);tab.publish(true);tab.advance((i%100)/100f);
    float frozen=tab.weight;tab.end(true);tab.begin(true);
@@ -54,7 +64,9 @@ public final class TabBackdropTest {
   check(path.contains("interrupted?tabLayer:retainPage(old)")&&path.contains("dock.optics.endTab(true)")&&path.contains("interrupted?old.getAlpha()"),"do not expose intermediate page");
   check(glass.contains("else refresh(); // Capture the latest geometry in this traversal")&&glass.contains("if(warmup>0)")&&glass.contains("!queued&&!working")&&glass.contains("body!=currentBody")&&glass.contains("volatile int revision")&&glass.contains("if(generation!=revision)return null;"),"capture ownership or obsolete blur");
   check(glass.indexOf("BackdropRevision.accepts")<glass.indexOf("tab.publish(")&&glass.contains("if(submitted!=blurWorker)return"),"worker ownership");
+  check(glass.contains("else if(tab.pending())postTabCapture(body)")&&glass.contains("!post(tabCapture)")&&glass.contains("if(tabCapture!=this)return;")&&glass.contains("scene!=revision||target!=currentBody")&&glass.contains("cancelTabCapture();removeCallbacks(capture)"),"first redraw after traversal, cancellation and ownership");
+  check(glass.contains("if(!keepPrevious)")&&glass.contains("applyMaterial(keepPrevious)"),"rebind only destination while fading");
   check(main.indexOf("usageSecond=System.currentTimeMillis()/1000;")<main.indexOf("usageChart.bind(")&&main.contains("usageSecond=System.currentTimeMillis()/1000;"),"duplicate first refresh");
-  System.out.println("Tab backdrop: 201 completion offsets, 10000 interruption sequences, warm-up, reduced motion and source contracts passed");
+  System.out.println("Tab backdrop: 201 completion offsets, 999 repeated refreshes, 10000 interruption sequences, warm-up, reduced motion and source contracts passed");
  }
 }

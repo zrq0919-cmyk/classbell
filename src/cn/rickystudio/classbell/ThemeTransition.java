@@ -11,6 +11,7 @@ import android.view.*;
 final class ThemeTransition {
  final Main owner;final Handler handler=new Handler(Looper.getMainLooper());
  int epoch,stage;boolean active,applied,oldNight,switchedBars;
+ int queuedSegment=-1;
  String pending;Dialog cover;ThemeRevealView view;ValueAnimator animator;
  ThemeTransition(Main owner){this.owner=owner;}
  boolean barNight(boolean current){return active&&!switchedBars?oldNight:current;}
@@ -24,7 +25,7 @@ final class ThemeTransition {
  }
  void request(String choice,float x,float y,Bitmap previousTarget){
   if(!ValueAnimator.areAnimatorsEnabled()||!owner.foreground||owner.frame==null||owner.frame.getWidth()<2||owner.frame.getHeight()<2||owner.themeNight(choice)==owner.night){owner.applyThemeChoice(choice);return;}
-  active=true;applied=false;oldNight=owner.night;switchedBars=false;pending=choice;stage=1;final int token=++epoch;
+  active=true;queuedSegment=-1;applied=false;oldNight=owner.night;switchedBars=false;pending=choice;stage=1;final int token=++epoch;
   owner.dock.setCapturePaused(true);
   timeout(token,1,450);
   Result begin=source->{if(!current(token)||stage!=1)return;if(source==null){finishNow(true);return;}
@@ -32,7 +33,11 @@ final class ThemeTransition {
    try{showCover(source,x,y);timeout(token,2,450);
     afterFrame(view,()->{if(!current(token)||stage!=2)return;stage=3;apply();owner.dock.setCapturePaused(false);
      Runnable ready=()->{if(!current(token)||stage!=3)return;stage=4;owner.dock.clearMaterialListener();owner.dock.setCapturePaused(true);timeout(token,4,500);
-      afterFrame(owner.frame,()->{if(!current(token)||stage!=4)return;copyFrame(token,target->{if(!current(token)||stage!=4)return;if(target==null){finishNow(true);return;}stage=5;view.setTarget(target);owner.dock.showOptics(false);animate(token);});});
+      afterFrame(owner.frame,()->{if(!current(token)||stage!=4)return;copyFrame(token,target->{if(!current(token)||stage!=4)return;if(target==null){finishNow(true);return;}stage=5;view.setTarget(target);owner.dock.showOptics(false);animate(token);
+       // If a tap arrived while the target glass was pending, reuse only the completed snapshot.
+       if(queuedSegment>=0)handler.post(()->{
+        if(current(token)&&stage==5&&queuedSegment>=0)selectSegment(queuedSegment);
+       });});});
      };
      owner.dock.whenMaterialReady(ready);
      // If capture is permanently blocked/unsupported, show the actual new UI instead of leaving a frozen screen.
@@ -73,6 +78,11 @@ final class ThemeTransition {
   }
   return -1;
  }
+ void selectSegment(int index){
+  if(stage==3||stage==4){queuedSegment=index;return;}
+  queuedSegment=-1;
+  owner.requestTheme(index);
+ }
  void showCover(Bitmap source,float x,float y){
   view=new ThemeRevealView(owner,source,x,y,owner.frame.getWidth(),owner.frame.getHeight());
   final int token=epoch;
@@ -83,7 +93,7 @@ final class ThemeTransition {
     if(current(token)&&down>=0&&down==segmentAt(e)){
      int[] pos=new int[2];owner.frame.getLocationOnScreen(pos);
      owner.themeTouchX=e.getRawX()-pos[0];owner.themeTouchY=e.getRawY()-pos[1];
-     owner.requestTheme(down);
+     selectSegment(down);
     }
     return true;
    }
@@ -109,6 +119,12 @@ final class ThemeTransition {
  }
  void finishNow(boolean applyPending){
   if(!active)return;epoch++;active=false;stage=0;
+  if(applyPending&&queuedSegment>=0){
+   // On timeout/rotation the last accepted choice still wins, without starting another reveal.
+   String last=new String[]{"system","light","dark"}[queuedSegment];
+   if(!last.equals(pending)){pending=last;applied=false;}
+  }
+  queuedSegment=-1;
   if(animator!=null){animator.cancel();animator=null;}
   if(applyPending)try{apply();}catch(RuntimeException ignored){}
   if(owner.dock!=null){owner.dock.clearMaterialListener();owner.dock.showOptics(true);owner.dock.setCapturePaused(false);}

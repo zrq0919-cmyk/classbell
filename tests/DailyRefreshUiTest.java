@@ -12,7 +12,7 @@ public final class DailyRefreshUiTest{
   c(sw.contains("Math.abs(dx)>Math.abs(dy)")&&sw.contains("initial+dx/")&&sw.contains("if((progress>=.5f)!=isChecked())performClick()")&&sw.contains("ACTION_CANCEL"),"drag only commits at release");
   c(main.contains("openSheets.isEmpty()")&&main.contains("timetableDay.equals(java.time.LocalDate.now())")&&main.contains("refreshVisibleDay();tick("),"deferred sheet-safe day refresh");
   c(daily.split("DailyRefresh.ensure\\(c\\)",-1).length==5,"all daily state/sync entries ensure date");
-  c(ImmersiveGeometry.dockBottom(0)==10&&ImmersiveGeometry.dockBottom(24)==24&&ImmersiveGeometry.dockBottom(48)==48,"lower only when actual safe insets allow");
+  c(ImmersiveGeometry.dockBottom(0)==7&&ImmersiveGeometry.dockBottom(24)==24&&ImmersiveGeometry.dockBottom(48)==48,"lower only when actual safe insets allow");
   System.out.println("Daily refresh switch and integration source contracts: "+n+" checks passed");
  }
 }

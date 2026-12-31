@@ -1,7 +1,7 @@
 package cn.rickystudio.classbell;
 /** Responsive dp geometry. Landscape keeps fixed dock size; clearance uses the same upstream bottom margin as portrait. */
 final class LandscapeGeometry {
- static final int SIDE_MARGIN=21, VERTICAL_PAD=15,DIAL_TOP=8,SHADOW_PAD=8;
+ static final int DOCK_SIDE=19,SIDE_MARGIN=21, VERTICAL_PAD=15,DIAL_TOP=8,SHADOW_PAD=8;
  static final class Layout {
   final int pane,dock,dockLeft,extraBottom,dial,button,gap,chart;final boolean rightControls;
   Layout(int pane,int dock,int dockLeft,int extraBottom,int dial,int button,int gap,int chart,boolean rightControls){this.rightControls=rightControls;this.pane=pane;this.dock=dock;this.dockLeft=dockLeft;this.extraBottom=extraBottom;this.dial=dial;this.button=button;this.gap=gap;this.chart=chart;}
@@ -9,7 +9,7 @@ final class LandscapeGeometry {
  static Layout compute(int width,int height,int left,int top,int right,int bottom){
   int w=Math.max(1,width-left-right),h=Math.max(1,height-top-bottom);
   int dock=ImmersiveGeometry.dockWidth(width,left,right);
-  int margin=Math.min(SIDE_MARGIN,Math.max(0,w-dock));
+  int margin=Math.min(DOCK_SIDE,Math.max(0,w-dock));
   int dockLeft=w-dock-margin;
   int pane=Math.max(1,Math.min(w/2,Math.max(Math.min(w/2,220),dockLeft-8)));
   // Extremely narrow split-screen: leave the original dock safe vertical clearance rather than overlap the controls.

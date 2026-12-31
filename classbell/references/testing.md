@@ -134,3 +134,7 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 在设置 → 外观切换浅色和深色，观察文字、卡片、底栏是否跟随液体波峰弯曲，结束后四角和彩边应完全恢复。连点同项、反向点按、旋转、返回、切后台、系统停用动画及跟随系统都要验证。ColorOS 真机还需确认 PixelCopy、实际帧时间与系统栏。只出现圆形回退时可查 ClassBellStartup 中的 theme wave fallback。
 
 独立预览包为 cn.rickystudio.classbell.preview，使用 devkeys/preview.p12 和独立数据。原包名 cn.rickystudio.classbell.probe 使用 --unsigned 构建时不生成密钥，需在原签名环境签署并比对正式证书后才能覆盖。
+
+## 0.7.2 独立候选 · 50dp
+运行 `bash build.sh --tests-only`。仓库含 1a989b4 历史时，运行 `python tests/compare_dock_072.py` 对照调度与相同输入的模糊耗时。用 `python tests/replay_theme_dock.py` 回放转场、反向、失效回调和超时。安装 numpy、skia-python 后运行 `python tests/check_tab_shader.py out/compare072/baseline.agsl`、`python tests/check_theme_wave.py` 及 `python tests/check_theme_dock.py <待签APK路径>`。桌面模拟不覆盖 Android 合成器。
+真机待验手势区、三键区、横竖屏、字体放大、滑动回弹、连续换页后立即点外观并反向、关动效、切后台和旋转。逐帧检查无旧页回闪、错位、重复扩散及异常，比较首帧和长帧。

@@ -7,7 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 /** Two touch surfaces over ONE optical renderer, one capture and one RuntimeShader/effect. */
 final class SplitDock extends FrameLayout {
- static final int SHADOW_PAD=14;
+ static final int SHADOW_PAD=13;
  final GlassDock left,right;final SharedGlass optics;final LinearLayout controls;final GlassShadow leftShadow=new GlassShadow(),rightShadow=new GlassShadow();int shadowX,shadowY;boolean dark;
  SplitDock(Context context,ScrollView source,boolean dark,int page,int previous,int accent,int fg,int muted,GlassDock.OnTab action){
   super(context);this.dark=dark;setWillNotDraw(false);setClipChildren(false);setClipToPadding(false);setElevation(0);setOutlineProvider(null);
