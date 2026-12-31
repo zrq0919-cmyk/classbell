@@ -142,3 +142,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.7.3：新增 ListDensityTest 源码约束检查分组标题、卡片边距与圆角、最小48dp触控及既有时间列/开关；真机视觉比例待用户验收。
 
 0.7.3 玻璃新增双主题60帧Skia光学对照与48帧主题组合检查，中央材质保持，右计时圆/间隙透明、角度亮度次序确认；不等于真实设备帧率或触摸测试。
+
+0.7.4：45项设置交互专项，60帧Tabbar及108组按钮材质、48帧主题组合Skia离线验证，完整主机回归；实际手机触感、按钮材质和ColorOS权限待验。
