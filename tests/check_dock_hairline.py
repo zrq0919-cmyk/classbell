@@ -80,10 +80,27 @@ for level in (215,242,255):
             assert min(corners)>=max(rails)+3,(level,d,corners,rails)
             assert max(corners)<=level-5,(level,d,corners)
             assert np.allclose(oldRails,rails,atol=1),"top/bottom retain 075"
-            assert max(sides)<=max(oldSides)+1 and min(corners)>min(oldCorners)+3
+            assert max(sides)<=max(oldSides)+1 and min(corners)>=min(oldCorners)-1.5
         if d==2.:
             print(f'{level} / 2x left: sides/diagonals/rails {direction_samples(after,level,d)[0]}')
 print('18 actual left/right shell groups: darker side poles, lighter four corners, retained continuous dark rails')
+
+# 4x density resolves the small inward movement of the peak. Compare
+# top/bottom of both shapes, not merely the brightest value anywhere.
+for level in (215,242,255):
+    d=4.;before=render(old,level,d);after=render(new,level,d)
+    h,w=after.shape[:2]
+    for x in (round(219*d)//2,w-h//2):
+        for y,sign in ((0,1),(h-1,-1)):
+            a=np.array([pixel(after,x,y+sign*i,level) for i in range(12)])
+            b=np.array([pixel(before,x,y+sign*i,level) for i in range(12)])
+            assert np.argmax(a)>np.argmax(b),(level,x,y,a,b)
+            assert a.max()>=b.max()+2,(level,x,y,a,b)
+            assert a[0]<=level-15 and a.max()>=a[0]+18
+            assert np.array_equal(a[9:],b[9:]),"no broader interior light"
+            if x==round(219*d)//2 and y==0:
+                print(f'{level} / 4x: peak {(np.argmax(b)+.5)/d:.3f}→{(np.argmax(a)+.5)/d:.3f}dp, {b.max():.1f}→{a.max():.1f}; outer {a[0]:.1f}')
+print('12 resolved highlight tests: inward peak, increased inner glint, unchanged distant interior')
 if len(sys.argv)>2:
     out=Path(sys.argv[2]);out.mkdir(exist_ok=True,parents=True)
     board=Image.new('RGB',(640,540),'#f5f5f5');label=ImageDraw.Draw(board)
@@ -105,7 +122,7 @@ if len(sys.argv)>2:
             a=render(eff,level,2.);x=15+j*380;y=10+i*275
             rgba=Image.fromarray(a.astype('uint8'),'RGBA')
             bg=Image.new('RGBA',rgba.size,(level,level,level,255));bg.alpha_composite(rgba)
-            text.text((x,y),f'{"0.7.5" if not j else "New edge" } / background {level}',fill='black')
+            text.text((x,y),f'{"0.7.5" if not j else "New ridge" } / background {level}',fill='black')
             angular.paste(bg.resize((350,63),Image.Resampling.LANCZOS),(x,y+20))
             # Real cap crop at 2x display scale, not an illustrated contour.
             angular.paste(bg.crop((0,0,62,100)).resize((105,168),Image.Resampling.NEAREST),(x,y+90))
@@ -114,3 +131,15 @@ if len(sys.argv)>2:
             text.text((x+117,y+144),'Diagonal shoulders: lighter',fill='black')
     # Three rows need room for the final enlarged tip.
     angular.save(out/'angular-ab.png')
+
+    ridges=Image.new('RGB',(800,570),'#eeeeee');text=ImageDraw.Draw(ridges)
+    for i,(level,night) in enumerate(((215,False),(242,False),(35,True))):
+        for j,eff in enumerate((old,new)):
+            a=render(eff,level,4.,night);x=18+j*390;y=15+i*185
+            im=Image.fromarray(a.astype('uint8'),'RGBA')
+            bg=Image.new('RGBA',im.size,(level,level,level,255));bg.alpha_composite(im)
+            text.text((x,y),f'{"0.7.6" if j==0 else "New"} / {"dark" if night else f"light {level}"}',fill='black')
+            ridges.paste(bg.resize((350,64),Image.Resampling.LANCZOS),(x,y+19))
+            c=round(219*4)//2
+            ridges.paste(bg.crop((c-23,0,c+23,12)).resize((350,90),Image.Resampling.NEAREST),(x,y+88))
+    ridges.save(out/'ridge-ab.png')

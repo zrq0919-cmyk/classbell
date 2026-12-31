@@ -188,12 +188,12 @@ final class SharedGlass extends View{
   // Clip is still active: only the inner half of this hairline can be painted.
   if(fallbackH!=getHeight()||fallbackDark!=materialNight){
    fallbackH=getHeight();fallbackDark=materialNight;fallbackRim.setStyle(Paint.Style.STROKE);
-   fallbackRim.setStrokeWidth(1.6f*getResources().getDisplayMetrics().density);
+   fallbackRim.setStrokeWidth((materialNight?1.6f:3.6f)*getResources().getDisplayMetrics().density);
    int glint=materialNight?0x42ffffff:0x9af1f1f1,join=materialNight?0x2cffffff:0x54e4e4e4,end=materialNight?0x24000000:0x39000000;
    fallbackRim.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{glint,join,end,join,glint},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    if(!materialNight){
     fallbackOuter.setStyle(Paint.Style.STROKE);fallbackOuter.setStrokeWidth(1.34f*getResources().getDisplayMetrics().density);
-    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x08000000,0x27000000,0x08000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
+    fallbackOuter.setShader(new LinearGradient(0,0,0,Math.max(1,fallbackH),new int[]{0x20000000,0x08000000,0x2b000000,0x08000000,0x20000000},new float[]{0,.15f,.5f,.85f,1},Shader.TileMode.CLAMP));
    }
   }
   c.drawPath(clip,fallbackRim);if(!materialNight)c.drawPath(clip,fallbackOuter);c.restoreToCount(save);
