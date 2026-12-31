@@ -34,6 +34,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/NotificationTem
 java -cp out/tests cn.rickystudio.classbell.NotificationTemplateTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockMotion.java tests/DockMotionTest.java
 java -cp out/tests cn.rickystudio.classbell.DockMotionTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/TabFeedback.java tests/TabFeedbackTest.java
+java -cp out/tests cn.rickystudio.classbell.TabFeedbackTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/ProbeTemplate.java tests/ProbeTemplateTest.java
 java -cp out/tests cn.rickystudio.classbell.ProbeTemplateTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/BellTone.java tests/BellToneTest.java
