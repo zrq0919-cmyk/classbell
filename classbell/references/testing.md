@@ -152,3 +152,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 
 
 0.7.7：Skia 48个边缘样本、18组角向检测、12组光峰位置对比，深色与Sheet光学像素不变；胶囊几何、触控、排版和分段专项及完整Android编译，手机观感待验。
+
+
+0.7.8：实际Skia 48外缘、18组侧弧、12组亮峰；侧弧平均降13.1–20.2灰阶，4×峰1.125→1.625dp；透明合成、Canvas回退、深色及Sheet像素保持检查；真机观感待验。
