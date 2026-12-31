@@ -46,7 +46,7 @@ public final class AlarmToneService extends Service {
  }
  void clearPrepare(){if(pendingPrepare!=null){handler.removeCallbacks(pendingPrepare);pendingPrepare=null;}}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
-  releasePlayback();command=startId;finishing=false;
+  TonePreview.stopActive();releasePlayback();command=startId;finishing=false;
   entering=intent!=null&&intent.getBooleanExtra("entering",false);preview=intent!=null&&intent.getBooleanExtra("preview",false);
   token=intent==null?-1:intent.getLongExtra("generation",-1);
   dailyGeneration=intent==null?-1:intent.getLongExtra("dailyGeneration",-1);

@@ -47,7 +47,7 @@ final class Sound {
   void log(String tone,int stored){android.util.Log.i("ClassBellAudio","gate notifications="+notifications+" channel="+channel+" alarmVolume="+volume+" alarmMuted="+muted+" dnd="+filter+" priorityAlarm="+priority+" ringerMode="+mode+" toneEnabled="+(tone!=null&&!tone.isEmpty())+" appVolume="+BellPlayback.volume(tone,stored));}
  }
  static void play(Context c,boolean preview,boolean entering){
-  stop();final long token=playbackGeneration;
+  TonePreview.stopActive();stop();final long token=playbackGeneration;
   try{
    Gate gate=new Gate(c,preview);String uri=tone(c,entering);int stored=p(c).getInt("volume",70);gate.log(uri,stored);
    if(gate.audible(uri,stored)){

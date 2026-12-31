@@ -10,6 +10,10 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.ScheduleTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockStyle.java tests/DockStyleTest.java
 java -cp out/tests cn.rickystudio.classbell.DockStyleTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockStyle.java tests/ActionColorTest.java
+java -cp out/tests cn.rickystudio.classbell.ActionColorTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/TonePreviewContractTest.java
+java -cp out/tests cn.rickystudio.classbell.TonePreviewContractTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/VibrationSpec.java src/cn/rickystudio/classbell/CardScope.java tests/InteractionTest.java
 java -cp out/tests cn.rickystudio.classbell.InteractionTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/FrameSwap.java tests/FrameSwapTest.java
@@ -75,8 +79,8 @@ java -m jdk.jartool/sun.tools.jar.Main --create --file out/classes.jar -C out/cl
 (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
 "$B/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
 if ! [ -f devkeys/local.p12 ]; then keytool -genkeypair -storetype PKCS12 -keystore devkeys/local.p12 -storepass android -alias classbell-debug -keypass android -dname 'CN=Class Bell Local Test' -keyalg RSA -keysize 2048 -validity 3650; fi
-"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.4.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/ClassBell-0.6.4.apk
-"$B/aapt" dump badging out/ClassBell-0.6.4.apk | head -14
-unzip -t out/ClassBell-0.6.4.apk
-sha256sum out/ClassBell-0.6.4.apk
+"$B/apksigner" sign --ks devkeys/local.p12 --ks-pass pass:android --out out/ClassBell-0.6.5.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/ClassBell-0.6.5.apk
+"$B/aapt" dump badging out/ClassBell-0.6.5.apk | head -14
+unzip -t out/ClassBell-0.6.5.apk
+sha256sum out/ClassBell-0.6.5.apk

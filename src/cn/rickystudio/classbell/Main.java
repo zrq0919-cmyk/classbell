@@ -53,7 +53,7 @@ public final class Main extends Activity {
   TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setSingleLine(true);time.setFontFeatureSettings("'tnum'");if(Build.VERSION.SDK_INT>=26)time.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
   r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
- void styleAction(Button b,boolean prominent){int fill=prominent?DockStyle.ACCENT:night?0xff343438:0xffe8e9ee;int color=prominent?DockStyle.ON_ACCENT:fg;b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),rounded(fill,15),rounded(0xffffffff,15)));b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
+ void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),rounded(fill,15),rounded(0xffffffff,15)));b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
  interface Pick{void value(int i);}
  void segmented(String[] labels,int chosen,Pick pick){segmented(labels,chosen,pick,null);}
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview){segmented(labels,chosen,pick,onTouchPreview,false);}
@@ -268,9 +268,17 @@ public final class Main extends Activity {
   java.util.List<String> keys=new java.util.ArrayList<>(tones.keySet()),labels=new java.util.ArrayList<>(tones.values());LinearLayout form=sheetColumn();
   WheelPicker wheel=wheel(labels,keys.indexOf(current),entering?"上课铃":"下课铃");form.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));
   AppSheet dialog=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消","确定",false,true);
+  // Audition uses the unfrozen candidate only; it never mutates the real saved bell.
+  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(46)));
+  Button preview=controlButton("试听",false);controls.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
+  TonePreview audition=new TonePreview(this,()->preview.setText("试听"));
+  Runnable update=()->{int choice=wheel.getSelectedIndex();boolean availableTone=choice>=0&&choice<keys.size()&&!keys.get(choice).isEmpty();preview.setEnabled(availableTone);preview.setAlpha(availableTone?1f:.5f);};
+  wheel.setOnChange(i->{audition.stop();dialog.error("");update.run();});update.run();
+  preview.setOnClickListener(v->{if(audition.isPlaying()){audition.stop();return;}int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;String error=audition.start(keys.get(choice));dialog.error(error==null?"":error);preview.setText(audition.isPlaying()?"停止试听":"试听");update.run();});
   // Preserve the official picker only as a recovery path if a device cannot enumerate its sounds.
-  if(!available){Button system=controlButton("系统铃声",false);form.addView(system,new LinearLayout.LayoutParams(-1,dp(46)));system.setOnClickListener(v->{dialog.dismiss();systemTonePicker(entering);});}
-  dialog.primary.setOnClickListener(v->{int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;Sound.saveTone(this,entering,keys.get(choice));dialog.dismiss();layout();});dialog.show();
+  if(!available){Button system=controlButton("系统铃声",false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-1,1);sp.leftMargin=dp(6);controls.addView(system,sp);system.setOnClickListener(v->{audition.stop();dialog.dismiss();systemTonePicker(entering);});}
+  dialog.setOnDismissListener(d->audition.stop());
+  dialog.primary.setOnClickListener(v->{audition.stop();int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;Sound.saveTone(this,entering,keys.get(choice));dialog.dismiss();layout();});dialog.show();
  }
  void systemTonePicker(boolean entering){
   Intent i=new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_NOTIFICATION).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,true);
@@ -278,7 +286,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.4";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.5";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -290,7 +298,7 @@ public final class Main extends Activity {
  }
  void showLicense(){
   String notice=readRaw(cn.rickystudio.classbell.probe.R.raw.opensource);String license=readRaw(cn.rickystudio.classbell.probe.R.raw.gpl3);
-  sheetInfo("开源许可证",notice+"\n\n"+license,"关闭");
+  sheetInfo("开源许可证","ClassBell "+versionName()+" — GPL-3.0\n"+notice+"\n\n"+license,"关闭");
  }
  String readRaw(int id){try(java.io.InputStream in=getResources().openRawResource(id);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException ex){return "";}}
  LinearLayout sheetColumn(){LinearLayout col=new LinearLayout(this);col.setOrientation(1);return col;}
@@ -486,5 +494,5 @@ public final class Main extends Activity {
  String duration(long ms){return (ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";}
  final Runnable pulse=new Runnable(){public void run(){if(foreground){tick(++ticks%5==0);handler.postDelayed(this,400);}}};
  protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onPause(){TonePreview.stopActive();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

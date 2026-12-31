@@ -8,7 +8,8 @@ public class DockStyleTest{
   contrast("Light unselected segment",DockStyle.LIGHT_TEXT,DockStyle.LIGHT_SEGMENT_TRACK);
   contrast("Dark dock selection",DockStyle.DARK_SELECTED_DOCK_TEXT,DockStyle.layer(DockStyle.DARK_PLATTER,0xff35373f));
   contrast("Light dock selection",DockStyle.LIGHT_SELECTED_DOCK_TEXT,DockStyle.layer(DockStyle.LIGHT_PLATTER,0xfff0f0f3));
-  contrast("Cyan main control label",DockStyle.ON_ACCENT,DockStyle.ACCENT);
+  if(DockStyle.ON_ACCENT!=0xffffffff)throw new AssertionError("solid blue buttons must be pure white");
+  System.out.printf("User-selected cyan/white action contrast %.2f:1 (informational, not WCAG AA) %n",DockStyle.contrast(DockStyle.ON_ACCENT,DockStyle.ACCENT));
   if(DockStyle.ACCENT!=0xff00a6f0)throw new AssertionError("accent drift");
   contrast("Dark secondary text",DockStyle.DARK_MUTED,0xff242428);
   contrast("Light secondary text",DockStyle.LIGHT_MUTED,0xffffffff);

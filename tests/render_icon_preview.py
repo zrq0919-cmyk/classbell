@@ -32,12 +32,19 @@ def convert(e):
  stroke=a(e,'strokeColor','none')
  return f'<path d="{html.escape(a(e,"pathData",""))}" fill="{fill}" fill-opacity="{a(e,"fillAlpha","1")}" stroke="{stroke}" stroke-width="{a(e,"strokeWidth","0")}" stroke-linecap="{a(e,"strokeLineCap","butt")}" stroke-linejoin="{a(e,"strokeLineJoin","miter")}"/>'
 asset=''.join(convert(e) for e in root)
+backgrounds={}
+for label,values in [('DAY','values'),('NIGHT','values-night')]:
+ colors={e.attrib['name']:e.text for e in ET.parse(Path('res')/values/'icon.xml').getroot()}
+ backgrounds[label]=colors['launcher_background']
+ opacity=int(colors['launcher_shadow_bottom'][1:3],16)/255
+ defs.append(f'<linearGradient id="bg{label}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="108"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="0.53" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="{opacity}"/></linearGradient>')
 defs+=['<clipPath id="circle"><circle cx="54" cy="54" r="36"/></clipPath>','<clipPath id="square"><path d="M54 18 C85 18 90 23 90 54 C90 85 85 90 54 90 C23 90 18 85 18 54 C18 23 23 18 54 18Z"/></clipPath>']
 svg='<svg xmlns="http://www.w3.org/2000/svg" width="740" height="432" viewBox="0 0 740 432"><rect width="740" height="432" fill="#101217"/><defs>'+''.join(defs)+'</defs>'
 for row,mask in enumerate(['square','circle']):
- for col,(label,background) in enumerate([('DAY','#4D7CBA'),('NIGHT','#202226')]):
+ for col,label in enumerate(['DAY','NIGHT']):
+  background='url(#bg'+label+')'
   x=115+col*375;y=18+row*207
-  svg+=f'<g transform="translate({x} {y}) scale(2.25) translate(-18 -18)" clip-path="url(#{mask})"><rect width="108" height="108" fill="{background}"/>{asset}</g>'
+  svg+=f'<g transform="translate({x} {y}) scale(2.25) translate(-18 -18)" clip-path="url(#{mask})"><rect width="108" height="108" fill="{backgrounds[label]}"/><rect width="108" height="108" fill="{background}"/>{asset}</g>'
   svg+=f'<text x="{x+81}" y="{y+184}" font-family="sans-serif" font-size="14" text-anchor="middle" fill="#C4CBD7">{label} / {mask.upper()}</text>'
 svg+='</svg>'
 Path('out/preview/ClassBell-0.4.3-icon.svg').write_text(svg)

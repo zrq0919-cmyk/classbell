@@ -84,3 +84,10 @@ WheelPicker 原生Canvas，以圆柱投影压缩上下相邻项，中央灰阶�
 
 ### 0.6.4
 ClassBellLaunch 以默认/values-night的ClassBellBase配窗口背景及初始系统栏，v31/night-v31系统Splash使用同色与原adaptive icon。Main先绘真实偏好背景，UiModeManager.setApplicationNightMode在波纹安全结束后同步，仅包级。明确全局YES/NO直接读，AUTO/CUSTOM跟随时清本包覆盖后比对有效配置，180ms有界回退；uiMode-only相同色不重建。包更新广播尽力提前同步，旧系统和首次尚未同步的系统启动窗边界如实说明。
+
+### 0.6.5
+实心蓝按钮统一由DockStyle.actionFill/actionText选择原蓝#00A6F0及纯白；其他控件保留原色，许可证标题从versionName()构造。用户指定白字配原蓝的对比度低于4.5:1，不将其误称无障碍AA合规。
+
+TonePreview 独立前台生命周期，沿用系统闹钟流及勿扰策略、短时异步播放、音频焦点和候选URI；MediaPlayer失败释放后Ringtone备用，最多2.4秒（准备有独立超时）。实际Sound.play与AlarmToneService启动先结束试听，试听发现正在实际报警时拒绝启动。
+
+原黑眼路径不变，仅加强黑亮渐变；浅色adaptive背景原生layer-list为平面#2F8EC8加独立透明黑遮罩，下半部渐强至15%；深色原平面#202226无阴影，应用其他蓝色不变。
