@@ -144,3 +144,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.7.3 玻璃新增双主题60帧Skia光学对照与48帧主题组合检查，中央材质保持，右计时圆/间隙透明、角度亮度次序确认；不等于真实设备帧率或触摸测试。
 
 0.7.4：45项设置交互专项，60帧Tabbar及108组按钮材质、48帧主题组合Skia离线验证，完整主机回归；实际手机触感、按钮材质和ColorOS权限待验。
+
+0.7.5：check_dock_hairline.py 验证1–3x浅背景顶底外缘灰度低于背景、内高光仍亮，深色与Sheet光学像素不变；真实ColorOS观感待确认。
