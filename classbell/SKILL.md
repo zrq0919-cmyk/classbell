@@ -2,7 +2,7 @@
 name: classbell
 description: Maintain Ricky's native offline Android ClassBell simulated timetable app; use for course timers, ColorOS live notifications, UI and release updates.
 ---
-# 课铃 · 当前基准 0.6.7
+# 课铃 · 0.6.8 内部候选 · 基于 0.6.7
 公开仓库：https://github.com/zrq0919-cmyk/classbell 。项目内 `classbell/` 为唯一权威 Skill；开始先核对最新 commit/tag，按需读下方 references。
 
 ## 不变约束
@@ -12,7 +12,7 @@ description: Maintain Ricky's native offline Android ClassBell simulated timetab
 - 统计为可点击翻转的今日/累计实存科目扇形，按稳定科目ID区分明亮色彩：实际启用且属于上课区间的时长，课间/准备/暂停/停止不计；未选课单列，旧整体计时日账另保留，不倒填科目。全部仅本机；新版不再清理旧日账，旧版曾删除的记录不补造；时钟/重启不确定间隔不虚构历史。
 - 文字黑白灰、蓝 `#00A6F0` 仅图形和控件，实心蓝底按钮统一纯白字；系统胶囊分段原灰色不动，左三项（课表／设置／统计）玻璃胶囊与右同高圆形计时（带字），两块视觉独立全壳回弹、一个共享AGSL光学面，避免闪烁旧文字；透明系统栏全屏沉浸，正文安全区内边距、短主题渐隐；原图标脸形/深色底不变，黑亮眼睛柔和反光，浅色原色 #2F8EC8 加下沿独立25%透明黑阴影及极细中性胶片颗粒（仅背景，双主题）；课表使用等宽时段固定列且无箭头，主Tab保留旧正文、目标预布局后140ms渐隐，无中间重建或空白帧。关于角标手动打开 GitHub 最新 Release。横屏各页左半屏，计时钟面独立放大，暂停/停止在右下导航上方（极窄窗回退滚动）；底栏原尺寸，底距按prism_ui原式 max(21dp,系统含强制手势安全inset)，不重复叠加；正文保留22dp间隙。二三级页与自制Sheet进退短渐隐。手动主题从触点开始860ms真实双帧AGSL波前；自动/减弱动效不播放，失败恢复最终态。启动窗浅#F2F2F7/深#101013与首帧一致；API31+公开包级夜色同步放在波纹完成后，跟随定时系统先清包级覆盖，不重启Activity；旧系统启动前按实际系统资源。
 
-- 0.5.7 真机闪退；0.5.7.1 安全CPU版可打开但用户不接受光泽。0.5.8 恢复原 prism_ui AGSL 参数，仅一个共享采样/RuntimeShader/RenderEffect，两个蒙版形状及独立触控，异常/不支持才回退。0.5.8真机已显示；0.6.0保持原AGSL公式，单GPU直接画笔避免逐帧RenderEffect，背景双模糊单线程、过渡停采样。0.6.1连续滚动同场景最新完整纹理，26ms、硬代次严拒旧帧。0.6.7试验原pill：去额外软模糊、48dp扩展背景边界、原±.4对比适应；仍一个共享shader，捕获失败回原小采样/soft路径。真机待验，暂不添加独立选中透镜。
+- 0.5.7 双原生渲染器曾在真机闪退。保留一套 SharedGlass 与直接 AGSL 画笔、两块遮罩。0.6.8 目标预绘制即启动渐隐，首对纹理异步准备，沿剩余渐隐混合，旧代次禁止发布。滚动仍合并 26ms，冷启动保护 300ms。光学沿用 0.6.7 的扩边 48dp、清晰与雾化通道、对比度 ±.4 和原回退。见 [设计](references/design.md) 和 [验收](references/testing.md)，手机待验。
 
 ## 开发与交付
 1. 读 [requirements](references/requirements.md)、[design](references/design.md) 中与任务相关段落；不要无关重构。

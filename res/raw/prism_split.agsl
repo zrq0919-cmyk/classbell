@@ -3,6 +3,10 @@
 // the haze capture is a separately preblurred BitmapShader. See THIRD_PARTY.md.
 uniform shader source;
 uniform shader haze;
+// Only the remaining part of the existing tab fade interpolates two immutable pairs.
+uniform shader previousSource;
+uniform shader previousHaze;
+uniform float tabWeight;
 uniform float2 size;
 uniform float leftWidth;
 uniform float2 leftScale;
@@ -47,6 +51,10 @@ half4 main(float2 p) {
   // The one legacy path remains available with the former local clamp.
   float2 pos=origin+(fidelity>0.5?displaced:clamp(displaced,float2(0.5),localSize-float2(0.5)));
   float4 base=mix(float4(source.eval(pos)),float4(haze.eval(pos)),0.72);
+  if(tabWeight<1.0){
+    float4 prior=mix(float4(previousSource.eval(pos)),float4(previousHaze.eval(pos)),0.72);
+    base=mix(prior,base,tabWeight);
+  }
   float alpha=base.a;
   float3 color=base.rgb/max(alpha,0.0001);
   color=mix(float3(dot(color,float3(0.2126,0.7152,0.0722))),color,saturation);
@@ -55,6 +63,7 @@ half4 main(float2 p) {
   float clash=0.0;
   if (abs(contrast)>0.0) {
     float4 behind=float4(haze.eval(origin+halfSize));
+    if(tabWeight<1.0)behind=mix(float4(previousHaze.eval(origin+halfSize)),behind,tabWeight);
     float behindLuma=dot(behind.rgb/max(behind.a,0.0001),float3(0.2126,0.7152,0.0722));
     clash=clamp((sign(contrast)*(dot(tint.rgb,float3(0.2126,0.7152,0.0722))-behindLuma)-0.3)/0.5,0.0,1.0);
   }
@@ -71,6 +80,7 @@ half4 main(float2 p) {
   float line=clamp((kLine-inset)+0.5,0.0,1.0);
   if (hairline>0.0&&line>0.0) {
     float4 under=float4(source.eval(origin+local));
+    if(tabWeight<1.0)under=mix(float4(previousSource.eval(origin+local)),under,tabWeight);
     float3 dark=max(under.rgb-0.298*under.a,0.22*under.rgb);
     glass=mix(glass,mix(under.rgb,dark,hairline),line);
     coverage=mix(coverage,under.a,line);

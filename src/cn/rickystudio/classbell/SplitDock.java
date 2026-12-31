@@ -20,6 +20,10 @@ final class SplitDock extends FrameLayout {
  }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void syncVisual(){optics.syncTransforms();invalidate();}
+ void selectPage(int page){
+  left.selectIndex(ImmersiveGeometry.leftIndex(page));
+  right.selectIndex(ImmersiveGeometry.rightIndex(page));
+ }
  void pageContentChanged(View body,boolean dark,int page,int accent,int fg,int muted){this.dark=dark;invalidate();left.pageContentChanged(body,dark,ImmersiveGeometry.leftIndex(page),accent,fg,muted);right.pageContentChanged(body,dark,ImmersiveGeometry.rightIndex(page),accent,fg,muted);optics.pageContentChanged(body,dark);}
  void setShadowPadding(int x,int y){if(x==shadowX&&y==shadowY)return;shadowX=x;shadowY=y;setPadding(x,y,x,y);invalidate();}
  @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float density=getResources().getDisplayMetrics().density;

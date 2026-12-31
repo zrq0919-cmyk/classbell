@@ -45,7 +45,12 @@ final class GlassDock extends FrameLayout{
  }
  void pageContentChanged(View body,boolean dark,int selection,int color,int main,int secondary){
   night=displayNight=dark;accent=color;fg=main;muted=secondary;
-  if(selected!=selection){if(selected>=0)previous=selected;selected=selection;travel(selected);}syncLabels();
+  if(selected!=selection)selectIndex(selection);else syncLabels();
+ }
+ void selectIndex(int index){
+  if(selected==index)return;
+  if(selected>=0)previous=selected;
+  selected=index;syncLabels();travel(index);
  }
  void syncLabels(){
   int normal=displayNight?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;
@@ -92,7 +97,8 @@ final class GlassDock extends FrameLayout{
  }
  void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
  void selectTab(int next){
-  boolean changed=next!=selected;if(changed){if(selected>=0)previous=selected;selected=next;syncLabels();}travel(next);if(changed)action.select(next);
+  if(next==selected){travel(next);return;}
+  selectIndex(next);action.select(next);
  }
  @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e){return true;}
  @Override public boolean onTouchEvent(android.view.MotionEvent e){

@@ -12,7 +12,7 @@ public class ActionColorTest{
   ok(main.contains("DockStyle.actionFill(prominent,night)")&&main.contains("DockStyle.actionText(prominent,night)")&&main.contains("b.setTextColor(color)"),"styled primary actual text assignment");
   ok(sheet.contains("owner.styleAction(b,primary);if(!primary)")&&main.contains("styleAction(button,primary)"),"both button factories share style");
   ok(sheet.contains("primary=confirm==null?null:button(confirm,true)")&&main.contains("sheetInfo(\"开源许可证\",\"ClassBell \"+versionName()"),"license Close and other confirm entries use style");
-  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.6.7\""),"runtime version title, attribution retained");
+  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.6.8\""),"runtime version title, attribution retained");
   ok(main.contains("night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED")&&main.contains("i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg")&&DockStyle.DARK_SEGMENT_SELECTED==0xff54555d&&DockStyle.LIGHT_SEGMENT_SELECTED==0xffffffff,"including system capsule, segmented unchanged");
   System.out.println("Action colours and license title: "+n+" checks passed");
  }

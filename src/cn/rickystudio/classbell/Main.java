@@ -89,30 +89,71 @@ public final class Main extends Activity {
   });
  }
  void cancelTabFade(){
-  ++tabFadeSerial;if(tabLayer!=null){FrameLayout old=tabLayer;tabLayer=null;old.animate().cancel();if(old.getParent()==frame)frame.removeView(old);old.removeAllViews();if(dock!=null)dock.setCapturePaused(false);}if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(timerControls!=null)timerControls.setAlpha(1f);
+  ++tabFadeSerial;
+  if(tabLayer!=null){
+   FrameLayout old=tabLayer;tabLayer=null;old.animate().cancel();
+   if(old.getParent()==frame)frame.removeView(old);
+   old.removeAllViews();dock.optics.endTab(false);
+  }
+  if(content!=null){content.animate().cancel();content.setAlpha(1f);}
+  if(timerControls!=null){timerControls.animate().cancel();timerControls.setAlpha(1f);}
  }
- void switchPage(int next){
-  if(themeTransition!=null&&themeTransition.active)themeTransition.finishNow(true);
-  cancelTabFade();if(directorySheet!=null&&directorySheet.isShowing())directorySheet.dismiss();if(route==null)route=new DockMotion.Route(page);int token=route.request(next);View old=content;
-  if(next==page){if(dock!=null)dock.requestBackdrop();return;}
-  boolean animate=old!=null&&old.isLaidOut()&&old.getParent()==root&&DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground);
-  if(!animate){commitPage(next);return;}
-  final int serial=++tabFadeSerial;
+ FrameLayout retainPage(View old){
   FrameLayout retained=new FrameLayout(this);retained.setClipChildren(true);retained.setClipToPadding(true);retained.setBackgroundColor(bg);retained.setClickable(true);retained.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
   int ow=old.getWidth(),oh=old.getHeight(),ol=old.getLeft(),ot=old.getTop()-root.getScrollY();
   View oldControls=timerControls;boolean floatingControls=oldControls!=null&&oldControls.getParent()==frame;
   root.removeView(old);FrameLayout.LayoutParams oldParams=new FrameLayout.LayoutParams(ow,oh,Gravity.TOP|Gravity.LEFT);oldParams.leftMargin=ol;oldParams.topMargin=ot;retained.addView(old,oldParams);
   if(floatingControls){int x=oldControls.getLeft(),y=oldControls.getTop(),w=oldControls.getWidth(),h=oldControls.getHeight();frame.removeView(oldControls);FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(w,h,Gravity.TOP|Gravity.LEFT);p.leftMargin=x;p.topMargin=y;retained.addView(oldControls,p);}
-  int coverIndex=frame.indexOfChild(root)+1;frame.addView(retained,coverIndex,new FrameLayout.LayoutParams(-1,-1));tabLayer=retained;dock.setCapturePaused(true);
-  // Build the destination once and let it finish layout while the prior page remains onscreen.
+  int coverIndex=frame.indexOfChild(root)+1;frame.addView(retained,coverIndex,new FrameLayout.LayoutParams(-1,-1));
+  return retained;
+ }
+ void switchPage(int next){
+  if(themeTransition!=null&&themeTransition.active)themeTransition.finishNow(true);
+  dock.selectPage(next);
+  if(directorySheet!=null&&directorySheet.isShowing())directorySheet.dismiss();
+  if(route==null)route=new DockMotion.Route(page);
+  if(next==page){dock.requestBackdrop();return;}
+  int token=route.request(next);
+  View old=content;
+  boolean animate=old!=null&&old.getParent()==root&&(tabLayer!=null||old.isLaidOut())
+    &&DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground);
+  if(!animate){cancelTabFade();commitPage(next);dock.optics.beginTab(false);return;}
+  final int serial=++tabFadeSerial;
+  // A -> B -> C: keep A fading from its current opacity. Never promote partial B
+  // to a new fully opaque cover, and never accumulate a stack of covers.
+  boolean interrupted=tabLayer!=null;
+  if(interrupted){
+   tabLayer.animate().cancel();old.animate().cancel();
+   if(timerControls!=null)timerControls.animate().cancel();
+   dock.optics.endTab(true);
+  }
+  float entry=interrupted?old.getAlpha():DockMotion.ENTER_ALPHA;
+  final FrameLayout retained=interrupted?tabLayer:retainPage(old);
+  tabLayer=retained;
   committingTab=true;try{commitPage(next);}finally{committingTab=false;}
-  View incoming=content;View floating=timerControls!=null&&timerControls.getParent()==frame?timerControls:null;incoming.setAlpha(DockMotion.ENTER_ALPHA);if(floating!=null)floating.setAlpha(0);
-  Runnable play=()->{if(serial!=tabFadeSerial||!route.accepts(token,next)||tabLayer!=retained)return;
-   retained.animate().alpha(0f).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withLayer().withEndAction(()->{if(serial==tabFadeSerial&&tabLayer==retained)cancelTabFade();}).start();
-   incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).withLayer().start();if(floating!=null)floating.animate().alpha(1f).setDuration(DockMotion.IN_MS).start();
-  };
-  ViewTreeObserver obs=incoming.getViewTreeObserver();if(obs.isAlive())obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){public boolean onPreDraw(){if(incoming.getViewTreeObserver().isAlive())incoming.getViewTreeObserver().removeOnPreDrawListener(this);incoming.postOnAnimation(play);return true;}});
-  else incoming.postOnAnimation(play);
+  dock.optics.beginTab(true);
+  View incoming=content;
+  View floating=timerControls!=null&&timerControls.getParent()==frame?timerControls:null;
+  incoming.setAlpha(entry);if(floating!=null)floating.setAlpha(0);
+  // Pre-draw already follows measure/layout. Start here, without another VSYNC callback.
+  ViewTreeObserver obs=incoming.getViewTreeObserver();
+  if(!obs.isAlive()){cancelTabFade();return;}
+  obs.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+   public boolean onPreDraw(){
+    if(obs.isAlive())obs.removeOnPreDrawListener(this);
+    if(serial!=tabFadeSerial||!route.accepts(token,next)||tabLayer!=retained)return true;
+    Trace.beginSection("CB.tab.fadeStart");
+    try{
+     retained.animate().alpha(0f).setUpdateListener(a->{
+      if(serial==tabFadeSerial&&tabLayer==retained)dock.optics.tabProgress(a.getAnimatedFraction());
+     }).setDuration(DockMotion.IN_MS).setInterpolator(new android.view.animation.DecelerateInterpolator())
+       .withLayer().withEndAction(()->{if(serial==tabFadeSerial&&tabLayer==retained)cancelTabFade();}).start();
+     incoming.animate().alpha(1f).setDuration(DockMotion.IN_MS).withLayer().start();
+     if(floating!=null)floating.animate().alpha(1f).setDuration(DockMotion.IN_MS).start();
+    }finally{Trace.endSection();}
+    return true;
+   }
+  });
  }
  void applyThemeChoice(String choice){getSharedPreferences("ui",0).edit().putString("theme",LaunchTheme.normalized(choice)).apply();layout();if(themeTransition==null||!themeTransition.active)queueLaunchThemeSync();}
  boolean themeNight(String theme){return ThemeMode.night(this,theme);}
@@ -133,7 +174,7 @@ public final class Main extends Activity {
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
   if(testing&&next!=1){Cue.stop(this);testing=false;}
-  previousPage=page;page=next;message="";layout();
+  previousPage=page;page=next;message="";Trace.beginSection("CB.tab.build");try{layout();}finally{Trace.endSection();}
  }
  void edgeBars(){
   Window w=getWindow();boolean barNight=themeTransition==null?night:themeTransition.barNight(night);try{
@@ -228,7 +269,8 @@ public final class Main extends Activity {
    LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(boxSize,boxSize);left.rightMargin=dp(DialGeometry.CONTROL_GAP-2*PlayControl.SHADOW_PAD);controls.addView(playControl,left);controls.addView(stopControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());stopControl.setOnClickListener(v->stopDaily());
 
   }else if(page==3){
-   usageChart=new UsageChart(this,night,fg,muted);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setGravity(Gravity.CENTER);usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
+   usageChart=new UsageChart(this,night,fg,muted);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
+   usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
   }else if(page==0){
    int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("每日 "+schedule.length/2+" 节",null,null);card();infoRow("自动排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());
    for(int block=0;block<3;block++){
@@ -287,7 +329,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.7";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.6.8";}}
  void aboutHeader(){
   box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(2),dp(4),dp(2));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(9);box.addView(row,rp);
   TextView caption=simple("关于",21,fg);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));

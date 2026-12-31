@@ -1,6 +1,6 @@
 # 课铃 · ClassBell
 
-一款轻量的离线 Android 模拟课程计时器。
+一款轻量的离线 Android 模拟课程计时器。当前源码为 0.6.8 内部候选版。
 
 ## 功能
 
@@ -17,7 +17,7 @@
 
 ## 源码构建
 
-JDK 21、Android SDK Platform 36、Build Tools 36.0.0 和 Bash。
+JDK 21、Android SDK Platform 36、Build Tools 36.0.0 和 Bash。只跑主机回归可用 `bash build.sh --tests-only`。覆盖升级请沿用原签名。
 
 ```sh
 ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" \

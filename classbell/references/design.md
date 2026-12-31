@@ -100,3 +100,7 @@ TonePreview 独立前台生命周期，沿用系统闹钟流及勿扰策略、�
 原仓库 NavigationDock._bottomMarginOf = max(21, MediaQuery.padding.bottom)。Android原实现误相加，现统一 max(21dp, safeBottom)（含mandatorySystemGestures）。典型24dp手势底距45→24；三键48dp从69→48，不与触控区重叠；正文底距为新底距+62dp玻璃+22dp留白，横屏右下控件同步下沉；阴影外扩不改变触碰几何和材质。
 
 原固定版本prism_ui pill blur=0, haze=.72/15.6, contrast=±.4；把原clash/cover公式移入同一AGSL，扩展3σ周边而不扩大触控壳距，主路径sharp capture与haze混合，legacy保留旧局部clamp/soft。Flutter原GPU atlas、真正Gaussian及选中lensContent仍与Android半分辨率CPU近似不同，不声称像素一致。
+
+### 0.6.8 内部候选
+两个点击区先同步互斥选中，再构建正文。目标预绘制直接启动原 140ms 渐隐，连续点击复用当前旧层，不把中间页提升为全不透明。新页第一次采样在遍历后排队，不等渐隐，保留冷启动保护和常规滚动节流。仅当前正文自身可在父层做透明度动画时取样，不抓整窗、旧层或 Dock。主线程局部重画，单工作线程生成雾化，过期代次在各向盒式滤波前退出。主题暂停、视口、尺寸、正文和工作线程校验后才发布。
+一套 RuntimeShader 在剩余渐隐中混合同主题同视口的两对纹理，亮度与细边同步。连点冻结未完成的混合，下一有效对直接替换。迟到、无动效或不兼容时整对替换。保留原小图 soft 及非 AGSL 回退。统计页首次 bind 已刷新，避免同秒 tick 重读。

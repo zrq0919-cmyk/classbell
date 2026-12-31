@@ -2,6 +2,7 @@ package cn.rickystudio.classbell;
 import android.content.Context;
 import android.graphics.*;
 import android.os.Build;
+import android.os.Trace;
 import android.os.SystemClock;
 import android.view.*;
 import android.widget.ScrollView;
@@ -11,8 +12,11 @@ import android.widget.ScrollView;
  */
 final class SharedGlass extends View{
  final ScrollView source;final Paint paint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path();
- GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;int revision,requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
+ GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
  Bitmap soft,haze;int materialPad;boolean expandedCapture=true;RuntimeShader shader;float lx=1,ly=1,rx=1,ry=1;boolean materialNight;
+ final TabBackdrop tab=new TabBackdrop();
+ BitmapShader sharpInput,hazeInput;
+ int[] materialGeometry;
  ViewTreeObserver observer;
  final OnLayoutChangeListener changed=(v,l,t,r,b,ol,ot,or,ob)->requestBackdrop();
  final ViewTreeObserver.OnPreDrawListener pre=()->{inspect();return true;};
@@ -22,19 +26,45 @@ final class SharedGlass extends View{
  void bind(GlassDock a,GlassDock b){left=a;right=b;}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void watch(View body){if(currentBody!=null)currentBody.removeOnLayoutChangeListener(changed);currentBody=body;if(body!=null)body.addOnLayoutChangeListener(changed);}
- void pageContentChanged(View body,boolean dark){if(night!=dark||currentBody!=body)revision++;night=dark;watch(body);requestBackdrop();}
+ void pageContentChanged(View body,boolean dark){if(night!=dark||currentBody!=body)revision++;if(night!=dark)tab.reset();night=dark;watch(body);requestBackdrop();}
+ // Called after commitPage has installed and watched the new body, before traversal.
+ void beginTab(boolean animate){
+  removeCallbacks(capture);queued=false;
+  tab.begin(animate);requestBackdrop();
+ }
+ void tabProgress(float value){
+  float old=tab.weight;tab.advance(value);
+  if(tab.weight!=old)updateWeight();
+ }
+ void endTab(boolean replacing){
+  float old=tab.weight;tab.end(replacing);
+  if(tab.weight!=old)updateWeight();
+ }
+ void updateWeight(){
+  if(!nativeReady||shader==null)return;
+  try{
+   shader.setFloatUniform("tabWeight",tab.weight);
+   if(tab.weight==1){shader.setInputShader("previousSource",sharpInput);shader.setInputShader("previousHaze",hazeInput);}
+  }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;}
+  invalidate();
+ }
  void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!held)postInvalidateOnAnimation();}
- void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){revision++;requestSerial++;removeCallbacks(capture);queued=false;}else requestBackdrop();}
+ void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){tab.reset();revision++;requestSerial++;removeCallbacks(capture);queued=false;}else requestBackdrop();}
  void whenMaterialReady(Runnable listener){materialListener=listener;requestBackdrop();}
  void clearMaterialListener(){materialListener=null;}
  void notifyMaterial(){Runnable listener=materialListener;materialListener=null;if(listener!=null)listener.run();}
 
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();revision++;blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;}
- @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);removeCallbacks(capture);queued=false;dirty=true;prior=null;super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);removeCallbacks(capture);queued=false;dirty=true;prior=null;super.onDetachedFromWindow();}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(w!=ow||h!=oh)revision++;requestBackdrop();}
  int[] geometry(View body){int[] from=new int[2],to=new int[2],vp=new int[2];body.getLocationInWindow(from);getLocationInWindow(to);source.getLocationInWindow(vp);return new int[]{from[0],from[1],to[0],to[1],vp[0],vp[1],source.getWidth(),source.getHeight(),body.getWidth(),body.getHeight(),getWidth(),getHeight(),source.getScrollY()};}
  boolean stable(){return isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
- void inspect(){if(held||!stable())return;View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body.getAlpha()<.999f)return;int[] g=geometry(body);if(!java.util.Arrays.equals(g,prior)){prior=g;dirty=true;requestSerial++;}if(dirty&&!queued&&!working){queued=true;postDelayed(capture,Math.max(26,300-(SystemClock.uptimeMillis()-attachedAt)));}}
+ void inspect(){
+  if(held||!stable())return;
+  View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;
+  int[] g=geometry(body);if(!java.util.Arrays.equals(g,prior)){prior=g;dirty=true;requestSerial++;}
+  if(dirty&&!queued&&!working){queued=true;postDelayed(capture,tab.delay(300-(SystemClock.uptimeMillis()-attachedAt)));}
+ }
  void syncTransforms(){if(left==null||right==null)return;float a=left.surface.getScaleX(),b=left.surface.getScaleY(),c=right.surface.getScaleX(),d=right.surface.getScaleY();if(Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)<.001f)return;lx=a;ly=b;rx=c;ry=d;if(nativeReady&&shader!=null){try{shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;}}invalidate();}
  String raw(){try(java.io.InputStream in=getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.prism_split);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
  BitmapShader texture(Bitmap bitmap){
@@ -47,35 +77,56 @@ final class SharedGlass extends View{
    shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("density",getResources().getDisplayMetrics().density);shader.setFloatUniform("leftWidth",left.getWidth());
    float shade=materialNight?.218f:244/255f;shader.setFloatUniform("tint",shade,shade,materialNight?.245f:shade,materialNight?.48f:147/255f);
    shader.setFloatUniform("fidelity",materialPad>0?1f:0f);shader.setFloatUniform("contrast",materialPad>0?(materialNight?-.4f:.4f):0f);shader.setFloatUniform("saturation",materialNight?1.925f:2.1f);shader.setFloatUniform("rim",materialNight?.35f:.6f);shader.setFloatUniform("hairline",materialNight?0f:.35f);
-   shader.setInputShader("source",texture(soft));shader.setInputShader("haze",texture(haze));
+   BitmapShader nextSharp=texture(soft),nextHaze=texture(haze);
+   shader.setInputShader("previousSource",tab.weight<1?sharpInput:nextSharp);
+   shader.setInputShader("previousHaze",tab.weight<1?hazeInput:nextHaze);
+   shader.setInputShader("source",nextSharp);shader.setInputShader("haze",nextHaze);
+   sharpInput=nextSharp;hazeInput=nextHaze;shader.setFloatUniform("tabWeight",tab.weight);
    shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);nativeReady=true;
   }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());}
  }
  void refresh(){
-  if(held||working||!dirty||!stable()||blurWorker==null)return;View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body.getAlpha()<.999f)return;
+  if(held||working||!dirty||!stable()||blurWorker==null)return;
+  View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;
   try{int[] g=geometry(body);boolean dark=night;
    // 3 sigma of the original 15.6dp haze. Capture surrounding scroll material
    // once; clipping to the viewport still prevents sampling another window.
    final int pad=expandedCapture?dp(48f):0,fullW=getWidth()+2*pad,fullH=getHeight()+2*pad;
-   int w=Math.max(1,fullW/2),h=Math.max(1,fullH/2);Bitmap fresh=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(fresh);c.drawColor(dark?0xff101013:0xfff2f2f7);c.scale(w/(float)fullW,h/(float)fullH);c.translate(pad,pad);c.clipRect(g[4]-g[2],g[5]-g[3],g[4]-g[2]+g[6],g[5]-g[3]+g[7]);c.translate(g[0]-g[2],g[1]-g[3]);body.draw(c);
+   int w=Math.max(1,fullW/2),h=Math.max(1,fullH/2);Bitmap fresh=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(fresh);c.drawColor(dark?0xff101013:0xfff2f2f7);c.scale(w/(float)fullW,h/(float)fullH);c.translate(pad,pad);c.clipRect(g[4]-g[2],g[5]-g[3],g[4]-g[2]+g[6],g[5]-g[3]+g[7]);c.translate(g[0]-g[2],g[1]-g[3]);
+   // Capture the child itself. Its parent applies the transition alpha and retained cover.
+   Trace.beginSection("CB.glass.capture");try{body.draw(c);}finally{Trace.endSection();}
    final int softRadius=Math.max(1,Math.round(dp(5.5f)*w/(float)fullW)),hazeRadius=Math.max(1,Math.round(dp(15.6f)*w/(float)fullW)),generation=revision,serial=requestSerial;
    final java.util.concurrent.ExecutorService submitted=blurWorker;working=true;dirty=false;
    submitted.execute(()->{
     Bitmap nextSoft=null,nextHaze=null;
-    try{nextSoft=pad>0?fresh:gaussianHaze(fresh,softRadius);nextHaze=gaussianHaze(fresh,hazeRadius);}catch(RuntimeException|OutOfMemoryError ignored){}
+    Trace.beginSection("CB.glass.blur");
+    try{
+     nextSoft=pad>0?fresh:gaussianHaze(fresh,softRadius,generation);
+     if(generation==revision)nextHaze=gaussianHaze(fresh,hazeRadius,generation);
+    }catch(RuntimeException|OutOfMemoryError ignored){}finally{Trace.endSection();}
     final Bitmap s=nextSoft,z=nextHaze;
     post(()->{if(submitted!=blurWorker)return;working=false;if(!isAttachedToWindow())return;
-     if(held||dark!=night||!stable()||body!=source.getChildAt(0)){dirty=true;if(!held)postInvalidateOnAnimation();return;}
+     if(held||dark!=night||!stable()||body!=source.getChildAt(0)||body!=currentBody){retryLatest();return;}
      int[] latest=geometry(body);
-     if(!BackdropRevision.accepts(generation,revision,g,latest)){dirty=true;if(!held)postInvalidateOnAnimation();return;}
+     if(!BackdropRevision.accepts(generation,revision,g,latest)){retryLatest();return;}
      if(s==null||z==null){if(pad>0){expandedCapture=false;dirty=true;postInvalidateOnAnimation();}else{dirty=false;notifyMaterial();}return;}
      // Scroll may advance faster than blur; publish the most recent completed same-scene texture
      // immediately, then coalesce the pending latest request. No indefinite starvation.
-     soft=s;haze=z;materialPad=pad;materialNight=dark;prior=latest;dirty=BackdropRevision.needsNext(serial,requestSerial,g,latest);applyMaterial();invalidate();
+     Trace.beginSection("CB.glass.publish");
+     try{
+      tab.publish(nativeReady&&materialNight==dark&&materialPad==pad&&BackdropRevision.sameViewport(materialGeometry,g));
+      soft=s;haze=z;materialPad=pad;materialNight=dark;materialGeometry=g;prior=latest;
+      dirty=BackdropRevision.needsNext(serial,requestSerial,g,latest);applyMaterial();invalidate();
+     }finally{Trace.endSection();}
      if(dirty)postInvalidateOnAnimation();else notifyMaterial();
     });
    });
   }catch(RuntimeException|OutOfMemoryError ex){working=false;android.util.Log.w("ClassBellStartup","shared capture fallback "+ex.getClass().getSimpleName());if(expandedCapture){expandedCapture=false;dirty=true;postInvalidateOnAnimation();}else{dirty=false;notifyMaterial();invalidate();}}
+ }
+ void retryLatest(){
+  dirty=true;if(held)return;
+  if(tab.pending())inspect();
+  if(!queued)postInvalidateOnAnimation();
  }
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(left==null||right==null||getWidth()<=0||getHeight()<=0)return;rect.set(0,0,getWidth(),getHeight());paint.setShader(null);paint.setColor(Color.WHITE);
   if(nativeReady&&soft!=null&&shader!=null&&c.isHardwareAccelerated()){
@@ -88,14 +139,17 @@ final class SharedGlass extends View{
   paint.setShader(new LinearGradient(0,0,0,Math.max(1,getHeight()),materialNight?new int[]{0x9c42434a,0x7035363d,0x943d3e46}:new int[]{0xc6ffffff,0x83f4f4f4,0xbfe9ebef},null,Shader.TileMode.CLAMP));c.drawRect(rect,paint);paint.setShader(null);c.restoreToCount(save);
  }
  void addShape(Path p,float x,float width,float sx,float sy){float h=getHeight();if(width<=0||h<=0)return;RectF r=new RectF(x+width*(1-sx)/2,h*(1-sy)/2,x+width*(1+sx)/2,h*(1+sy)/2);p.addRoundRect(r,Math.min(r.width(),r.height())/2,Math.min(r.width(),r.height())/2,Path.Direction.CW);}
- static Bitmap gaussianHaze(Bitmap source,int radius){
+ Bitmap gaussianHaze(Bitmap source,int radius,int generation){
+  if(generation!=revision)return null;
   int w=source.getWidth(),h=source.getHeight();int[] a=new int[w*h],b=new int[w*h];source.getPixels(a,0,w,0,0,w,h);
   // Match upstream haze concept (sigma 15.6 dp): 3 separable box passes approximate the preblur.
   int window=2*radius+1;
   for(int pass=0;pass<3;pass++){
+   if(generation!=revision)return null;
    for(int y=0;y<h;y++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=a[y*w+Math.max(0,Math.min(w-1,k))];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int x=0;x<w;x++){b[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=a[y*w+Math.max(0,x-radius)],hi=a[y*w+Math.min(w-1,x+radius+1)];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
+   if(generation!=revision)return null;
    for(int x=0;x<w;x++){int r=0,g=0,bl=0;for(int k=-radius;k<=radius;k++){int c=b[Math.max(0,Math.min(h-1,k))*w+x];r+=(c>>16)&255;g+=(c>>8)&255;bl+=c&255;}for(int y=0;y<h;y++){a[y*w+x]=0xff000000|r/window<<16|g/window<<8|bl/window;int lo=b[Math.max(0,y-radius)*w+x],hi=b[Math.min(h-1,y+radius+1)*w+x];r+=((hi>>16)&255)-((lo>>16)&255);g+=((hi>>8)&255)-((lo>>8)&255);bl+=(hi&255)-(lo&255);}}
   }
-  return Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888);
+  return generation==revision?Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888):null;
  }
 }
