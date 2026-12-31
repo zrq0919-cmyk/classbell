@@ -11,7 +11,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.ScheduleTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockStyle.java tests/DockStyleTest.java
 java -cp out/tests cn.rickystudio.classbell.DockStyleTest
-java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/DockStyle.java tests/ActionColorTest.java
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DockStyle,DialGeometry,CapsuleGeometry}.java tests/ActionColorTest.java
 java -cp out/tests cn.rickystudio.classbell.ActionColorTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/TonePreviewContractTest.java
 java -cp out/tests cn.rickystudio.classbell.TonePreviewContractTest
@@ -75,7 +75,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/ThemeIntegratio
 java -cp out/tests cn.rickystudio.classbell.ThemeIntegrationTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/LaunchTheme.java tests/LaunchThemeTest.java
 java -cp out/tests cn.rickystudio.classbell.LaunchThemeTest
-java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{BackdropRevision,SheetGeometry,Schedule,ValueFieldGeometry}.java tests/{BackdropRevisionTest,CourseSheetTest}.java
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{BackdropRevision,SheetGeometry,Schedule,ValueFieldGeometry,DialGeometry,CapsuleGeometry}.java tests/{BackdropRevisionTest,CourseSheetTest}.java
 java -cp out/tests cn.rickystudio.classbell.BackdropRevisionTest
 java -cp out/tests cn.rickystudio.classbell.CourseSheetTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/WheelMath.java tests/WheelMathTest.java

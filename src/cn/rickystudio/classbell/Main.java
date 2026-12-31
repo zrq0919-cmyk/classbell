@@ -16,7 +16,7 @@ public final class Main extends Activity {
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
- Button button(String s,int margin,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setTextSize(16);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(b,p);return b;}
+ Button button(String s,int margin,View.OnClickListener action){Button b=controlButton(s,true);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));p.topMargin=dp(margin);box.addView(b,p);return b;}
  public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=saved!=null&&saved.getBoolean("cumulativeUsage",false);previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("cumulativeUsage",cumulativeUsage);out.putBoolean("directory",directorySheet!=null&&directorySheet.isShowing());out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
@@ -96,13 +96,22 @@ public final class Main extends Activity {
   TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setMaxLines(2);time.setFontFeatureSettings("'tnum'");r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
   r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
- void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new SheetGlass(this,night,prominent,fill,cardColor),new DockSilhouette.Chip(0xffffffff,false)));b.setBackgroundTintList(null);b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}
+ void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new SheetGlass(this,night,prominent,fill,cardColor),new DockSilhouette.Chip(0xffffffff,false)));b.setBackgroundTintList(null);styleCapsuleText(b);b.setElevation(0);b.setStateListAnimator(null);}
+ // Retain readable system-scaled text when space allows; for extreme scales or
+ // narrow sheets use two lines and a bounded autosize range inside the 50dp pill.
+ void styleCapsuleText(Button b){
+  b.setMinHeight(dp(CapsuleGeometry.HEIGHT));b.setMinimumWidth(dp(CapsuleGeometry.MIN_TOUCH));
+  b.setGravity(Gravity.CENTER);b.setPadding(dp(6),dp(3),dp(6),dp(3));b.setSingleLine(false);b.setMaxLines(2);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  b.setIncludeFontPadding(false);
+  int min=dp(11),max=Math.max(min+1,Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,15,getResources().getDisplayMetrics())));
+  b.setAutoSizeTextTypeUniformWithConfiguration(min,max,Math.max(1,dp(1)),android.util.TypedValue.COMPLEX_UNIT_PX);
+ }
  interface Pick{void value(int i);}
  void segmented(String[] labels,int chosen,Pick pick){segmented(labels,chosen,pick,null);}
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview){segmented(labels,chosen,pick,onTouchPreview,false);}
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview,boolean compact){segmented(labels,chosen,pick,onTouchPreview,compact,false);}
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview,boolean compact,boolean themeControl){
-  final int inset=dp(4),height=dp(compact?48:49);FrameLayout wrap=new FrameLayout(this);
+  final int inset=dp(4),height=dp(CapsuleGeometry.HEIGHT);FrameLayout wrap=new FrameLayout(this);
   wrap.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK,height/2f,0));
   LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
   View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
@@ -373,7 +382,7 @@ public final class Main extends Activity {
   WheelPicker wheel=wheel(labels,keys.indexOf(current),entering?"上课铃":"下课铃");form.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));
   AppSheet dialog=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消","确定",false,true);
   // Audition uses the unfrozen candidate only; it never mutates the real saved bell.
-  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(48)));
+  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT)));
   Button preview=controlButton("试听",false);controls.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
   TonePreview audition=new TonePreview(this,()->preview.setText("试听"));
   Runnable update=()->{int choice=wheel.getSelectedIndex();boolean availableTone=choice>=0&&choice<keys.size()&&!keys.get(choice).isEmpty();preview.setEnabled(availableTone);preview.setAlpha(availableTone?1f:.5f);};
@@ -419,9 +428,7 @@ public final class Main extends Activity {
   Button b=new Button(this);b.setAllCaps(false);b.setText(value);b.setTextSize(16);
   b.setTextColor(DockStyle.actionText(false,night));b.setTypeface(Typeface.create("sans-serif-medium",0));
   b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new DockSilhouette.Chip(DockStyle.actionFill(false,night),false),new DockSilhouette.Chip(0xffffffff,false)));
-  b.setBackgroundTintList(null);b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);
-  b.setGravity(Gravity.CENTER);b.setPadding(dp(6),dp(3),dp(6),dp(3));b.setMaxLines(2);
-  b.setAutoSizeTextTypeUniformWithConfiguration(12,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  b.setBackgroundTintList(null);styleCapsuleText(b);b.setElevation(0);b.setStateListAnimator(null);
   return b;
  }
  // One field geometry for time, count and duration. In extremely narrow windows
@@ -432,20 +439,20 @@ public final class Main extends Activity {
    if(getChildCount()==2&&MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED){
     TextView label=(TextView)getChildAt(0);
     int available=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
-    int field=ValueFieldGeometry.width(available,dp(112));
+    int field=ValueFieldGeometry.width(available,dp(CapsuleGeometry.VALUE_WIDTH));
     int labelRoom=(int)Math.ceil(label.getPaint().measureText(label.getText().toString()))+dp(12);
     boolean stacked=ValueFieldGeometry.stacked(available,field,labelRoom);
     setOrientation(stacked?VERTICAL:HORIZONTAL);
     LinearLayout.LayoutParams l=(LinearLayout.LayoutParams)label.getLayoutParams(),r=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();
     l.width=stacked?LayoutParams.MATCH_PARENT:0;l.weight=stacked?0:1;
-    r.width=field;r.height=dp(52);r.gravity=stacked?Gravity.END:Gravity.CENTER_VERTICAL;r.topMargin=stacked?dp(4):0;
+    r.width=field;r.height=dp(CapsuleGeometry.HEIGHT);r.gravity=stacked?Gravity.END:Gravity.CENTER_VERTICAL;r.topMargin=stacked?dp(4):0;
    }
    super.onMeasure(widthSpec,heightSpec);
   }
  }
  Button choiceRow(LinearLayout parent,String label,String value,View.OnClickListener click){
   LinearLayout row=new ValueFieldRow();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(6),0,dp(6));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));row.addView(simple(label,16,fg),new LinearLayout.LayoutParams(0,-2,1));
-  Button control=valueButton(value);control.setContentDescription(label);row.addView(control,new LinearLayout.LayoutParams(dp(112),dp(52)));control.setOnClickListener(click);return control;
+  Button control=valueButton(value);control.setContentDescription(label);row.addView(control,new LinearLayout.LayoutParams(dp(CapsuleGeometry.VALUE_WIDTH),dp(CapsuleGeometry.HEIGHT)));control.setOnClickListener(click);return control;
  }
  void chooseNumber(String name,int value,int min,int max,Pick selected){
   WheelPicker picker=wheel(numbers(min,max,false,""),Math.max(0,Math.min(max-min,value-min)),name);
@@ -475,7 +482,7 @@ public final class Main extends Activity {
    SubjectModel subjects=SubjectStore.readSafely(Main.this);
    if(subjects==null){sheet.primary.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
    Runnable changed=()->{layout();run();};java.util.Map<String,String> active=subjects.active();ids.addAll(active.keySet());
-   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(48));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
+   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
    java.util.List<String> labels=new java.util.ArrayList<>(active.values());if(labels.isEmpty())labels.add("暂无课程");
    WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.primary.setEnabled(!ids.isEmpty());
    sheet.primary.setOnClickListener(v->{int index=wheel.finishSelection();if(index<0||index>=ids.size())return;String id=ids.get(index);selectedId[0]=id;subjectEditor(id,changed);});
@@ -486,7 +493,7 @@ public final class Main extends Activity {
   SubjectModel current=SubjectStore.readSafely(this);if(current==null){sheetInfo("选课","暂时无法读取课程目录，原记录已保留。","关闭");return;}
   LinearLayout form=sheetColumn();EditText input=new EditText(this);input.setSingleLine(true);input.setTextColor(fg);input.setHintTextColor(muted);input.setTextSize(17);input.setHint("输入课程名称");input.setText(id==null?"":current.name(id));input.setSelectAllOnFocus(true);input.setPadding(dp(14),0,dp(14),0);input.setBackground(rounded(night?0xff35353a:0xfff0f0f4,15));form.addView(input,new LinearLayout.LayoutParams(-1,dp(56)));
   AppSheet sheet=new AppSheet(this,id==null?"添加课程":"编辑课程",form,"取消","保存");
-  if(id!=null){Button archive=controlButton("移除课程",false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49));lp.topMargin=dp(12);form.addView(archive,lp);
+  if(id!=null){Button archive=controlButton("移除课程",false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));lp.topMargin=dp(12);form.addView(archive,lp);
    archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的上课时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}try{latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();changed.run();}catch(RuntimeException ex){confirm.error("无法保存，原记录未修改");}});confirm.show();});
   }
   sheet.primary.setOnClickListener(v->{try{SubjectModel latest=SubjectStore.read(this);if(id==null)latest.add(input.getText().toString());else latest.rename(id,input.getText().toString());SubjectStore.save(this,latest);sheet.dismiss();changed.run();}catch(RuntimeException e){sheet.error(e.getMessage()==null?"无法保存":e.getMessage());}});sheet.show();
@@ -545,16 +552,16 @@ public final class Main extends Activity {
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
    for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=simple("第 "+(k/2+1)+" 节",16,fg);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
     LinearLayout row=new LinearLayout(Main.this);row.setGravity(Gravity.CENTER_VERTICAL);
-    for(int j=first;j<first+2;j++){final int item=j;Button b=valueButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(52),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
+    for(int j=first;j<first+2;j++){final int item=j;Button b=valueButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
       b.setOnClickListener(v->chooseTime(item%2==0?"上课时间":"下课时间",draft.get(item),minute->{draft.set(item,minute);run();}));}
     rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
     final int slot=first/2;String id=assignments.slots(slot+1)[slot];Button subject=controlButton("选课 · "+assignments.name(id)+"  ›",false);
-    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(49));sp.topMargin=dp(6);rows.addView(subject,sp);subject.setOnClickListener(v->pickSubject(assignments,slot,this));
+    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));sp.topMargin=dp(6);rows.addView(subject,sp);subject.setOnClickListener(v->pickSubject(assignments,slot,this));
    }
    LinearLayout changes=new LinearLayout(Main.this);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(16);rows.addView(changes,cp);
-   Button add=controlButton("增加一节",false);changes.addView(add,new LinearLayout.LayoutParams(0,dp(52),1));
+   Button add=controlButton("增加一节",false);changes.addView(add,new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1));
    add.setOnClickListener(v->{if(draft.size()>=48){dialog.error("最多 24 节课");return;}int last=draft.get(draft.size()-1);if(last+2>=1440){dialog.error("请先调整最后一节时间");return;}int start=Math.min(1438,last+10);assignments.assign(draft.size()/2,SubjectModel.NONE);draft.add(start);draft.add(Math.min(1439,start+40));dialog.error("");run();dialog.scroll.post(()->dialog.scroll.fullScroll(View.FOCUS_DOWN));});
-   Button remove=controlButton("减少一节",false);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(52),1);rp.leftMargin=dp(8);changes.addView(remove,rp);remove.setEnabled(draft.size()>2);remove.setAlpha(draft.size()>2?1f:.45f);remove.setOnClickListener(v->{assignments.assign(draft.size()/2-1,SubjectModel.NONE);draft.remove(draft.size()-1);draft.remove(draft.size()-1);dialog.error("");run();});
+   Button remove=controlButton("减少一节",false);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1);rp.leftMargin=dp(8);changes.addView(remove,rp);remove.setEnabled(draft.size()>2);remove.setAlpha(draft.size()>2?1f:.45f);remove.setOnClickListener(v->{assignments.assign(draft.size()/2-1,SubjectModel.NONE);draft.remove(draft.size()-1);draft.remove(draft.size()-1);dialog.error("");run();});
    dialog.scroll.post(()->dialog.scroll.scrollTo(0,scrollY));
   }};
   update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled");SubjectStore.stage(this,save,assignments);UsageStats.stage(this,save,Daily.enabled(this),edited,assignments);if(!save.commit()){dialog.error("保存未完成");return;}Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}catch(RuntimeException ex){dialog.error("无法保存，原记录未修改");}});dialog.show();
