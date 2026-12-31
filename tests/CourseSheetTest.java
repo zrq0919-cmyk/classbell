@@ -24,6 +24,17 @@ public final class CourseSheetTest{
   ok(main.contains("picker.finishSelection()")&&main.contains("subjects.assign(slot,ids.get(index));done.run()")&&main.contains("sheet.primary.setOnClickListener"),"commit only on confirmation");
   ok(main.contains("chooseNumber(Schedule.BLOCK_NAMES[block]")&&main.contains("chooseDuration(label,durations[index]")&&main.contains("WheelPicker hours=wheel")&&main.contains("WheelPicker minutes=wheel"),"time, count and duration share wheel");
   ok(main.contains("manager.getCursor()")&&main.contains("Sound.saveTone(this,entering,keys.get(choice))")&&main.contains("systemTonePicker(entering)"),"real ringtone URI with explicit confirm and fallback");
-  System.out.println("Course sheets "+count+" bounded height checks; wheel body, stable actions, real tone selection and retained defaults passed");
+  String valueStyle=main.substring(main.indexOf("Button valueButton(String value)"),main.indexOf("final class ValueFieldRow"));
+  ok(valueStyle.contains("new DockSilhouette.Chip(DockStyle.actionFill(false,night),false)")&&!valueStyle.contains("SheetGlass")&&!valueStyle.contains("styleAction"),"fixed-color value field is not glass");
+  ok(main.contains("firstBtn=choiceRow(form,")&&main.contains("countBtn[0]=choiceRow(form,")&&main.contains("control[0]=choiceRow(form,label,durations")&&main.contains("Button control=valueButton(value)")&&main.contains("ValueFieldGeometry.width(available,dp(112))")&&main.contains("r.width=field;r.height=dp(52)"),"time/count/duration share a fixed-size control");
+  ok(main.contains("r.gravity=stacked?Gravity.END:Gravity.CENTER_VERTICAL")&&main.contains("Button b=valueButton((j%2==0?"),"narrow forms retain right alignment, other time values use flat material");
+  ok(main.contains("Button controlButton(String value,boolean primary)")&&main.contains("styleAction(button,primary)")&&main.contains("new SheetGlass(this,night,prominent,fill,cardColor)"),"actions keep their glass material");
+  for(int available=0;available<=800;available++)for(int labelWidth:new int[]{0,88,112,160,224}){
+   int field=ValueFieldGeometry.width(available,112);
+   ok(field<=available&&field<=112&&(available<112||field==112),"field width never depends on value contents");
+   ok(ValueFieldGeometry.stacked(available,field,labelWidth)==(available-field<labelWidth),"stack a narrow or large-font label, not a smaller field");
+   count+=2;
+  }
+  System.out.println("Course sheets "+count+" height and field geometry checks; wheel body, stable actions, real tone selection and retained defaults passed");
  }
 }

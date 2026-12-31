@@ -413,9 +413,39 @@ public final class Main extends Activity {
  }
  java.util.List<String> numbers(int min,int max,boolean padded,String suffix){java.util.List<String> list=new java.util.ArrayList<>();for(int n=min;n<=max;n++)list.add((padded?two(n):Integer.toString(n))+suffix);return list;}
  String two(int v){return String.format(java.util.Locale.ROOT,"%02d",v);}
+ // A value changes an input rather than triggering an action: keep the same solid
+ // secondary palette and continuous silhouette, without the optical glass shader.
+ Button valueButton(String value){
+  Button b=new Button(this);b.setAllCaps(false);b.setText(value);b.setTextSize(16);
+  b.setTextColor(DockStyle.actionText(false,night));b.setTypeface(Typeface.create("sans-serif-medium",0));
+  b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new DockSilhouette.Chip(DockStyle.actionFill(false,night),false),new DockSilhouette.Chip(0xffffffff,false)));
+  b.setBackgroundTintList(null);b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);
+  b.setGravity(Gravity.CENTER);b.setPadding(dp(6),dp(3),dp(6),dp(3));b.setMaxLines(2);
+  b.setAutoSizeTextTypeUniformWithConfiguration(12,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  return b;
+ }
+ // One field geometry for time, count and duration. In extremely narrow windows
+ // or with large text, stack only the label rather than squeezing the control.
+ final class ValueFieldRow extends LinearLayout {
+  ValueFieldRow(){super(Main.this);}
+  @Override protected void onMeasure(int widthSpec,int heightSpec){
+   if(getChildCount()==2&&MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED){
+    TextView label=(TextView)getChildAt(0);
+    int available=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
+    int field=ValueFieldGeometry.width(available,dp(112));
+    int labelRoom=(int)Math.ceil(label.getPaint().measureText(label.getText().toString()))+dp(12);
+    boolean stacked=ValueFieldGeometry.stacked(available,field,labelRoom);
+    setOrientation(stacked?VERTICAL:HORIZONTAL);
+    LinearLayout.LayoutParams l=(LinearLayout.LayoutParams)label.getLayoutParams(),r=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();
+    l.width=stacked?LayoutParams.MATCH_PARENT:0;l.weight=stacked?0:1;
+    r.width=field;r.height=dp(52);r.gravity=stacked?Gravity.END:Gravity.CENTER_VERTICAL;r.topMargin=stacked?dp(4):0;
+   }
+   super.onMeasure(widthSpec,heightSpec);
+  }
+ }
  Button choiceRow(LinearLayout parent,String label,String value,View.OnClickListener click){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(6),0,dp(6));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));row.addView(simple(label,16,fg),new LinearLayout.LayoutParams(0,-2,1));
-  Button control=controlButton(value,false);control.setContentDescription(label);row.addView(control,new LinearLayout.LayoutParams(dp(112),dp(52)));control.setOnClickListener(click);return control;
+  LinearLayout row=new ValueFieldRow();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(6),0,dp(6));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));row.addView(simple(label,16,fg),new LinearLayout.LayoutParams(0,-2,1));
+  Button control=valueButton(value);control.setContentDescription(label);row.addView(control,new LinearLayout.LayoutParams(dp(112),dp(52)));control.setOnClickListener(click);return control;
  }
  void chooseNumber(String name,int value,int min,int max,Pick selected){
   WheelPicker picker=wheel(numbers(min,max,false,""),Math.max(0,Math.min(max-min,value-min)),name);
@@ -481,8 +511,7 @@ public final class Main extends Activity {
   for(int index=0;index<3;index++){
    final int block=index;
    TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(block==0?0:15);hp.bottomMargin=dp(7);form.addView(heading,hp);
-   LinearLayout startRow=new LinearLayout(this);startRow.setGravity(Gravity.CENTER_VERTICAL);startRow.setPadding(0,dp(4),0,dp(4));form.addView(startRow,new LinearLayout.LayoutParams(-1,-2));
-   TextView label=simple("首节上课",16,fg);startRow.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button firstBtn=controlButton(format(first[block]),false);firstBtn.setContentDescription(Schedule.BLOCK_NAMES[block]+"第一节开始时间");startRow.addView(firstBtn,new LinearLayout.LayoutParams(dp(96),dp(52)));
+   Button firstBtn=choiceRow(form,"首节上课",format(first[block]),null);firstBtn.setContentDescription(Schedule.BLOCK_NAMES[block]+"第一节开始时间");
    firstBtn.setOnClickListener(v->chooseTime(Schedule.BLOCK_NAMES[block]+"首节上课",first[block],minute->{first[block]=minute;firstBtn.setText(format(minute));}));
    final Button[] countBtn={null};countBtn[0]=choiceRow(form,"课程节数",Integer.toString(c[block]),v->chooseNumber(Schedule.BLOCK_NAMES[block]+"课程节数",c[block],0,24,n->{c[block]=n;countBtn[0].setText(Integer.toString(n));}));
    View separatorView=new View(this);separatorView.setBackgroundColor(separator);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,1);sp.topMargin=dp(9);form.addView(separatorView,sp);
@@ -516,7 +545,7 @@ public final class Main extends Activity {
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
    for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=simple("第 "+(k/2+1)+" 节",16,fg);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
     LinearLayout row=new LinearLayout(Main.this);row.setGravity(Gravity.CENTER_VERTICAL);
-    for(int j=first;j<first+2;j++){final int item=j;Button b=controlButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)),false);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(52),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
+    for(int j=first;j<first+2;j++){final int item=j;Button b=valueButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(52),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
       b.setOnClickListener(v->chooseTime(item%2==0?"上课时间":"下课时间",draft.get(item),minute->{draft.set(item,minute);run();}));}
     rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
     final int slot=first/2;String id=assignments.slots(slot+1)[slot];Button subject=controlButton("选课 · "+assignments.name(id)+"  ›",false);
