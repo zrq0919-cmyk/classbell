@@ -60,17 +60,36 @@ public final class Main extends Activity {
    }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();}
   });
  }
+ // Keep a shared time column. Only wrap the layout when the actual text at the
+ // user's font scale would leave no useful space for a lesson label.
+ final class LessonListRow extends LinearLayout {
+  LessonListRow(){super(Main.this);}
+  @Override protected void onMeasure(int widthSpec,int heightSpec){
+   if(getChildCount()==2 && MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED){
+    View label=getChildAt(0);TextView time=(TextView)getChildAt(1);
+    int width=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
+    int desired=Math.max(dp(128),(int)Math.ceil(time.getPaint().measureText(time.getText().toString()))+dp(1));
+    int minLabel=Math.max(dp(76),(int)Math.ceil(time.getTextSize()*4.5f));
+    boolean stacked=LessonRowGeometry.stacked(width,desired,minLabel);
+    setOrientation(stacked?VERTICAL:HORIZONTAL);
+    LinearLayout.LayoutParams l=(LinearLayout.LayoutParams)label.getLayoutParams(),t=(LinearLayout.LayoutParams)time.getLayoutParams();
+    l.width=stacked?LayoutParams.MATCH_PARENT:0;l.weight=stacked?0:1;
+    t.width=stacked?LayoutParams.MATCH_PARENT:desired;t.topMargin=stacked?dp(2):0;
+   }
+   super.onMeasure(widthSpec,heightSpec);
+  }
+ }
  void lessonRow(int slot,String subject,int begin,int end){
-  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(6),dp(1),dp(6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
+  LessonListRow r=new LessonListRow();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(6),dp(1),dp(6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout label=new LinearLayout(this);label.setGravity(Gravity.CENTER_VERTICAL);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
   if(subject.isEmpty()){
    label.addView(simple("第",17,fg),new LinearLayout.LayoutParams(-2,-2));
-   TextView number=simple(Integer.toString(slot+1),17,fg);number.setTypeface(Typeface.MONOSPACE);number.setGravity(Gravity.CENTER);label.addView(number,new LinearLayout.LayoutParams(dp(22),-2));
+   TextView number=simple(Integer.toString(slot+1),17,fg);number.setTypeface(Typeface.MONOSPACE);number.setGravity(Gravity.CENTER);number.setSingleLine(true);number.setMinWidth(dp(22));label.addView(number,new LinearLayout.LayoutParams(-2,-2));
    label.addView(simple("节",17,fg),new LinearLayout.LayoutParams(-2,-2));
   }else{
    TextView subjectText=simple(subject,17,fg);subjectText.setSingleLine(true);subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END);label.addView(subjectText,new LinearLayout.LayoutParams(0,-2,1));
   }
-  TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setSingleLine(true);time.setFontFeatureSettings("'tnum'");if(Build.VERSION.SDK_INT>=26)time.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
+  TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setMaxLines(2);time.setFontFeatureSettings("'tnum'");r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
   r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
  void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),rounded(fill,15),rounded(0xffffffff,15)));b.setMinHeight(dp(52));b.setElevation(0);b.setStateListAnimator(null);}

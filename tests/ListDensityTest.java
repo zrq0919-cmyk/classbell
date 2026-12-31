@@ -9,6 +9,13 @@ public final class ListDensityTest {
   check(main.contains("rp.bottomMargin=dp(5)") && main.contains("row.setPadding(dp(16),dp(1),dp(16),dp(1))"),"aligned header and close card");
   check(main.split("r.setMinimumHeight\\(dp\\(48\\)\\)",-1).length>=4,"minimum 48dp row hit targets");
   check(main.contains("new LinearLayout.LayoutParams(dp(128),-2)") && main.contains("new LinearLayout.LayoutParams(dp(60),dp(48))"),"fixed time column and refresh toggle remain");
-  System.out.println("Compact list typography and spacing: 5 checks passed");
+  check(!LessonRowGeometry.stacked(312,128,76),"normal portrait keeps a single row");
+  check(!LessonRowGeometry.stacked(282,128,76),"left pane in ordinary landscape stays aligned");
+  check(LessonRowGeometry.stacked(184,128,76),"narrow left pane reflows");
+  check(LessonRowGeometry.stacked(230,198,110),"large text reflows rather than shrinking the range");
+  check(!LessonRowGeometry.stacked(204,128,76)&&LessonRowGeometry.stacked(203,128,76),"exact width boundary");
+  check(main.contains("number.setMinWidth(dp(22))") && !main.contains("number,new LinearLayout.LayoutParams(dp(22)") && main.contains("time.getPaint().measureText(time.getText().toString())"),"two-digit slots and ranges use scaled text width");
+  check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
+  System.out.println("Compact list typography, responsive time column and labels: 12 checks passed");
  }
 }
