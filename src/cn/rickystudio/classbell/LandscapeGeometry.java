@@ -1,5 +1,5 @@
 package cn.rickystudio.classbell;
-/** Responsive dp geometry. Portrait layout is untouched; landscape keeps fixed dock size and original bottom margin. */
+/** Responsive dp geometry. Landscape keeps fixed dock size; clearance uses the same upstream bottom margin as portrait. */
 final class LandscapeGeometry {
  static final int SIDE_MARGIN=21, VERTICAL_PAD=15,DIAL_TOP=8,SHADOW_PAD=8;
  static final class Layout {
@@ -13,7 +13,7 @@ final class LandscapeGeometry {
   int dockLeft=w-dock-margin;
   int pane=Math.max(1,Math.min(w/2,Math.max(Math.min(w/2,220),dockLeft-8)));
   // Extremely narrow split-screen: leave the original dock safe vertical clearance rather than overlap the controls.
-  int extraBottom=pane>dockLeft-8?Math.max(0,DialGeometry.PADDING_BOTTOM-VERTICAL_PAD):0;
+  int extraBottom=pane>dockLeft-8?Math.max(0,ImmersiveGeometry.contentBottom(bottom)-bottom-VERTICAL_PAD):0;
   int inner=Math.max(1,pane-2*DialGeometry.PADDING_HORIZONTAL);
   int vertical=Math.max(1,h-2*VERTICAL_PAD-DIAL_TOP-extraBottom);
   int dial=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,(int)(vertical/1.28f))));

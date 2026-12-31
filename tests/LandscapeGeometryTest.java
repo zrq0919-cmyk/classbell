@@ -17,7 +17,7 @@ public final class LandscapeGeometryTest {
    cases++;
   }
   String main=read("src/cn/rickystudio/classbell/Main.java"),sheet=read("src/cn/rickystudio/classbell/AppSheet.java"),manifest=read("AndroidManifest.xml"),enter=read("res/anim/sheet_enter.xml"),exit=read("res/anim/sheet_exit.xml");
-  check(main.contains("safeBottom+dp(DialGeometry.DOCK_BOTTOM)-shadowY")&&main.contains("landscape()?Math.max(safeLeft")&&main.contains("updateResponsiveContent()"),"dock vertical inset/charts responsive");
+  check(main.contains("d.bottomMargin=dockGapPx()-shadowY")&&main.contains("ImmersiveGeometry.dockBottom(safeBottom,dp(DialGeometry.DOCK_BOTTOM))")&&main.contains("WindowInsets.Type.mandatorySystemGestures()")&&main.contains("ctl.bottomMargin=dockGapPx()+dp(")&&main.contains("landscape()?Math.max(safeLeft")&&main.contains("updateResponsiveContent()"),"dock vertical inset/charts responsive");
   check(main.contains("showSubjectDirectory()")&&main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",\"编辑\",false,true)")&&main.contains("new AppSheet(this,\"选择课程\",picker,\"取消\",\"确定\",false,true)"),"cancel stale nested fade; no full blank");
   check(sheet.contains("setWindowAnimations")&&sheet.contains("areAnimatorsEnabled()")&&enter.contains("duration=\"180\"")&&exit.contains("duration=\"160\""),"app-owned sheet in/out fades");
   check(manifest.contains("orientation|screenSize|screenLayout|smallestScreenSize")&&main.contains("onConfigurationChanged")&&main.contains("out.putInt(\"scroll\""),"retain state on orientation");

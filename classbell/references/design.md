@@ -95,3 +95,8 @@ TonePreview 独立前台生命周期，沿用系统闹钟流及勿扰策略、�
 ### 0.6.6
 浅色图标下部透明黑遮罩最末端从15%提高至25%，原色与遮罩几何不变；深色不变。
 背景内层追加原生bitmap极细中性微粒，确定性128px PNG，透明度均值约2%、极低峰值。位于阴影之上、钟脸之下，主题切换不影响原底色。
+
+### 0.6.7
+原仓库 NavigationDock._bottomMarginOf = max(21, MediaQuery.padding.bottom)。Android原实现误相加，现统一 max(21dp, safeBottom)（含mandatorySystemGestures）。典型24dp手势底距45→24；三键48dp从69→48，不与触控区重叠；正文底距为新底距+62dp玻璃+22dp留白，横屏右下控件同步下沉；阴影外扩不改变触碰几何和材质。
+
+原固定版本prism_ui pill blur=0, haze=.72/15.6, contrast=±.4；把原clash/cover公式移入同一AGSL，扩展3σ周边而不扩大触控壳距，主路径sharp capture与haze混合，legacy保留旧局部clamp/soft。Flutter原GPU atlas、真正Gaussian及选中lensContent仍与Android半分辨率CPU近似不同，不声称像素一致。

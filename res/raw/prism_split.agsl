@@ -12,6 +12,8 @@ uniform float4 tint;
 uniform float saturation;
 uniform float rim;
 uniform float hairline;
+uniform float fidelity;
+uniform float contrast;
 float roundedBoxDistance(float2 p,float2 halfSize,float radius) {
   float2 q=abs(p)-halfSize+radius;
   return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
@@ -40,13 +42,25 @@ half4 main(float2 p) {
   float bevel=max(min(20.0*density,halfMinor*0.5),0.001);
   float rise=1.0-clamp(inset/bevel,0.0,1.0);
   float depth=min(60.0*density,halfMinor)*(1.0-sqrt(max(0.0,1.0-rise*rise)));
-  float2 pos=origin+clamp(local-normal*depth,float2(0.5),localSize-float2(0.5));
+  float2 displaced=local-normal*depth;
+  // Extended capture on the main path: no artificial clamp per shell.
+  // The one legacy path remains available with the former local clamp.
+  float2 pos=origin+(fidelity>0.5?displaced:clamp(displaced,float2(0.5),localSize-float2(0.5)));
   float4 base=mix(float4(source.eval(pos)),float4(haze.eval(pos)),0.72);
   float alpha=base.a;
   float3 color=base.rgb/max(alpha,0.0001);
   color=mix(float3(dot(color,float3(0.2126,0.7152,0.0722))),color,saturation);
-  float coverage=alpha*(1.0-tint.a)+tint.a;
-  float3 glass=color*alpha*(1.0-tint.a)+tint.rgb*tint.a;
+  // prism_ui pill contrast uses a fixed haze sample behind each pane, not
+  // independently flickering per-pixel glyphs. Exact upstream cover formula.
+  float clash=0.0;
+  if (abs(contrast)>0.0) {
+    float4 behind=float4(haze.eval(origin+halfSize));
+    float behindLuma=dot(behind.rgb/max(behind.a,0.0001),float3(0.2126,0.7152,0.0722));
+    clash=clamp((sign(contrast)*(dot(tint.rgb,float3(0.2126,0.7152,0.0722))-behindLuma)-0.3)/0.5,0.0,1.0);
+  }
+  float cover=tint.a+(1.0-tint.a)*clash*abs(contrast);
+  float coverage=alpha*(1.0-cover)+cover;
+  float3 glass=color*alpha*(1.0-cover)+tint.rgb*cover;
   // Upstream pill: bright top/bottom, fades towards horizontal ends.
   float kLine=0.67*density;
   float within=max(inset-kLine,0.0);

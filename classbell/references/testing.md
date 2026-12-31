@@ -107,3 +107,8 @@ ActionColorTest验证深浅实心蓝底/纯白字与灰底保持、AppSheet及�
 ### 0.6.6
 真实资源表确认 #40000000，深色透明遮罩，缩小预览和原完整回归；桌面实际渲染待验。
 灰度纹理可独立再生校验，实际APK layer-list顺序保持白钟前景在纹理之上；模拟100/64/40px预览。
+
+### 0.6.7
+ImmersiveGeometryTest 验证0–100dp底部安全区及7种density，竖屏内容末尾与玻璃间隙，LandscapeGeometryTest 行为与横屏安全布局。固定原素材/AGSL不变，真机手势和三键模式及旋转仍需验收。
+
+GlassFidelityTest 10201 contrast数值案例及单采样/扩展和旧模式合同，原mask、几何、滚动连续发布、主题波纹回归保留。实际设备AGSL编译、动态光泽、弱GPU/内存情况仍须验收。
