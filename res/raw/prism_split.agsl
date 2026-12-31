@@ -20,6 +20,11 @@ uniform float rim;
 uniform float hairline;
 uniform float fidelity;
 uniform float contrast;
+// Active only while the left navigation selector lifts into a drag lens.
+// Coordinates are in the same unscaled dock-local plane as the capture.
+uniform float dragLensMix;
+uniform float4 dragLensRect;
+uniform float2 dragLensScale;
 // Pixel distance at edge and unit normal. A true circle on the timer and
 // a longer, curvature-continuous shoulder leading into the nav's flat rail.
 float3 shellEdge(float2 p,float2 halfSize,bool circle) {
@@ -55,7 +60,17 @@ half4 main(float2 p) {
   float3 edge=shellEdge(centered,halfSize,right);
   float signedDistance=edge.x;
   float mask=clamp(0.5-signedDistance,0.0,1.0);
-  if(mask<=0.0)return half4(0.0);
+  float lensMask=0.0;
+  float2 lensLocal=float2(0.0),lensCenter=dragLensRect.xy;
+  float3 lensEdge=float3(0.0,0.0,1.0);
+  if(single<0.5&&dragLensMix>0.0&&dragLensRect.z>0.0&&dragLensRect.w>0.0){
+    // Do not reclassify it as the timer if it stretches beyond the left shell.
+    float2 leftHalf=float2(leftWidth,size.y)*0.5;
+    lensLocal=(p-leftHalf)/max(leftScale,float2(0.001))+leftHalf;
+    lensEdge=shellEdge((lensLocal-lensCenter)/max(dragLensScale,float2(0.001)),dragLensRect.zw*0.5,false);
+    lensMask=clamp(0.5-lensEdge.x,0.0,1.0);
+  }
+  if(mask<=0.0&&lensMask<=0.0)return half4(0.0);
   float inset=max(-signedDistance,0.0);
   float2 normal=edge.yz;
   // Upstream refraction depth, fitted circular bevel. Units convert dp -> px.
@@ -135,5 +150,39 @@ half4 main(float2 p) {
       glass=mix(glass,min(glass,outerDark),outerBand*(0.86+0.14*facing+0.12*lateralArc*side));
     }
   }
-  return half4(min(glass,float3(coverage)),coverage)*half(mask);
+  if(lensMask<=0.0)return half4(min(glass,float3(coverage)),coverage)*half(mask);
+  float4 dock=float4(half4(min(glass,float3(coverage)),coverage)*half(mask));
+  if(lensMask>0.0){
+    // One native pass; the raised selector reads the already captured
+    // backdrop. No new screenshot, optical texture or independent shader.
+    float lensInset=max(-lensEdge.x,0.0),lensBevel=6.5*density;
+    float lr=1.0-clamp(lensInset/lensBevel,0.0,1.0);
+    float ldepth=5.5*density*(1.0-sqrt(max(0.0,1.0-lr*lr)));
+    float2 samplePos=lensCenter+(lensLocal-lensCenter)*0.88-lensEdge.yz*ldepth;
+    float4 lensBase=mix(float4(source.eval(samplePos)),float4(haze.eval(samplePos)),0.28);
+    if(tabWeight<1.0)lensBase=mix(mix(float4(previousSource.eval(samplePos)),float4(previousHaze.eval(samplePos)),0.28),lensBase,tabWeight);
+    float3 lensColor=lensBase.rgb/max(lensBase.a,0.0001);
+    // Small chromatic separation only at the curved optical bevel, not text.
+    float dispersion=clamp(1.0-lensInset/(2.2*density),0.0,1.0)*0.55*density;
+    if(dispersion>0.0){
+      float4 r=float4(source.eval(samplePos+lensEdge.yz*dispersion));
+      float4 b=float4(source.eval(samplePos-lensEdge.yz*dispersion));
+      if(tabWeight<1.0){
+        r=mix(float4(previousSource.eval(samplePos+lensEdge.yz*dispersion)),r,tabWeight);
+        b=mix(float4(previousSource.eval(samplePos-lensEdge.yz*dispersion)),b,tabWeight);
+      }
+      lensColor=mix(lensColor,float3(r.r/max(r.a,0.0001),lensColor.g,b.b/max(b.a,0.0001)),0.42);
+    }
+    float3 neutral=hairline>0.0?float3(0.96):float3(0.40,0.41,0.44);
+    lensColor=mix(lensColor,neutral,hairline>0.0?0.12:0.26);
+    // Fine charcoal edge; deliberately no added white specular rails.
+    float border=clamp(0.53*density-lensInset+0.5,0.0,1.0);
+    float oa=mix(0.61,0.83,border),ea=0.88*border;
+    float3 optical=lensColor*oa;
+    optical=mix(optical,float3(hairline>0.0?0.075:0.015)*oa,ea);
+    float opacity=clamp(dragLensMix,0.0,1.0)*lensMask;
+    float4 lifted=float4(optical,oa)*opacity;
+    dock=lifted+dock*(1.0-lifted.a);
+  }
+  return half4(dock);
 }

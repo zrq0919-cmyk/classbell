@@ -29,7 +29,7 @@ controller += '''
  }
 }
 '''
-controller += 'class Motion extends Platform { boolean touching; int pressedCell=-1, selected=1; float cellPitch=73; View surface=new View(),pill=new View(); View[] cells={new View()}; Motion(){pill.x=cellPitch;}\n'
+controller += 'class Motion extends Platform { boolean touching; int pressedCell=-1, selected=1; float cellPitch=73,lensAmount; View surface=new View(),pill=new View(); View[] cells={new View()}; Motion(){pill.x=cellPitch;}\n'
 controller += piece('GlassDock',' boolean settledForTheme()', ' void invalidateShadow()')+'}\n'
 controller += 'class Optics extends MaterialFixture {\n'
 controller += piece('SharedGlass',' void setCapturePaused(', ' void captureFailed()')+'}\n'

@@ -24,6 +24,8 @@ final class GlassDock extends FrameLayout{
 
 
  final OnTab action; int activeTarget,pressedCell=-1,shellEpoch; float cellPitch,lensWidth,downX,downY; boolean touching,dragging;
+ float lensAmount;ValueAnimator lensAnimation;int previewIndex=-1;
+ final Runnable liftHold=()->{if(touching&&!dragging&&this.selected>=0)liftLens(true);};
  boolean night,displayNight,paletteInitialized,lastPaletteDark;
  int selected,previous,accent,fg,muted;
  final String[] titles;
@@ -55,7 +57,7 @@ final class GlassDock extends FrameLayout{
  void syncLabels(){
   int normal=displayNight?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;
   int chosen=displayNight?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT;
-  for(int i=0;i<count;i++){int color=i==selected?chosen:normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==selected?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
+  for(int i=0;i<count;i++){int visual=previewIndex>=0?previewIndex:selected;int color=i==visual?(previewIndex>=0?DockStyle.ACCENT:chosen):normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==visual?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
    pill.setBackground(new DockSilhouette.Chip(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,count==1));
@@ -70,13 +72,32 @@ final class GlassDock extends FrameLayout{
   float span=getWidth()-2*inset;lensWidth=(span+2*inset*(count-1))/count;cellPitch=count==1?0:lensWidth-2*inset;
   LayoutParams pp=new LayoutParams(Math.max(0,Math.round(lensWidth)),Math.max(0,getHeight()-2*inset));pp.leftMargin=inset;pp.topMargin=inset;pill.setLayoutParams(pp);
   pill.setTranslationX((previous>=0&&previous<count?previous:Math.max(0,selected))*cellPitch);
-  travel(selected);
+  travel(selected);surfaceChanged.run();
  }
  void travel(int index){
-  pill.animate().cancel();if(index<0){pill.setVisibility(INVISIBLE);pill.setScaleX(1);pill.setScaleY(1);return;}pill.setVisibility(VISIBLE);
-  if(ValueAnimator.areAnimatorsEnabled())pill.animate().translationX(index*cellPitch).scaleX(1f).scaleY(1f).alpha(1f).setDuration(DockMotion.TRAVEL_MS).setInterpolator(DockMotion::spring).start();
-  else{pill.setTranslationX(index*cellPitch);pill.setScaleX(1);pill.setScaleY(1);pill.setAlpha(1);}
+  pill.animate().cancel();if(index<0){pill.setVisibility(INVISIBLE);pill.setScaleX(1);pill.setScaleY(1);surfaceChanged.run();return;}pill.setVisibility(VISIBLE);pill.setAlpha(1f-lensAmount);
+  if(ValueAnimator.areAnimatorsEnabled())pill.animate().translationX(index*cellPitch).scaleX(1f).scaleY(1f).setUpdateListener(a->surfaceChanged.run()).setDuration(DockMotion.TRAVEL_MS).setInterpolator(DockMotion::spring).start();
+  else{pill.setTranslationX(index*cellPitch);pill.setScaleX(1);pill.setScaleY(1);surfaceChanged.run();}
  }
+ void showDragPreview(int i){if(previewIndex==i)return;previewIndex=i;syncLabels();}
+ void applyLens(float value){
+  lensAmount=Math.max(0f,Math.min(1f,value));
+  pill.setAlpha(selected<0&&!touching?0f:1f-lensAmount);
+  surfaceChanged.run();
+ }
+ void liftLens(boolean lift){
+  if(count<2)return;
+  if(lensAnimation!=null){lensAnimation.cancel();lensAnimation=null;}
+  if(lift&&previewIndex<0)showDragPreview(selected>=0?selected:activeTarget);
+  float goal=lift?1f:0f;
+  if(!ValueAnimator.areAnimatorsEnabled()||Math.abs(lensAmount-goal)<.001f){applyLens(goal);return;}
+  lensAnimation=ValueAnimator.ofFloat(lensAmount,goal);
+  lensAnimation.setDuration(lift?DragLensMotion.LIFT_MS:DragLensMotion.LOWER_MS);
+  lensAnimation.setInterpolator(lift?DragLensMotion::lift:DragLensMotion::lower);
+  lensAnimation.addUpdateListener(a->applyLens((float)a.getAnimatedValue()));
+  lensAnimation.start();
+ }
+ void finishLens(){removeCallbacks(liftHold);showDragPreview(-1);liftLens(false);}
  void pressCell(int index){
   if(index==pressedCell)return;releaseCell();pressedCell=index;View cell=cells[index];cell.animate().cancel();
   if(ValueAnimator.areAnimatorsEnabled())cell.animate().scaleX(DockMotion.PRESS_SCALE).scaleY(DockMotion.PRESS_SCALE).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
@@ -88,7 +109,7 @@ final class GlassDock extends FrameLayout{
  }
  // A completed theme snapshot will be reused for 1380ms and possibly as the reverse source.
  boolean settledForTheme(){
-  if(touching||pressedCell>=0||!atRest(surface))return false;
+  if(touching||pressedCell>=0||lensAmount>.001f||!atRest(surface))return false;
   if(selected>=0&&(!atRest(pill)||Math.abs(pill.getTranslationX()-selected*cellPitch)>.25f))return false;
   for(View cell:cells)if(!atRest(cell))return false;
   return true;
@@ -116,23 +137,24 @@ final class GlassDock extends FrameLayout{
   if(getWidth()<=0||count>1&&cellPitch<=0)return super.onTouchEvent(e);int kind=e.getActionMasked();
   if(kind==MotionEvent.ACTION_DOWN){
    touching=true;dragging=false;downX=e.getX();downY=e.getY();activeTarget=DockMotion.hit(downX,getWidth(),count);pressShell();pressCell(activeTarget);
+   if(count>1&&selected>=0){if(activeTarget==selected)liftLens(true);else postDelayed(liftHold,DragLensMotion.HOLD_MS);}
    // Tap doesn't teleport the platter under the finger. It springs from its actual previous position on release.
-   if(ValueAnimator.areAnimatorsEnabled()&&selected>=0){pill.animate().cancel();pill.animate().scaleX(1.045f).scaleY(1.075f).alpha(1f).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
+   if(ValueAnimator.areAnimatorsEnabled()&&selected>=0){pill.animate().cancel();pill.animate().scaleX(1.045f).scaleY(1.075f).setUpdateListener(a->surfaceChanged.run()).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
    return true;
   }
   if(kind==MotionEvent.ACTION_MOVE&&touching){
-   float slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();if(count>1&&!dragging&&Math.abs(e.getX()-downX)>slop){dragging=true;pill.animate().cancel();}
-   if(dragging){float requested=e.getX()-dp(ImmersiveGeometry.INSET)-lensWidth/2f;float max=cellPitch*(count-1);float clamped=Math.max(0,Math.min(requested,max));pill.setTranslationX(DockMotion.drag(requested,max,dp(12*ImmersiveGeometry.SCALE)));activeTarget=Math.max(0,Math.min(count-1,Math.round(clamped/cellPitch)));pressCell(activeTarget);}
+   float slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();if(count>1&&!dragging&&Math.abs(e.getX()-downX)>slop){dragging=true;pill.animate().cancel();removeCallbacks(liftHold);pill.setVisibility(VISIBLE);liftLens(true);}
+   if(dragging){float requested=e.getX()-dp(ImmersiveGeometry.INSET)-lensWidth/2f;float max=cellPitch*(count-1);float clamped=Math.max(0,Math.min(requested,max));pill.setTranslationX(DockMotion.drag(requested,max,dp(12*ImmersiveGeometry.SCALE)));activeTarget=Math.max(0,Math.min(count-1,Math.round(clamped/cellPitch)));pressCell(activeTarget);showDragPreview(activeTarget);surfaceChanged.run();}
    return true;
   }
-  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;releaseShell();releaseCell();travel(selected);return true;}
+  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;releaseShell();releaseCell();finishLens();travel(selected);return true;}
   if(kind==MotionEvent.ACTION_UP&&touching){
-   touching=false;int next=dragging?activeTarget:DockMotion.hit(e.getX(),getWidth(),count);boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);dragging=false;releaseShell();releaseCell();performClick();if(inside)selectTab(next);else travel(selected);return true;
+   touching=false;int next=dragging?activeTarget:DockMotion.hit(e.getX(),getWidth(),count);boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);dragging=false;releaseShell();releaseCell();performClick();finishLens();if(inside)selectTab(next);else travel(selected);return true;
   }return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}
  @Override protected void onDetachedFromWindow(){
-  ++shellEpoch;surface.animate().cancel();surface.setScaleX(1);surface.setScaleY(1);pill.animate().cancel();for(View cell:cells)if(cell!=null){cell.animate().cancel();cell.setScaleX(1);cell.setScaleY(1);}pressedCell=-1;touching=dragging=false;
+  removeCallbacks(liftHold);if(lensAnimation!=null){lensAnimation.cancel();lensAnimation=null;}lensAmount=0;showDragPreview(-1);pill.setAlpha(1f);++shellEpoch;surface.animate().cancel();surface.setScaleX(1);surface.setScaleY(1);pill.animate().cancel();for(View cell:cells)if(cell!=null){cell.animate().cancel();cell.setScaleX(1);cell.setScaleY(1);}pressedCell=-1;touching=dragging=false;surfaceChanged.run();
   super.onDetachedFromWindow();
  }
  final class Glyph extends View{
