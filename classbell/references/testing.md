@@ -149,3 +149,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 
 
 0.7.6：检查实际Skia角向边缘亮度与原有内反光；课表字段几何、色彩入口、选择逻辑及回归测试，手机观感待验。
+
+
+0.7.7：Skia 48个边缘样本、18组角向检测、12组光峰位置对比，深色与Sheet光学像素不变；胶囊几何、触控、排版和分段专项及完整Android编译，手机观感待验。
