@@ -20,7 +20,7 @@ public class LaunchThemeTest{
   String dir="src/cn/rickystudio/classbell/",main=file(dir+"Main.java"),mode=file(dir+"ThemeMode.java"),transition=file(dir+"ThemeTransition.java"),receiver=file(dir+"ThemeSyncReceiver.java");
   check(main.indexOf("paintLaunchWindow(themeNight(ThemeMode.choice(this)))")<main.indexOf("Cue.setup(this)"),"first activity window before scheduling/content");
   check(mode.contains("setApplicationNightMode(mode)")&&mode.contains("MODE_NIGHT_AUTO")&&!mode.contains(".setNightMode("),"public app-local, not device theme");
-  check(mode.contains("getNightMode()")&&main.contains("!ThemeMode.explicitSystem(this)")&&main.contains("ThemeMode.clearOverride(this)")&&main.contains("handler.postDelayed(followPending,180)"),"scheduled global mode can safely recover effective configuration");
+  check(mode.contains("getNightMode()")&&main.contains("!ThemeMode.explicitSystem(this)")&&main.contains("ThemeMode.clearOverride(this)")&&main.contains("handler.postDelayed(task[0],180)"),"scheduled global mode can safely recover effective configuration");
   check(main.contains("CONFIG_UI_MODE")&&main.contains("next!=night")&&transition.contains("owner.edgeBars();owner.queueLaunchThemeSync()"),"same effective theme callback no redundant rebuild, restore before sync");
   check(receiver.contains("ACTION_MY_PACKAGE_REPLACED")&&receiver.contains("ThemeMode.sync(c)")&&manifest.contains("ThemeSyncReceiver"),"best effort first upgrade splash");
   check(!manifest.contains("MODIFY_DAY_NIGHT_MODE"),"no global theme privilege");

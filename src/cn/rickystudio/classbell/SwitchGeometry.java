@@ -18,6 +18,8 @@ final class SwitchGeometry {
  static float travel(float t){return cubic(clamp(t),.175f,.885f,.32f,1.275f);}
  static float press(float t){return cubic(clamp(t),.215f,.61f,.355f,1f);}
  static float lift(float t){return stretch(t);}
+ static float selectorPosition(float from,float target,float min,float max,float time){return Math.max(min,Math.min(max,lerp(from,target,travel(time))));}
+ static float selectorScale(float from,float amount,float time){return lerp(from,1,clamp(time))+amount*stretch(time);}
  static boolean optical(boolean animations,float lift){return animations&&lift>1f/255f;}
  private SwitchGeometry(){}
 }

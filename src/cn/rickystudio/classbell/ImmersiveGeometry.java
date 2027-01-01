@@ -8,6 +8,9 @@ final class ImmersiveGeometry {
  static int leftIndex(int page){for(int i=0;i<LEFT_PAGES.length;i++)if(LEFT_PAGES[i]==page)return i;return -1;}
  static int rightIndex(int page){return page==2?0:-1;}
  static int dockWidth(int width,int left,int right){int usable=Math.max(1,width-left-right);int minimum=HEIGHT+GAP+3*MIN_TAP;int margin=Math.min(BASE_MARGIN,Math.max(0,(usable-minimum)/2));return Math.min(MAX_DOCK,Math.max(1,usable-2*margin));}
+ // A chip has 2*inset overlap width and its centres run over the smaller pitch.
+ // Keep full cell hit bounds; bias only the contents by twice their centre offset.
+ static int contentBias(int inset,int count,int index){return count<=1?0:Math.round(4f*inset*(count-1-2*index)/count);}
  static int leftWidth(int total){return Math.max(0,total-HEIGHT-GAP);}
  static int contentTop(int inset){return Math.max(0,inset)+DialGeometry.PADDING_TOP;}
  static int contentBottom(int inset){return dockBottom(inset)+HEIGHT+CONTENT_CLEARANCE;}

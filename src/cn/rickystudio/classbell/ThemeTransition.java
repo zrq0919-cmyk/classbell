@@ -23,8 +23,13 @@ final class ThemeTransition {
   finishNow(false);
   return target;
  }
- void request(String choice,float x,float y,Bitmap previousTarget){
-  if(!ValueAnimator.areAnimatorsEnabled()||!owner.foreground||owner.frame==null||owner.frame.getWidth()<2||owner.frame.getHeight()<2||owner.themeNight(choice)==owner.night){owner.applyThemeChoice(choice);return;}
+ void request(String choice,float x,float y,Bitmap previousTarget){request(choice,x,y,previousTarget,false);}
+ void requestFollowSystem(String choice,float x,float y,Bitmap previousTarget){request(choice,x,y,previousTarget,true);}
+ private void request(String choice,float x,float y,Bitmap previousTarget,boolean resolveSystem){
+  if(!ValueAnimator.areAnimatorsEnabled()||!owner.foreground||owner.frame==null||owner.frame.getWidth()<2||owner.frame.getHeight()<2){
+   if(resolveSystem)owner.awaitSystemTheme(()->owner.applyThemeChoice(choice));else owner.applyThemeChoice(choice);return;
+  }
+  if(!resolveSystem&&owner.themeNight(choice)==owner.night){owner.applyThemeChoice(choice);return;}
   active=true;queuedSegment=-1;applied=false;oldNight=owner.night;switchedBars=false;pending=choice;stage=1;final int token=++epoch;
   owner.dock.setCapturePaused(true);
   timeout(token,1,450);
@@ -45,8 +50,21 @@ final class ThemeTransition {
     });
    }catch(RuntimeException|LinkageError e){finishNow(true);}
   };
-  if(previousTarget!=null)begin.value(previousTarget);
-  else copyFrame(token,begin);
+  Result captured=source->{
+   if(!current(token)||stage!=1)return;
+   if(!resolveSystem){begin.value(source);return;}
+   owner.awaitSystemTheme(()->{
+    if(!current(token)||stage!=1)return;
+    // Same palette: no cover and no rebuilding of any selector in motion.
+    if(owner.themeNight(choice)==owner.night||source==null){finishNow(true);return;}
+    // The live thumb has traveled while Android resolved AUTO. PixelCopy its
+    // current real frame before covering it; reusing the tap frame would visibly
+    // jump the thumb backwards. The old manual palette is still painted.
+    copyFrame(token,latest->{if(!current(token)||stage!=1)return;if(latest==null){finishNow(true);return;}begin.value(latest);});
+   });
+  };
+  if(previousTarget!=null)captured.value(previousTarget);
+  else copyFrame(token,captured);
  }
  void timeout(int token,int step,long ms){handler.postDelayed(()->{if(current(token)&&stage==step)finishNow(true);},ms);}
  void apply(){if(!applied&&pending!=null){applied=true;owner.applyThemeChoice(pending);}}
@@ -128,7 +146,7 @@ final class ThemeTransition {
   timeout(token,5,Math.round(remaining*Math.max(1f,scale))+450L);
  }
  void finishNow(boolean applyPending){
-  if(!active)return;epoch++;active=false;stage=0;stopPrelude();
+  if(!active)return;epoch++;active=false;stage=0;stopPrelude();owner.cancelFollowPending();
   if(applyPending&&queuedSegment>=0){
    // On timeout/rotation the last accepted choice still wins, without starting another reveal.
    String last=new String[]{"system","light","dark"}[queuedSegment];

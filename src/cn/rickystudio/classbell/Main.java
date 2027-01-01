@@ -12,7 +12,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
- FrameLayout themeLabels;
+ FrameLayout themeLabels;java.util.function.IntConsumer themeSelection;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -144,7 +144,38 @@ public final class Main extends Activity {
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
   if(themeControl)themeLabels=labelsLayer;
   TextView[] options=new TextView[labels.length];
-  final int[] themeTarget={chosen},themeMotion={0};final View themeBody=content;
+  final int[] themeTarget={chosen},themeBase={chosen},themeMotion={0};final View themeBody=content;
+  final ValueAnimator[] themeTravel={null};
+  java.util.function.IntConsumer moveTheme=index->{
+   if(!themeControl||themeBody!=content||index==themeTarget[0])return;
+   themeTarget[0]=index;int token=++themeMotion[0];
+   if(themeTravel[0]!=null){themeTravel[0].cancel();themeTravel[0]=null;}
+   int width=wrap.getWidth(),base=SegmentGeometry.edge(width,inset,labels.length,themeBase[0]);
+   int end=SegmentGeometry.edge(width,inset,labels.length,index);
+   for(int j=0;j<options.length;j++)if(options[j]!=null)options[j].setSelected(j==index);
+   Runnable settled=()->{
+    if(token!=themeMotion[0]||themeBody!=content)return;
+    int now=wrap.getWidth(),h=SegmentGeometry.innerHeight(wrap.getHeight(),inset);
+    if(now>inset*2&&h>0){FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(SegmentGeometry.cell(now,inset,labels.length,index),h);ip.leftMargin=SegmentGeometry.edge(now,inset,labels.length,index);ip.topMargin=inset;indicator.setLayoutParams(ip);}
+    themeBase[0]=index;indicator.setTranslationX(0);indicator.setScaleX(1);indicator.setScaleY(1);
+   };
+   if(!ValueAnimator.areAnimatorsEnabled()||width<=inset*2){settled.run();return;}
+   SwitchLens.clearActive();float from=indicator.getTranslationX(),target=end-base;
+   float min=SegmentGeometry.edge(width,inset,labels.length,0)-base,max=SegmentGeometry.edge(width,inset,labels.length,labels.length-1)-base;
+   float sx=indicator.getScaleX(),sy=indicator.getScaleY();
+   ValueAnimator travel=ValueAnimator.ofFloat(0,1);themeTravel[0]=travel;
+   travel.setDuration(180);travel.setInterpolator(new android.view.animation.LinearInterpolator());
+   travel.addUpdateListener(a->{
+    if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow()){a.cancel();return;}
+    float t=(Float)a.getAnimatedValue();
+    indicator.setTranslationX(SwitchGeometry.selectorPosition(from,target,min,max,t));
+    // Elastic but continuous: no initial scale jump, even at reversals.
+    indicator.setScaleX(SwitchGeometry.selectorScale(sx,.032f,t));indicator.setScaleY(SwitchGeometry.selectorScale(sy,.055f,t));
+   });
+   travel.addListener(new android.animation.AnimatorListenerAdapter(){boolean canceled;@Override public void onAnimationCancel(android.animation.Animator a){canceled=true;}@Override public void onAnimationEnd(android.animation.Animator a){if(!canceled&&themeTravel[0]==a){themeTravel[0]=null;settled.run();}}});
+   travel.start();
+  };
+  if(themeControl)themeSelection=moveTheme;
   for(int i=0;i<labels.length;i++){
    final int index=i;TextView t=simple(labels[i],15,i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg);options[i]=t;
    t.setGravity(Gravity.CENTER);t.setSelected(i==chosen);t.setMaxLines(1);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setFocusable(true);t.setClickable(true);t.setPadding(dp(2),0,dp(2),0);labelsLayer.addView(t,new FrameLayout.LayoutParams(1,1));
@@ -157,19 +188,13 @@ public final class Main extends Activity {
     if(index==chosen&&!switchingTheme&&(!themeControl||themeTarget[0]==chosen))return;
     if(themeControl){
      if(index==themeTarget[0])return;
-     themeTarget[0]=index;int token=++themeMotion[0];indicator.animate().cancel();
-     int width=wrap.getWidth(),start=SegmentGeometry.edge(width,inset,labels.length,chosen),end=SegmentGeometry.edge(width,inset,labels.length,index);
-     float current=start+indicator.getTranslationX(),shift=end-start;
+     int width=wrap.getWidth(),start=SegmentGeometry.edge(width,inset,labels.length,themeBase[0]),end=SegmentGeometry.edge(width,inset,labels.length,index);
+     float current=start+indicator.getTranslationX();
      int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);
      themeTouchX=SwitchGeometry.impact(current,end,labelPos[0]-framePos[0],t.getWidth());themeTouchY=labelPos[1]+t.getHeight()/2f-framePos[1];touch[0]=touch[1]=Float.NaN;
-     for(int j=0;j<options.length;j++)options[j].setSelected(j==index);
-     if(ValueAnimator.areAnimatorsEnabled()&&width>2*inset){
-      // Do not request a second optical GPU program before the actual theme wave.
-      SwitchLens.clearActive();indicator.setScaleX(1.035f);indicator.setScaleY(1.07f);
-      indicator.animate().translationX(shift).scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-     }else indicator.setTranslationX(shift);
-     // Start source capture and the ordinary reveal in this input callback, not animation end.
-     if(token==themeMotion[0]&&themeBody==content&&foreground)pick.value(index);
+     moveTheme.accept(index);
+     // Capture starts in this input callback, while the selector travels.
+     if(themeBody==content&&foreground)pick.value(index);
      return;
     }
     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pick.value(index);return;}
@@ -179,11 +204,11 @@ public final class Main extends Activity {
    });
   }
   wrap.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-   if(r-l==or-ol&&b-t==ob-ot)return;if(themeControl){++themeMotion[0];themeTarget[0]=chosen;indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setScaleX(1f);indicator.setScaleY(1f);}int width=wrap.getWidth(),h=SegmentGeometry.innerHeight(wrap.getHeight(),inset);if(width<=inset*2||h<=0)return;
+   if(r-l==or-ol&&b-t==ob-ot)return;if(themeControl){++themeMotion[0];if(themeTravel[0]!=null){themeTravel[0].cancel();themeTravel[0]=null;}themeBase[0]=themeTarget[0];indicator.setScaleX(1f);indicator.setScaleY(1f);}int width=wrap.getWidth(),h=SegmentGeometry.innerHeight(wrap.getHeight(),inset);if(width<=inset*2||h<=0)return;
    for(int i=0;i<options.length;i++){
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(SegmentGeometry.cell(width,inset,options.length,i),wrap.getHeight());lp.leftMargin=SegmentGeometry.edge(width,inset,options.length,i);lp.topMargin=0;options[i].setLayoutParams(lp);
    }
-   FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(SegmentGeometry.cell(width,inset,options.length,chosen),h);ip.leftMargin=SegmentGeometry.edge(width,inset,options.length,chosen);ip.topMargin=inset;indicator.setLayoutParams(ip);indicator.setTranslationX(0);
+   int settledIndex=themeControl?themeBase[0]:chosen;FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(SegmentGeometry.cell(width,inset,options.length,settledIndex),h);ip.leftMargin=SegmentGeometry.edge(width,inset,options.length,settledIndex);ip.topMargin=inset;indicator.setLayoutParams(ip);indicator.setTranslationX(0);
   });
  }
  void cancelTabFade(){
@@ -253,7 +278,14 @@ public final class Main extends Activity {
    }
   });
  }
- void applyThemeChoice(String choice){getSharedPreferences("ui",0).edit().putString("theme",LaunchTheme.normalized(choice)).apply();layout();if(themeTransition==null||!themeTransition.active)queueLaunchThemeSync();}
+ void applyThemeChoice(String choice){
+  String normalized=LaunchTheme.normalized(choice);boolean samePalette=themeNight(normalized)==night;
+  getSharedPreferences("ui",0).edit().putString("theme",normalized).apply();
+  // Changing the selector without changing colors must not replace the moving view.
+  if(samePalette&&page==1&&themeSelection!=null){themeSelection.accept("dark".equals(normalized)?2:"light".equals(normalized)?1:0);paintLaunchWindow(night);edgeBars();}
+  else layout();
+  if(themeTransition==null||!themeTransition.active)queueLaunchThemeSync();
+ }
  boolean themeNight(String theme){return ThemeMode.night(this,theme);}
  void queueLaunchThemeSync(){handler.removeCallbacks(launchThemeSync);handler.post(launchThemeSync);}
  void paintLaunchWindow(boolean dark){int color=LaunchTheme.color(dark);if(paintedWindow==color)return;paintedWindow=color;getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));}
@@ -268,22 +300,23 @@ public final class Main extends Activity {
   // A second tap starts from the completed target, including its glass dock.
   // Never capture the underlying window while the dock is hidden for animation.
   final android.graphics.Bitmap previousTarget=themeTransition.takeTarget();
+  if(themeSelection!=null)themeSelection.accept(index);
   if(Build.VERSION.SDK_INT>=31&&index==0&&!ThemeMode.explicitSystem(this)&&!"system".equals(ThemeMode.choice(this))){
-   // The device may use automatic/custom global night mode. Clear only the app override,
-   // keep the old manually painted UI intact, then let the reveal capture its real frame.
-   final View body=content;
-   final int width=frame.getWidth(),height=frame.getHeight();
-   followPending=()->{
-    followPending=null;
-    if(isFinishing()||isDestroyed())return;
-    // The user may rotate, scroll or leave Settings while waiting for the OS.
-    if(content!=body||frame.getWidth()!=width||frame.getHeight()!=height){applyThemeChoice(requested);return;}
-    themeTransition.request(requested,x,y,null);
-   };
-   handler.removeCallbacks(launchThemeSync);ThemeMode.clearOverride(this);
-   handler.postDelayed(followPending,180);return;
+   // Start source capture now; query automatic/custom effective night mode only once
+   // the old frame is secured. The live selector keeps moving while the OS resolves.
+   themeTransition.requestFollowSystem(requested,x,y,previousTarget);return;
   }
   themeTransition.request(requested,x,y,previousTarget);
+ }
+ void cancelFollowPending(){if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}}
+ void awaitSystemTheme(Runnable ready){
+  cancelFollowPending();handler.removeCallbacks(launchThemeSync);
+  final Runnable[] task={null};
+  task[0]=()->{if(followPending!=task[0])return;handler.removeCallbacks(task[0]);followPending=null;if(!isFinishing()&&!isDestroyed())ready.run();};
+  followPending=task[0];
+  // Register the unchanged-qualifier fallback first: a real configuration
+  // callback replaces it with an immediate post, even if Android replies synchronously.
+  handler.postDelayed(task[0],180);ThemeMode.clearOverride(this);
  }
  void commitPage(int next){
   if(next==page){if(content!=null)content.setAlpha(1f);return;}
@@ -373,7 +406,7 @@ public final class Main extends Activity {
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  themeLabels=null;notificationStatus=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
+  themeLabels=null;notificationStatus=null;themeSelection=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
@@ -701,5 +734,5 @@ public final class Main extends Activity {
  }
  final Runnable pulse=new Runnable(){public void run(){if(foreground){if(ticks%3==0)refreshVisibleDay();tick(++ticks%5==0);handler.postDelayed(this,400);}}};
  protected void onResume(){super.onResume();foreground=true;if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){TonePreview.stopActive();if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onPause(){TonePreview.stopActive();if(followPending!=null){cancelFollowPending();if(themeTransition==null||!themeTransition.active)applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

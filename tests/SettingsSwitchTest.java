@@ -24,6 +24,15 @@ public final class SettingsSwitchTest{
    float right=SwitchGeometry.impact(0,1,left,width),back=SwitchGeometry.impact(1,0,left,width);
    check(right>back&&right<left+width&&back>left,"impact wave originates from direction-specific inside edge");
   }
+  for(int cell=48;cell<=500;cell+=4)for(int from=0;from<=2;from++)for(int target=0;target<=2;target++){
+   float start=from*cell,end=target*cell,max=2*cell;
+   check(SwitchGeometry.selectorPosition(start,end,0,max,0)==start&&SwitchGeometry.selectorPosition(start,end,0,max,1)==end,"exact selector endpoints");
+   for(int j=0;j<=20;j++){
+    float t=j/20f,current=SwitchGeometry.selectorPosition(start,end,0,max,t),scale=SwitchGeometry.selectorScale(1f,.055f,t);
+    check(current>=0&&current<=max&&SwitchGeometry.selectorPosition(current,start,0,max,0)==current,"reverse starts at current displayed position without jump");
+    check(Math.abs(SwitchGeometry.selectorScale(scale,.055f,0)-scale)<.0001f&&SwitchGeometry.selectorScale(scale,.055f,1)==1f,"continuous elastic scale and exact rest");
+   }
+  }
   String m=read("Main"),s=read("RefreshSwitch");
   check(m.contains("RefreshSwitch countdown=switchRow")&&m.contains("RefreshSwitch status=switchRow")&&m.contains("countdown.requireSelection();status.requireSelection()")&&m.contains("countdown.setChecked(!actual);status.setChecked(actual)"),"shared two rows always opposite");
   check(m.contains("if(syncing[0]||!checked)return")&&m.contains("putBoolean(\"textFirst\",wanted).commit()")&&m.contains("if(!saved||actual!=wanted)return;")&&m.contains("button.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)"),"one haptic after persistent mode change");
@@ -31,7 +40,8 @@ public final class SettingsSwitchTest{
   String optics=read("SwitchLens");
   check(optics.contains("volatile RuntimeShader prepared")&&optics.contains("prepared=new RuntimeShader(PROGRAM)")&&optics.contains("new Thread(")&&optics.contains("if(owns())return")&&optics.contains("readyForGesture")&&s.contains("postDelayed(warmLens,120)")&&optics.contains("active.get()==this")&&optics.contains("density*4.3")&&optics.contains("density*5.5")&&optics.contains("density*3.25")&&!optics.contains("PixelCopy"),"bounded local optical refraction from pinned lens parameters");
   String selector=m.substring(m.indexOf("    if(themeControl){",m.indexOf("t.setOnClickListener")),m.indexOf("    if(!android.animation.ValueAnimator.areAnimatorsEnabled()",m.indexOf("t.setOnClickListener")));
-  check(selector.contains("themeTouchX=SwitchGeometry.impact")&&selector.contains("indicator.animate().translationX(shift)")&&selector.contains("if(token==themeMotion[0]&&themeBody==content&&foreground)pick.value(index)")&&!selector.contains("withEndAction")&&!selector.contains("new SheetGlass"),"theme selection initiates wave in the input callback, never waits for travel");
+  check(selector.contains("themeTouchX=SwitchGeometry.impact")&&selector.contains("moveTheme.accept(index)")&&selector.contains("if(themeBody==content&&foreground)pick.value(index)")&&!selector.contains("withEndAction")&&!selector.contains("new SheetGlass"),"theme selection initiates wave in the input callback, never waits for travel");
+  check(m.contains("SwitchGeometry.selectorPosition(from,target,min,max,t)")&&m.contains("SwitchGeometry.selectorScale(sx,.032f,t)")&&m.contains("themeBase[0]=index;indicator.setTranslationX(0)")&&m.contains("themeBase[0]=themeTarget[0]")&&m.contains("themeTravel[0].cancel()"),"reversible continuous spring and resolved anchor survive same-palette changes / rotation");
   String draw=optics.substring(optics.indexOf("static boolean draw(Canvas c,float cx"));
   check(!draw.contains("new RuntimeShader")&&draw.contains("RuntimeShader shader=prepared")&&draw.contains("shader==null||unavailable"),"cold draws never compile on UI");
   String daily=read("Daily"),refresh=daily.substring(daily.indexOf(" static void presentCard("),daily.indexOf(" static boolean sync("));

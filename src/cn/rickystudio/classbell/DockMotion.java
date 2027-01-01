@@ -11,6 +11,16 @@ final class DockMotion {
  static int hit(float x,int width,int count){if(width<=0)return 0;return Math.max(0,Math.min(count-1,(int)Math.floor(x/width*count)));}
  static float drag(float requested,float max,float limit){float clamped=Math.max(0,Math.min(requested,max));float over=requested-clamped;if(limit<=0)return clamped;return clamped+(float)(Math.signum(over)*limit*(1-1/(Math.abs(over)*.55/limit+1)));}
  static boolean enabled(boolean systemAnimations,boolean visible){return systemAnimations&&visible;}
+ // Cross-shell cursor carries its current pose across the transparent gap.
+ static final class Cursor {
+  final float x,y,w,h;
+  Cursor(float x,float y,float w,float h){this.x=x;this.y=y;this.w=w;this.h=h;}
+  Cursor toward(Cursor next,float fraction,float hop){
+   float t=spring(fraction),shape=Math.max(0,Math.min(1,t));
+   float lift=(float)Math.sin(Math.PI*shape)*hop;
+   return new Cursor(x+(next.x-x)*t,y+(next.y-y)*shape-lift,w+(next.w-w)*shape,h+(next.h-h)*shape);
+  }
+ }
  /** The newest tap owns the fade midpoint and cannot be overtaken by an old completion. */
  static final class Route {
   private int generation; int target;
