@@ -42,7 +42,7 @@ final class SheetGlass extends Drawable {
  static int blend(int a,int b,float k){return Color.rgb(Math.round(Color.red(a)*(1-k)+Color.red(b)*k),Math.round(Color.green(a)*(1-k)+Color.green(b)*k),Math.round(Color.blue(a)*(1-k)+Color.blue(b)*k));}
  @Override public void draw(Canvas canvas){
   if(rect.isEmpty())return;
-  int a=enabled?alpha:Math.round(alpha*.55f);
+  int a=(primary||enabled)?alpha:Math.round(alpha*.55f);
   int save=canvas.save();canvas.translate(getBounds().left,getBounds().top);
   boolean drawn=Build.VERSION.SDK_INT>=33&&canvas.isHardwareAccelerated()&&Optics.draw(this,canvas,a);
   if(!drawn){
