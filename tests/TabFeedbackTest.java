@@ -5,19 +5,15 @@ public final class TabFeedbackTest {
  static void ok(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
  static String read(String name)throws Exception{return new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/"+name+".java")),java.nio.charset.StandardCharsets.UTF_8);}
  public static void main(String[] args)throws Exception{
-  for(int before=0;before<4;before++)for(int requested=0;requested<4;requested++)for(int actual=0;actual<4;actual++)
-   for(boolean visible:new boolean[]{false,true})for(boolean enabled:new boolean[]{false,true})
-    ok(TabFeedback.shouldPulse(before,requested,actual,visible,enabled)==(before!=requested&&actual==requested&&visible&&enabled),"only real visible page changes");
-  int[] tapAndDrag={1,1,3,0,0,2,2,1};int page=0,pulses=0;
-  for(int next:tapAndDrag){if(TabFeedback.shouldPulse(page,next,next,true,true))pulses++;page=next;}
-  ok(pulses==5,"same page, repeated drag target and interrupted routes do not duplicate pulses");
-  String main=read("Main"),split=read("SplitDock"),dock=read("GlassDock");
-  String route=main.substring(main.indexOf(" void switchPage("),main.indexOf(" void tabPageFeedback("));
-  ok(route.contains("if(next==page){dock.requestBackdrop();return;}")&&route.contains("commitPage(next);tabPageFeedback(before,next)")&&route.contains("finally{committingTab=false;}\n  tabPageFeedback(before,next);"),"both animation modes invoke feedback exclusively after commit");
-  ok(main.split("dock.performHapticFeedback",-1).length==2&&main.contains("dock.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)")&&main.contains("dock.isHapticFeedbackEnabled()")&&!dock.contains("performHapticFeedback")&&!split.contains("performHapticFeedback"),"one OS-controlled feedback path with no force flags");
-  ok(main.contains("this::switchPage")&&split.contains("action.select(")&&dock.contains("action.select(next)")&&dock.contains("selectTab(next)")&&dock.contains("ACTION_UP")&&dock.contains("ACTION_CANCEL"),"tap and release routes share callback, canceled gestures restore without feedback");
-  String pause=main.substring(main.indexOf(" protected void onPause()"));
-  ok(!pause.contains("tabPageFeedback(")&&!main.substring(main.indexOf(" void commitPage("),main.indexOf(" void edgeBars(")).contains("tabPageFeedback("),"restoration and lifecycle rebuild do not pulse");
-  System.out.println("Tab haptics: "+checks+" checks passed");
+  for(int before=-1;before<4;before++)for(int requested=-1;requested<4;requested++)
+   for(boolean drag:new boolean[]{false,true})for(boolean view:new boolean[]{false,true})for(boolean system:new boolean[]{false,true})
+    ok(TabFeedback.accepted(before,requested,drag,view,system)==(requested>=0&&(!drag||before!=requested)&&view&&system),"accepted same-page taps, changed drag only, system settings");
+  String main=read("Main"),dock=read("GlassDock"),split=read("SplitDock"),touch=read("TabTouchFeedback");
+  ok(!main.contains("tabPageFeedback(")&&!main.contains("TabTouchFeedback.pulse")&&!split.contains("TabTouchFeedback.pulse"),"no second pulse during page commit/rebuild or sibling route");
+  ok(dock.split("TabTouchFeedback.pulse",-1).length==2&&dock.contains("TabTouchFeedback.pulse(this,selected,next,drag)")&&dock.contains("if(inside)selectTab(next,dragged)")&&dock.contains("finishLens(idx);selectTab(idx)"),"real touch release + accessibility activation share one feedback");
+  ok(!dock.substring(dock.indexOf("if(kind==MotionEvent.ACTION_MOVE"),dock.indexOf("if(kind==MotionEvent.ACTION_UP")).contains("TabTouchFeedback.pulse"),"move/cancel silent");
+  ok(touch.contains("isAttachedToWindow()")&&touch.contains("isShown()")&&touch.contains("Settings.System.HAPTIC_FEEDBACK_ENABLED")&&touch.contains("owner.isHapticFeedbackEnabled()")&&!touch.contains("FLAG_IGNORE_GLOBAL_SETTING"),"OS/view preference honoured");
+  ok(touch.contains("if(owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY))return;")&&touch.contains("VibrationAttributes.USAGE_TOUCH")&&touch.contains("VibrationEffect.EFFECT_TICK")&&touch.contains("hasVibrator()"),"standard UI pulse then optional supported fallback only on false");
+  System.out.println("Tab haptics: "+checks+" checks passed (motor/ColorOS pending actual device)");
  }
 }

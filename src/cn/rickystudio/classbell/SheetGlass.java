@@ -75,6 +75,8 @@ final class SheetGlass extends Drawable {
      s.setFloatUniform("contrast",0f);s.setFloatUniform("saturation",1f);s.setFloatUniform("fidelity",1f);s.setFloatUniform("tabWeight",1f);
      Shader card=new LinearGradient(0,0,0,Math.max(1,h),d.panel,d.panel,Shader.TileMode.CLAMP);
      for(String input:new String[]{"source","haze","previousSource","previousHaze"})s.setInputShader(input,card);
+     s.setInputShader("dragGlyphs",new LinearGradient(0,0,1,1,Color.TRANSPARENT,Color.TRANSPARENT,Shader.TileMode.CLAMP));
+     s.setFloatUniform("dragGlyphReady",0f);s.setFloatUniform("dragLensMix",0f);s.setFloatUniform("dragLensRight",0f);
      p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setShader(s);materials.put(key,p);
     }
     p.setAlpha(alpha);c.drawRect(d.rect,p);return true;

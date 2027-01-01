@@ -35,6 +35,7 @@ def render(effect, night, pressed, extended, weight):
     pair = right if effect is new or has_blend or weight else left
     builder.setChild('source',pair[0])
     builder.setChild('haze',pair[1])
+    if any(c.name=='dragGlyphs' for c in effect.children()):builder.setChild('dragGlyphs',skia.Shaders.Color(skia.ColorTRANSPARENT))
     surface = skia.Surface(w,h)
     surface.getCanvas().clear(0)
     surface.getCanvas().drawRect(skia.Rect.MakeWH(w,h),skia.Paint(Shader=builder.makeShader()))

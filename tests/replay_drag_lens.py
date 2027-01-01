@@ -5,22 +5,22 @@ s=Path('src/cn/rickystudio/classbell');o=Path('out/drag-lens-replay');o.mkdir(pa
 code=(s/'GlassDock.java').read_text(encoding='utf8')
 def piece(a,b):
     start=code.index(a);return code[start:code.index(b,start)]
-body=piece(' void travel(', ' // Source _RenderLensTint')+piece(' boolean settledForTheme()', ' void invalidateShadow()')+piece(' void selectTab(', ' @Override public boolean performClick()')
+body=piece(' void travel(', ' void setNativeGlyphs(')+piece(' boolean settledForTheme()', ' void invalidateShadow()')+piece(' void selectTab(', ' @Override public boolean performClick()')
 body=body.replace('@Override ','').replace('android.view.MotionEvent','MotionEvent').replace('new android.view.animation.DecelerateInterpolator()','t->t')
 header="""package cn.rickystudio.classbell;
 class Motion extends DragLensPlatform {
- int count=3,selected=0,previous=0,activeTarget,pressedCell=-1,previewIndex=-1,commits,committed=-1,visual,updates;
+ int count=3,selected=0,previous=0,activeTarget,pressedCell=-1,previewIndex=-1,commits,committed=-1,visual,updates,pulses;
  float lensAmount,cellPitch=69,lensWidth=76,downX,downY;
  boolean touching,dragging,lensFramePosted;long lensFrameAt;
  final DragLensMotion lensMotion=new DragLensMotion();VelocityTracker lensVelocity;
  final Runnable lensFrame=this::advanceLens;
  final View surface=new View(),pill=new View(),lensLabels=new View();
  final View[] cells={new View(),new View(),new View()};
- final Runnable surfaceChanged=()->updates++;
+ final Runnable surfaceChanged=()->updates++,lensStarted=()->{};
  interface Action{void select(int i);}
  final Action action=i->{commits++;committed=i;};
  void selectIndex(int i){if(selected!=i){if(selected>=0)previous=selected;selected=i;syncLabels();travel(i);}}
- void syncLabels(){visual=lensAmount>DragLensMotion.ACTIVE?-1:selected;}
+ void syncLabels(){visual=selected;}
  void pressCell(int i){pressedCell=i;} void releaseCell(){pressedCell=-1;}
  void pressShell(){} void releaseShell(){} void performClick(){}
  int dp(float n){return Math.round(n);}
@@ -29,5 +29,5 @@ class Motion extends DragLensPlatform {
  Resources getResources(){return new Resources();}
  """
 (o/'Motion.java').write_text(header+body+'}',encoding='utf8')
-sp.run(['javac','-encoding','UTF-8','-d',o,o/'Motion.java',s/'DragLensMotion.java',s/'DockMotion.java',s/'ImmersiveGeometry.java',s/'DialGeometry.java','tests/DragLensReplay.java'],check=True)
+sp.run(['javac','-encoding','UTF-8','-d',o,o/'Motion.java',s/'DragLensMotion.java',s/'DockMotion.java',s/'ImmersiveGeometry.java',s/'DialGeometry.java',s/'TabFeedback.java','tests/DragLensReplay.java'],check=True)
 sp.run(['java','-cp',o,'cn.rickystudio.classbell.DragLensReplay'],check=True)

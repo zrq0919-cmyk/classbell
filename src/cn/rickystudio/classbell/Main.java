@@ -168,12 +168,11 @@ public final class Main extends Activity {
   if(directorySheet!=null&&directorySheet.isShowing())directorySheet.dismiss();
   if(route==null)route=new DockMotion.Route(page);
   if(next==page){dock.requestBackdrop();return;}
-  final int before=page;
   int token=route.request(next);
   View old=content;
   boolean animate=old!=null&&old.getParent()==root&&(tabLayer!=null||old.isLaidOut())
     &&DockMotion.enabled(android.animation.ValueAnimator.areAnimatorsEnabled(),foreground);
-  if(!animate){cancelTabFade();commitPage(next);tabPageFeedback(before,next);dock.optics.beginTab(false);return;}
+  if(!animate){cancelTabFade();commitPage(next);dock.optics.beginTab(false);return;}
   final int serial=++tabFadeSerial;
   // A -> B -> C: keep A fading from its current opacity. Never promote partial B
   // to a new fully opaque cover, and never accumulate a stack of covers.
@@ -187,7 +186,6 @@ public final class Main extends Activity {
   final FrameLayout retained=interrupted?tabLayer:retainPage(old);
   tabLayer=retained;
   committingTab=true;try{commitPage(next);}finally{committingTab=false;}
-  tabPageFeedback(before,next);
   dock.optics.beginTab(true);
   View incoming=content;
   View floating=timerControls!=null&&timerControls.getParent()==frame?timerControls:null;
@@ -211,12 +209,6 @@ public final class Main extends Activity {
     return true;
    }
   });
- }
- // Both touch release (including drag) and accessibility activation enter switchPage.
- // Ordinary lifecycle/rebuilds do not call this feedback path; OS settings remain authoritative.
- void tabPageFeedback(int before,int requested){
-  if(dock!=null&&TabFeedback.shouldPulse(before,requested,page,foreground,dock.isHapticFeedbackEnabled()))
-   dock.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
  }
  void applyThemeChoice(String choice){getSharedPreferences("ui",0).edit().putString("theme",LaunchTheme.normalized(choice)).apply();layout();if(themeTransition==null||!themeTransition.active)queueLaunchThemeSync();}
  boolean themeNight(String theme){return ThemeMode.night(this,theme);}

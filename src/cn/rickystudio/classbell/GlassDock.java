@@ -14,7 +14,7 @@ import android.animation.ValueAnimator;
 
 final class GlassDock extends FrameLayout{
  final ScrollView source;
- Runnable surfaceChanged=()->{};
+ Runnable surfaceChanged=()->{},lensStarted=()->{};boolean nativeGlyphs;
  final FrameLayout surface;
  final View pill;
  final LinearLayout[] cells;
@@ -40,7 +40,7 @@ final class GlassDock extends FrameLayout{
   pill=new View(c);pill.setBackground(new DockSilhouette.Chip(dark?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,count==1));surface.addView(pill,new LayoutParams(0,0));
   LinearLayout labels=lensLabels=new LensLabels(c);labels.setGravity(Gravity.CENTER);labels.setPadding(0,dp(ImmersiveGeometry.INSET),0,dp(ImmersiveGeometry.INSET));surface.addView(labels,new LayoutParams(-1,-1));
   for(int i=0;i<count;i++){final int idx=i;LinearLayout cell=new LinearLayout(c);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setFocusable(true);cell.setClickable(true);cell.setSelected(i==selection);
-   cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{pressCell(idx);releaseCell();tapShell();selectTab(idx);});
+   cells[i]=cell;cell.setContentDescription(titles[i]+(i==selection?"，已选中":""));labels.addView(cell,new LinearLayout.LayoutParams(0,-1,1));cell.setOnClickListener(v->{liftAt(idx);finishLens(idx);selectTab(idx);});
    int textColor=i==selection?(night?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT):fg;Glyph glyph=new Glyph(c,kinds[i],i==selection?DockStyle.ACCENT:fg);glyphs[i]=glyph;cell.addView(glyph,new LinearLayout.LayoutParams(dp(ImmersiveGeometry.ICON),dp(ImmersiveGeometry.ICON)));
    TextView t=new TextView(c);texts[i]=t;t.setText(titles[i]);t.setTextSize(ImmersiveGeometry.LABEL_SP);t.setTextColor(textColor);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setIncludeFontPadding(false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(ImmersiveGeometry.SCALE);cell.addView(t,lp);
   }
@@ -54,12 +54,12 @@ final class GlassDock extends FrameLayout{
  void selectIndex(int index){
   if(selected==index)return;
   if(selected>=0)previous=selected;
-  selected=index;syncLabels();travel(index);
+  selected=index;syncLabels();travel(index);surfaceChanged.run();
  }
  void syncLabels(){
   int normal=displayNight?DockStyle.DARK_TEXT:DockStyle.LIGHT_TEXT;
   int chosen=displayNight?DockStyle.DARK_SELECTED_DOCK_TEXT:DockStyle.LIGHT_SELECTED_DOCK_TEXT;
-  for(int i=0;i<count;i++){int visual=lensAmount>DragLensMotion.ACTIVE?-1:selected;int color=i==visual?chosen:normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==visual?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
+  for(int i=0;i<count;i++){int visual=selected;int color=i==visual?chosen:normal;cells[i].setSelected(i==selected);cells[i].setContentDescription(titles[i]+(i==selected?"，已选中":""));texts[i].setTextColor(color);glyphs[i].brush.setColor(i==visual?DockStyle.ACCENT:normal);glyphs[i].invalidate();}
   if(!paletteInitialized||lastPaletteDark!=displayNight){
    paletteInitialized=true;lastPaletteDark=displayNight;
    pill.setBackground(new DockSilhouette.Chip(displayNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER,count==1));
@@ -74,21 +74,15 @@ final class GlassDock extends FrameLayout{
   float span=getWidth()-2*inset;lensWidth=(span+2*inset*(count-1))/count;cellPitch=count==1?0:lensWidth-2*inset;
   LayoutParams pp=new LayoutParams(Math.max(0,Math.round(lensWidth)),Math.max(0,getHeight()-2*inset));pp.leftMargin=inset;pp.topMargin=inset;pill.setLayoutParams(pp);
   int start=previous>=0&&previous<count?previous:Math.max(0,selected);
-  if(count>1){lensMotion.jump(start);applyLensPose();}
+  lensMotion.jump(start);applyLensPose();
   pill.setTranslationX(start*cellPitch);
   travel(selected);surfaceChanged.run();
  }
  void travel(int index){
   pill.animate().cancel();
-  if(count>1){
-   if(index<0){if(!touching&&!lensMotion.dropping){lensMotion.jump(Math.max(0,previous));applyLensPose();}pill.setVisibility(INVISIBLE);surfaceChanged.run();return;}
-   pill.setVisibility(VISIBLE);lensMotion.travel(index);
-   if(!ValueAnimator.areAnimatorsEnabled()){lensMotion.jump(index);applyLensPose();}else scheduleLens();
-   return;
-  }
-  if(index<0){pill.setVisibility(INVISIBLE);pill.setScaleX(1);pill.setScaleY(1);return;}pill.setVisibility(VISIBLE);pill.setAlpha(1f);
-  if(ValueAnimator.areAnimatorsEnabled())pill.animate().translationX(index*cellPitch).scaleX(1f).scaleY(1f).setDuration(DockMotion.TRAVEL_MS).setInterpolator(DockMotion::spring).start();
-  else{pill.setTranslationX(index*cellPitch);pill.setScaleX(1);pill.setScaleY(1);}
+  if(index<0){if(!touching&&!lensMotion.dropping){lensMotion.jump(Math.max(0,previous));applyLensPose();}pill.setVisibility(INVISIBLE);surfaceChanged.run();return;}
+  pill.setVisibility(VISIBLE);lensMotion.travel(index);
+  if(!ValueAnimator.areAnimatorsEnabled()){lensMotion.jump(index);applyLensPose();}else scheduleLens();
  }
  void showDragPreview(int i){if(previewIndex==i)return;previewIndex=i;}
  void scheduleLens(){if(!lensFramePosted){lensFramePosted=true;postOnAnimation(lensFrame);}}
@@ -106,39 +100,77 @@ final class GlassDock extends FrameLayout{
   float shell=lensMotion.shellScale(getWidth(),density);surface.setScaleX(shell);surface.setScaleY(shell);
   // The shader composes the fading platter under the raised lens exactly
   // as _Lens + _GlassLens. At rest the original Android chip is unchanged.
-  pill.setScaleX(raised?lensMotion.sx(Math.max(1,pill.getWidth()),density):1f);
-  pill.setScaleY(raised?lensMotion.sy(Math.max(1,pill.getHeight()),density):1f);
+  float sx=raised?lensMotion.sx(Math.max(1,pill.getWidth()),density):1f;
+  float sy=raised?lensMotion.sy(Math.max(1,pill.getHeight()),density):1f;
+  if(count==1){float radiusScale=Math.min(sx,sy);sx=sy=radiusScale;}
+  pill.setScaleX(sx);pill.setScaleY(sy);
   pill.setAlpha(raised?0f:1f);
   if((old>DragLensMotion.ACTIVE)!=raised)syncLabels();
   if(lensLabels!=null)lensLabels.invalidate();surfaceChanged.run();
  }
  void liftAt(int index){
-  if(count<2)return;
+  lensStarted.run();
   lensMotion.press(index);
   if(!ValueAnimator.areAnimatorsEnabled()){lensMotion.position.jump(index);lensMotion.lift.jump(1);lensMotion.swell.jump(0);applyLensPose();}else scheduleLens();
  }
  void finishLens(int rest){
-  if(count<2)return;showDragPreview(-1);
+  showDragPreview(-1);
   lensMotion.release(Math.max(0,rest));
   if(!ValueAnimator.areAnimatorsEnabled()){lensMotion.jump(Math.max(0,rest));applyLensPose();}else scheduleLens();
  }
- // Source _RenderLensTint: each item is drawn normally outside the
- // moving shape, and tinted/magnified only through the part inside it.
- // This is a small clipped glyph layer, not a second backdrop capture.
+ void setNativeGlyphs(boolean value){if(nativeGlyphs==value)return;nativeGlyphs=value;if(lensLabels!=null)lensLabels.invalidate();}
+ void cancelSiblingLens(){
+  if(lensAmount<=DragLensMotion.ACTIVE&&!touching&&!lensMotion.moving())return;
+  touching=dragging=false;if(lensVelocity!=null){lensVelocity.recycle();lensVelocity=null;}
+  removeCallbacks(lensFrame);lensFramePosted=false;lensFrameAt=0;
+  lensMotion.jump(Math.max(0,selected));showDragPreview(-1);applyLensPose();
+ }
+ // Only actual Android glyph/text coverage is cached. Red channel is icon,
+ // green channel is text; the shader tints, magnifies, refracts and clips
+ // the same content once. Nothing captures the page or recompiles a shader.
  final class LensLabels extends LinearLayout{
-  final Path lensClip=new Path();final Paint tintPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-  LensLabels(Context c){super(c);tintPaint.setColorFilter(new PorterDuffColorFilter(DockStyle.ACCENT,PorterDuff.Mode.SRC_IN));}
+  final Path lensClip=new Path();
+  final Paint iconMask=new Paint(Paint.ANTI_ALIAS_FLAG),textMask=new Paint(Paint.ANTI_ALIAS_FLAG),iconTint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  LensLabels(Context c){super(c);
+   iconMask.setColorFilter(new PorterDuffColorFilter(Color.RED,PorterDuff.Mode.SRC_IN));
+   textMask.setColorFilter(new PorterDuffColorFilter(Color.GREEN,PorterDuff.Mode.SRC_IN));
+   iconTint.setColorFilter(new PorterDuffColorFilter(DockStyle.ACCENT,PorterDuff.Mode.SRC_IN));
+  }
+  int geometryKey(){
+   int key=getWidth()*31+getHeight();
+   for(int i=0;i<count;i++){
+    View cell=cells[i],glyph=glyphs[i],text=texts[i];
+    if(cell==null||glyph==null||text==null)return 0;
+    key=boundsKey(boundsKey(boundsKey(key,cell),glyph),text);
+    key=key*31+Float.floatToIntBits(texts[i].getTextSize());key=key*31+texts[i].getText().hashCode();
+   }
+   return key;
+  }
+  int boundsKey(int key,View v){key=key*31+v.getLeft();key=key*31+v.getTop();key=key*31+v.getWidth();return key*31+v.getHeight();}
+  void drawMask(Canvas c,View child,View cell,Paint filter,float offset){
+   int saved=c.save();c.translate(offset+getLeft()+cell.getLeft()+child.getLeft(),getTop()+cell.getTop()+child.getTop());
+   int layer=c.saveLayer(0,0,child.getWidth(),child.getHeight(),filter);child.draw(c);c.restoreToCount(layer);c.restoreToCount(saved);
+  }
+  void drawGlyphAtlas(Canvas c,float offset){
+   for(int i=0;i<count;i++){drawMask(c,glyphs[i],cells[i],iconMask,offset);drawMask(c,texts[i],cells[i],textMask,offset);}
+  }
   @Override protected void dispatchDraw(Canvas canvas){
-   if(count<2||lensAmount<=DragLensMotion.ACTIVE||pill.getWidth()<=0){super.dispatchDraw(canvas);return;}
+   // Native optical pass draws ALL glyph pixels while active; never repeat
+   // them here. The original accessible views remain measured/interactive.
+   if(nativeGlyphs)return;
+   if(lensAmount<=DragLensMotion.ACTIVE||pill.getWidth()<=0){super.dispatchDraw(canvas);return;}
    lensClip.rewind();float w=pill.getWidth()*pill.getScaleX(),h=pill.getHeight()*pill.getScaleY();
    float cx=pill.getLeft()+pill.getTranslationX()+pill.getWidth()*.5f-getLeft(),cy=pill.getTop()+pill.getHeight()*.5f-getTop();
-   DockSilhouette.add(lensClip,cx-w*.5f,cy-h*.5f,w,h,1,1,false);
+   DockSilhouette.add(lensClip,cx-w*.5f,cy-h*.5f,w,h,1,1,count==1);
+   // Canvas fallback: exactly one outside/inside cut, blue icons only;
+   // retain text's black/white colour. Hardware adds true refraction.
    int outer=canvas.save();canvas.clipOutPath(lensClip);super.dispatchDraw(canvas);canvas.restoreToCount(outer);
-   int inner=canvas.save();canvas.clipPath(lensClip);
-   int layer=canvas.saveLayer(0,0,getWidth(),getHeight(),tintPaint);
-   float zoom=1+.16f*lensAmount;long time=getDrawingTime();
-   for(int i=0;i<getChildCount();i++){View child=getChildAt(i);int mark=canvas.save();canvas.scale(zoom,zoom,(child.getLeft()+child.getRight())*.5f,(child.getTop()+child.getBottom())*.5f);drawChild(canvas,child,time);canvas.restoreToCount(mark);}
-   canvas.restoreToCount(layer);canvas.restoreToCount(inner);
+   int inner=canvas.save();canvas.clipPath(lensClip);float zoom=1+.16f*lensAmount;
+   for(int i=0;i<count;i++){
+    View child=cells[i];int mark=canvas.save();canvas.scale(zoom,zoom,(child.getLeft()+child.getRight())*.5f,(child.getTop()+child.getBottom())*.5f);
+    drawMask(canvas,glyphs[i],child,iconTint,0);drawMask(canvas,texts[i],child,null,0);canvas.restoreToCount(mark);
+   }
+   canvas.restoreToCount(inner);
   }
  }
  void pressCell(int index){
@@ -171,7 +203,9 @@ final class GlassDock extends FrameLayout{
   if(surface.getScaleX()>.96f)surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(45).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();else reboundShell(token);
  }
  void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
- void selectTab(int next){
+ void selectTab(int next){selectTab(next,false);}
+ void selectTab(int next,boolean drag){
+  TabTouchFeedback.pulse(this,selected,next,drag);
   if(next==selected){travel(next);return;}
   selectIndex(next);action.select(next);
  }
@@ -179,9 +213,8 @@ final class GlassDock extends FrameLayout{
  @Override public boolean onTouchEvent(android.view.MotionEvent e){
   if(getWidth()<=0||count>1&&cellPitch<=0)return super.onTouchEvent(e);int kind=e.getActionMasked();
   if(kind==MotionEvent.ACTION_DOWN){
-   touching=true;dragging=false;downX=e.getX();downY=e.getY();activeTarget=count>1?DragLensMotion.nearest((downX-dp(ImmersiveGeometry.INSET)-lensWidth/2f)/cellPitch,count-1):DockMotion.hit(downX,getWidth(),count);if(count<2){pressShell();pressCell(activeTarget);}
-   if(count>1){if(lensVelocity!=null)lensVelocity.recycle();lensVelocity=VelocityTracker.obtain();lensVelocity.addMovement(e);liftAt(activeTarget);}
-   else if(ValueAnimator.areAnimatorsEnabled()&&selected>=0){pill.animate().cancel();pill.animate().scaleX(1.045f).scaleY(1.075f).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
+   touching=true;dragging=false;downX=e.getX();downY=e.getY();activeTarget=count>1?DragLensMotion.nearest((downX-dp(ImmersiveGeometry.INSET)-lensWidth/2f)/cellPitch,count-1):DockMotion.hit(downX,getWidth(),count);if(count>1){if(lensVelocity!=null)lensVelocity.recycle();lensVelocity=VelocityTracker.obtain();lensVelocity.addMovement(e);}
+   liftAt(activeTarget);
    return true;
   }
   if(kind==MotionEvent.ACTION_MOVE&&touching){
@@ -194,15 +227,15 @@ final class GlassDock extends FrameLayout{
    }
    return true;
   }
-  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;if(lensVelocity!=null){lensVelocity.recycle();lensVelocity=null;}if(count<2)releaseShell();releaseCell();finishLens(selected>=0?selected:previous);travel(selected);return true;}
+  if(kind==MotionEvent.ACTION_CANCEL){touching=false;dragging=false;if(lensVelocity!=null){lensVelocity.recycle();lensVelocity=null;}releaseCell();finishLens(selected>=0?selected:previous);travel(selected);return true;}
   if(kind==MotionEvent.ACTION_UP&&touching){
    touching=false;int next=count>1?activeTarget:DockMotion.hit(e.getX(),getWidth(),count);
    if(lensVelocity!=null){lensVelocity.addMovement(e);lensVelocity.computeCurrentVelocity(1000);
     if(dragging)next=DragLensMotion.fling(lensMotion.position.target,lensVelocity.getXVelocity()/Math.max(1,cellPitch),activeTarget,count-1);
     lensVelocity.recycle();lensVelocity=null;
    }
-   boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);dragging=false;if(count<2)releaseShell();releaseCell();performClick();
-   finishLens(inside?next:selected>=0?selected:previous);if(inside)selectTab(next);else travel(selected);return true;
+   boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);boolean dragged=dragging;dragging=false;releaseCell();performClick();
+   finishLens(inside?next:selected>=0?selected:previous);if(inside)selectTab(next,dragged);else travel(selected);return true;
   }return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}

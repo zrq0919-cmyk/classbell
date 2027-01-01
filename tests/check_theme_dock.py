@@ -36,6 +36,7 @@ def scene(w, h, x, y, dark, press):
     b = skia.RuntimeShaderBuilder(glass)
     for name, child in [('source', sharp), ('haze', haze), ('previousSource', sharp), ('previousHaze', haze)]:
         b.setChild(name, child)
+    if any(c.name=='dragGlyphs' for c in glass.children()):b.setChild('dragGlyphs',skia.Shaders.Color(skia.ColorTRANSPARENT))
     params = dict(single=0.,size=[554.,100.], density=2., leftWidth=438.,
                   leftScale=[.935,.90] if press == 1 else [1.,1.],
                   rightScale=[.935,.90] if press == 2 else [1.,1.],

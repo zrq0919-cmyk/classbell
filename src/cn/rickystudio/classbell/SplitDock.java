@@ -16,7 +16,7 @@ final class SplitDock extends FrameLayout {
   left=new GlassDock(context,source,dark,ImmersiveGeometry.leftIndex(page),ImmersiveGeometry.leftIndex(previous),accent,fg,muted,new String[]{"课表","设置","统计"},new int[]{0,1,3},i->action.select(ImmersiveGeometry.LEFT_PAGES[i]));
   right=new GlassDock(context,source,dark,ImmersiveGeometry.rightIndex(page),ImmersiveGeometry.rightIndex(previous),accent,fg,muted,new String[]{"计时"},new int[]{2},i->action.select(2));
   LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(0,dp(ImmersiveGeometry.HEIGHT),1);l.rightMargin=dp(ImmersiveGeometry.GAP);controls.addView(left,l);controls.addView(right,new LinearLayout.LayoutParams(dp(ImmersiveGeometry.HEIGHT),dp(ImmersiveGeometry.HEIGHT)));
-  left.surfaceChanged=right.surfaceChanged=this::syncVisual;optics.bind(left,right);
+  left.surfaceChanged=right.surfaceChanged=this::syncVisual;left.lensStarted=right::cancelSiblingLens;right.lensStarted=left::cancelSiblingLens;optics.bind(left,right);
  }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void syncVisual(){optics.syncTransforms();invalidate();}

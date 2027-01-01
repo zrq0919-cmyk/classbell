@@ -7,7 +7,7 @@ import skia
 from PIL import Image,ImageDraw
 old,new=[skia.RuntimeEffect.MakeForShader(Path(p).read_text(encoding='utf8')) for p in (sys.argv[1],'res/raw/prism_split.agsl')]
 source_program=Path('res/raw/prism_split.agsl').read_text(encoding='utf8')
-noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*max(leftScale,float2(0.001));','float2 transformed=float2(0.0);').replace('part*=max(leftScale,float2(0.001));','part=float2(0.0);'))
+noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));','float2 transformed=float2(0.0);').replace('part*=max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));','part=float2(0.0);'))
 d=2.;w,h=554,100;left=438;padX,padY=36,20;W,H=w+padX*2,h+padY*2
 pressScale=1+16*50/62*d/left
 inset=round(4*50/56*d);lensW=(left+2*inset)/3;lensH=h-2*inset;pitch=lensW-2*inset
@@ -27,6 +27,7 @@ def draw(effect,night,amount,position,press,flat=False,single=False):
     blurred=np.array(Image.fromarray(bg).resize((max(1,w//10),max(1,h//10)),Image.Resampling.BILINEAR).resize((w,h),Image.Resampling.BILINEAR))
     haze=skia.Image.fromarray(blurred,colorType=skia.ColorType.kRGBA_8888_ColorType,copy=True).makeShader()
     for k,v in [('source',source),('haze',haze),('previousSource',source),('previousHaze',haze)]:b.setChild(k,v)
+    if any(c.name=='dragGlyphs' for c in effect.children()):b.setChild('dragGlyphs',skia.Shaders.Color(skia.ColorTRANSPARENT))
     p=dict(size=[float(w),float(h)],single=float(single),leftWidth=float(left),density=d,
            leftScale=[pressScale,pressScale] if press else [1.,1.],rightScale=[1.,1.],
            tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],contrast=-.4 if night else .4,

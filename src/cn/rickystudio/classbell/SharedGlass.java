@@ -16,6 +16,8 @@ final class SharedGlass extends View{
  int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3),lensPaint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path(),lensPath=new Path();
  float lensMix,lensX,lensY,lensW,lensH,lensSX=1,lensSY=1;
+ boolean lensRight,nativeGlyphs;int glyphKey,glyphFailedKey=Integer.MIN_VALUE,glyphLeft=-2,glyphRight=-2;
+ Bitmap glyphAtlas;BitmapShader glyphShader;Shader transparentGlyph;
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
  Bitmap soft,haze;int materialPad;boolean expandedCapture=true;RuntimeShader shader;float lx=1,ly=1,rx=1,ry=1;boolean materialNight;
  final TabBackdrop tab=new TabBackdrop();
@@ -99,7 +101,7 @@ final class SharedGlass extends View{
  }
 
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();revision++;blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;}
- @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;setNativeGlyphs(false);glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=Integer.MIN_VALUE;transparentGlyph=null;fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);super.onDetachedFromWindow();}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(w!=ow||h!=oh)revision++;requestBackdrop();}
  int[] geometry(View body){int[] from=new int[2],to=new int[2],vp=new int[2];body.getLocationInWindow(from);getLocationInWindow(to);source.getLocationInWindow(vp);return new int[]{from[0],from[1],to[0],to[1],vp[0],vp[1],source.getWidth(),source.getHeight(),body.getWidth(),body.getHeight(),getWidth(),getHeight(),source.getScrollY()};}
  boolean stable(){return isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
@@ -117,21 +119,56 @@ final class SharedGlass extends View{
  void syncTransforms(){
   if(left==null||right==null)return;
   float a=left.surface.getScaleX(),b=left.surface.getScaleY(),c=right.surface.getScaleX(),d=right.surface.getScaleY();
-  View p=left.pill;float mix=left.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f,sx=p.getScaleX(),sy=p.getScaleY();
+  boolean useRight=right.lensAmount>DragLensMotion.ACTIVE&&(right.touching||left.lensAmount<=DragLensMotion.ACTIVE);
+  GlassDock owner=useRight?right:left;
+  View p=owner.pill;float mix=owner.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f,sx=p.getScaleX(),sy=p.getScaleY();
   boolean shellChanged=Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)>=.001f;
-  boolean lensChanged=Math.abs(mix-lensMix)>=.0001f||mix>0f&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
-  if(!shellChanged&&!lensChanged)return;
-  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;
+  boolean lensChanged=useRight!=lensRight||Math.abs(mix-lensMix)>=.0001f||mix>0f&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
+  boolean selectionChanged=glyphLeft!=left.selected||glyphRight!=right.selected;
+  if(!shellChanged&&!lensChanged&&!selectionChanged)return;
+  if(mix>DragLensMotion.ACTIVE&&(lensMix<=DragLensMotion.ACTIVE||glyphShader==null))ensureGlyphAtlas();
+  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensRight=useRight;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;glyphLeft=left.selected;glyphRight=right.selected;
   if(nativeReady&&shader!=null){try{
    if(shellChanged){shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}
-   if(lensChanged)setLensUniforms();
-  }catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;}}
+   if(lensChanged||selectionChanged)setLensUniforms();
+   setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
+  }catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);}}
   invalidate();
+ }
+ void setNativeGlyphs(boolean value){
+  if(nativeGlyphs==value)return;nativeGlyphs=value;
+  if(left!=null)left.setNativeGlyphs(value);if(right!=null)right.setNativeGlyphs(value);
+ }
+ // Prewarm a tiny transparent atlas of the actual dock children once per
+ // measured geometry. No background capture, PixelCopy or per-frame bitmap.
+ void ensureGlyphAtlas(){
+  if(Build.VERSION.SDK_INT<33||left==null||right==null||left.lensLabels==null||right.lensLabels==null)return;
+  int w=getWidth(),h=getHeight();if(w<=0||h<=0||left.lensLabels.getWidth()<=0||right.lensLabels.getWidth()<=0)return;
+  int key=((w*31+h)*31+left.lensLabels.geometryKey())*31+right.lensLabels.geometryKey();
+  if(glyphAtlas!=null&&key==glyphKey&&glyphAtlas.getWidth()==w&&glyphAtlas.getHeight()==h||key==glyphFailedKey)return;
+  try{
+   Bitmap atlas=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(atlas);
+   left.lensLabels.drawGlyphAtlas(c,0);right.lensLabels.drawGlyphAtlas(c,w-right.getWidth());
+   // Reject an empty/stale software draw rather than hide valid View content.
+   int[] pixels=new int[w*h];atlas.getPixels(pixels,0,w,0,0,w,h);
+   int li=0,lt=0,ri=0,rt=0;int boundary=w-right.getWidth();
+   for(int j=0;j<pixels.length;j++){int v=pixels[j];if((v>>>24)==0)continue;
+    if(j%w<boundary){if(Color.red(v)>32)li++;if(Color.green(v)>32)lt++;}
+    else{if(Color.red(v)>32)ri++;if(Color.green(v)>32)rt++;}
+   }
+   if(Math.min(Math.min(li,lt),Math.min(ri,rt))<8)throw new IllegalStateException("missing glyph coverage");
+   BitmapShader input=new BitmapShader(atlas,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);input.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+   glyphAtlas=atlas;glyphShader=input;glyphKey=key;glyphFailedKey=Integer.MIN_VALUE;
+   if(shader!=null)shader.setInputShader("dragGlyphs",glyphShader);
+  }catch(RuntimeException|OutOfMemoryError ex){glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=key;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","glyph atlas fallback "+ex.getClass().getSimpleName());}
  }
  void setLensUniforms(){
   shader.setFloatUniform("dragLensMix",lensMix);
+  shader.setFloatUniform("dragLensRight",lensRight?1f:0f);
   shader.setFloatUniform("dragLensRect",lensX,lensY,lensW,lensH);
   shader.setFloatUniform("dragLensScale",lensSX,lensSY);
+  shader.setFloatUniform("dragGlyphSelected",glyphLeft,glyphRight);
+  shader.setFloatUniform("dragGlyphReady",glyphShader!=null?1f:0f);
   int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
   shader.setFloatUniform("dragPlatter",Color.red(platter)/255f,Color.green(platter)/255f,Color.blue(platter)/255f,Color.alpha(platter)/255f);
  }
@@ -142,7 +179,13 @@ final class SharedGlass extends View{
  void applyMaterial(boolean keepPrevious){
   if(nativeDisabled||Build.VERSION.SDK_INT<33||!isHardwareAccelerated()||haze==null||soft==null||!stable())return;
   try{
-   if(shader==null)shader=new RuntimeShader(raw());
+   if(shader==null){
+    shader=new RuntimeShader(raw());
+
+   }
+   if(transparentGlyph==null)transparentGlyph=new LinearGradient(0,0,1,1,Color.TRANSPARENT,Color.TRANSPARENT,Shader.TileMode.CLAMP);
+   ensureGlyphAtlas();shader.setInputShader("dragGlyphs",glyphShader!=null?glyphShader:transparentGlyph);
+   glyphLeft=left.selected;glyphRight=right.selected;
    shader.setFloatUniform("single",0f);shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("density",getResources().getDisplayMetrics().density);shader.setFloatUniform("leftWidth",left.getWidth());
    float shade=materialNight?.218f:244/255f;shader.setFloatUniform("tint",shade,shade,materialNight?.245f:shade,materialNight?.48f:147/255f);
    shader.setFloatUniform("fidelity",materialPad>0?1f:0f);shader.setFloatUniform("contrast",materialPad>0?(materialNight?-.4f:.4f):0f);shader.setFloatUniform("saturation",materialNight?1.925f:2.1f);shader.setFloatUniform("rim",materialNight?.35f:.6f);shader.setFloatUniform("hairline",materialNight?0f:.35f);
@@ -153,8 +196,8 @@ final class SharedGlass extends View{
    }
    shader.setInputShader("source",nextSharp);shader.setInputShader("haze",nextHaze);
    sharpInput=nextSharp;hazeInput=nextHaze;shader.setFloatUniform("tabWeight",tab.weight);
-   shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);setLensUniforms();nativeReady=true;
-  }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());}
+   shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);setLensUniforms();nativeReady=true;setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
+  }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());}
  }
  void refresh(){
   if(held||working||!dirty||!stable()||blurWorker==null)return;
@@ -201,6 +244,8 @@ final class SharedGlass extends View{
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(left==null||right==null||getWidth()<=0||getHeight()<=0)return;rect.set(0,0,getWidth(),getHeight());paint.setShader(null);paint.setColor(Color.WHITE);
   if(nativeReady&&soft!=null&&shader!=null&&c.isHardwareAccelerated()){
    try{
+    if(lensMix>DragLensMotion.ACTIVE&&glyphShader==null){ensureGlyphAtlas();shader.setInputShader("dragGlyphs",glyphShader!=null?glyphShader:transparentGlyph);setLensUniforms();}
+    setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
     paint.setShader(shader);
     // Existing inactive shadow padding is sufficient for a transient lifted
     // selection. Static size/capture remain fixed; parent never clips children.
@@ -208,8 +253,9 @@ final class SharedGlass extends View{
     else c.drawRect(rect,paint);
     paint.setShader(null);return;
    }
-   catch(RuntimeException|LinkageError e){paint.setShader(null);nativeReady=false;nativeDisabled=true;}
+   catch(RuntimeException|LinkageError e){paint.setShader(null);nativeReady=false;nativeDisabled=true;setNativeGlyphs(false);}
   }
+  setNativeGlyphs(false);
   // Only for unsupported/failed native API or before the first stable frame.
   clip.rewind();DockSilhouette.add(clip,0,0,left.getWidth(),getHeight(),lx,ly,false);DockSilhouette.add(clip,getWidth()-right.getWidth(),0,right.getWidth(),getHeight(),rx,ry,true);int save=c.save();c.clipPath(clip);
   if(haze!=null)c.drawBitmap(haze,null,new RectF(-materialPad,-materialPad,getWidth()+materialPad,getHeight()+materialPad),paint);else c.drawColor(materialNight?0xff30313a:0xfff2f2f4);
@@ -241,9 +287,11 @@ final class SharedGlass extends View{
   if(lensMix>DragLensMotion.ACTIVE&&lensW>0&&lensH>0){
    // Low API fallback: same expansion, fade and reuse of existing haze.
    // It is a translucent optical approximation, not native edge refraction.
-   lensPath.rewind();float x=(lensX-left.getWidth()*.5f)*lx+left.getWidth()*.5f,y=(lensY-getHeight()*.5f)*ly+getHeight()*.5f;
+   lensPath.rewind();float width=lensRight?right.getWidth():left.getWidth(),ox=lensRight?getWidth()-right.getWidth():0;
+   float sx=lensRight?rx:lx,sy=lensRight?ry:ly;
+   float x=ox+(lensX-width*.5f)*sx+width*.5f,y=(lensY-getHeight()*.5f)*sy+getHeight()*.5f;
    float w=lensW*lensSX,h=lensH*lensSY;
-   DockSilhouette.add(lensPath,x-w*.5f,y-h*.5f,w,h,lx,ly,false);
+   DockSilhouette.add(lensPath,x-w*.5f,y-h*.5f,w,h,sx,sy,lensRight);
    int ls=c.save();c.clipPath(lensPath);lensPaint.setStyle(Paint.Style.FILL);
    int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
    lensPaint.setColor(platter);lensPaint.setAlpha(Math.round(Color.alpha(platter)*(1f-lensMix)));c.drawPath(lensPath,lensPaint);

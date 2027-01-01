@@ -12,6 +12,7 @@ def render(w,h,d,night,primary):
     b=skia.RuntimeShaderBuilder(effect)
     texture=skia.Shaders.Color(skia.Color(*card))
     for name in ('source','haze','previousSource','previousHaze'):b.setChild(name,texture)
+    if any(c.name=='dragGlyphs' for c in effect.children()):b.setChild('dragGlyphs',skia.Shaders.Color(skia.ColorTRANSPARENT))
     params=dict(single=1.,size=[float(w),float(h)],density=float(d),leftWidth=float(w),
                 leftScale=[1.,1.],rightScale=[1.,1.],tint=[n/255 for n in fill]+[1. if primary else .84],
                 fidelity=1.,contrast=0.,saturation=1.,hairline=0. if night else .35,

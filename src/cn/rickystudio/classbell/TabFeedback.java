@@ -1,9 +1,9 @@
 package cn.rickystudio.classbell;
 
-/** A single pulse for a user route commit, never a gesture-preview frame. */
+/** A single accepted tap or changed drag release, never a preview frame. */
 final class TabFeedback {
- static boolean shouldPulse(int before,int requested,int actual,boolean visible,boolean hapticEnabled){
-  return before!=requested&&actual==requested&&visible&&hapticEnabled;
+ static boolean accepted(int before,int requested,boolean drag,boolean viewEnabled,boolean systemEnabled){
+  return viewEnabled&&systemEnabled&&requested>=0&&(!drag||before!=requested);
  }
  private TabFeedback(){}
 }

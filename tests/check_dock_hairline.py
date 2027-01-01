@@ -10,6 +10,7 @@ def render(effect,level,d,night=False,single=False,captureAlpha=255):
     h=round(50*d);left=round(219*d);w=left if single else left+round(8*d)+h
     b=skia.RuntimeShaderBuilder(effect);child=skia.Shaders.Color(skia.Color(level,level,level,captureAlpha))
     for name in ('source','haze','previousSource','previousHaze'):b.setChild(name,child)
+    if any(c.name=='dragGlyphs' for c in effect.children()):b.setChild('dragGlyphs',skia.Shaders.Color(skia.ColorTRANSPARENT))
     args=dict(single=float(single),size=[float(w),float(h)],density=float(d),leftWidth=float(left),
               leftScale=[1.,1.],rightScale=[1.,1.],tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],
               contrast=-.4 if night else .4,fidelity=1.,saturation=1.925 if night else 2.1,
