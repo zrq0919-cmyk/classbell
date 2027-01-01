@@ -26,6 +26,7 @@ public final class CourseSheetTest{
    int ime=Math.min(280,h/2);
    for(int shrink:new int[]{0,ime/2,ime}){
     int root=h-shrink,margin=SheetGeometry.imeMargin(h,root,ime);
+    ok(SheetGeometry.imeMargin(h,(root-margin)+margin,ime)==margin,"repeated IME dispatch retains only residual window shift");
     ok(root-margin==h-ime&&SheetGeometry.bottomContentInset(nav,ime)==0,"keyboard top, no double bottom gap");
     ok(SheetGeometry.availableHeight(h,root,top,nav,ime)==Math.max(1,h-ime-top),"same content height regardless OS resize");
     count+=2;

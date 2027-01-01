@@ -158,15 +158,40 @@ final class AppSheet implements DialogInterface{
    if(Build.VERSION.SDK_INT>=30){
     android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
     l=bars.left;t=bars.top;r=bars.right;b=Math.max(bars.bottom,i.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom);
-    visible=i.isVisible(WindowInsets.Type.ime());if(visible)ime=i.getInsets(WindowInsets.Type.ime()).bottom;
+    visible=i.isVisible(WindowInsets.Type.ime());
+    if(visible){
+     // The local inset can be clipped to the small dialog height. Read the
+     // full keyboard inset before sizing the panel, even if it was fully hidden.
+     ime=i.getInsets(WindowInsets.Type.ime()).bottom;
+     Window w=getWindow();
+     if(w!=null)ime=Math.max(ime,w.getWindowManager().getCurrentWindowMetrics()
+         .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom);
+    }
    }else{
     if(Build.VERSION.SDK_INT>=28&&i.getDisplayCutout()!=null){DisplayCutout c=i.getDisplayCutout();l=Math.max(l,c.getSafeInsetLeft());t=Math.max(t,c.getSafeInsetTop());r=Math.max(r,c.getSafeInsetRight());b=Math.max(b,c.getSafeInsetBottom());}
     if(Build.VERSION.SDK_INT>=29)b=Math.max(b,i.getMandatorySystemGestureInsets().bottom);
     if(i.getSystemWindowInsetBottom()>b+owner.dp(40)){visible=true;ime=i.getSystemWindowInsetBottom();}
    }
    if(!insetsReady||l!=insetLeft||t!=insetTop||r!=insetRight||b!=insetBottom||ime!=imeBottom||visible!=imeVisible){
+    boolean moved=visible!=imeVisible||ime!=imeBottom;
     insetsReady=true;insetLeft=l;insetTop=t;insetRight=r;insetBottom=b;imeBottom=ime;imeVisible=visible;reflow();
+    if(moved&&Build.VERSION.SDK_INT>=30)deck.post(this::fitKeyboard);
    }
+  }
+  // Most windows are already fitted by WindowManager. Offset only the
+  // unhandled overlap after inset dispatch, never during the page animator.
+  void fitKeyboard(){
+   Window w=getWindow();
+   if(!accepting||!isShowing()||w==null||owner.frame==null)return;
+   WindowManager.LayoutParams lp=w.getAttributes();
+   int offset=0;
+   if(imeVisible&&imeBottom>0){
+    int[] xy=new int[2];owner.frame.getLocationOnScreen(xy);int top=xy[1];
+    View decor=w.getDecorView();decor.getLocationOnScreen(xy);
+    int unshifted=xy[1]+decor.getHeight()-top+lp.y;
+    offset=SheetGeometry.imeMargin(owner.frame.getHeight(),unshifted,imeBottom);
+   }
+   if(lp.y!=offset){lp.y=offset;w.setAttributes(lp);}
   }
   int safeLeft(){return Math.max(owner.safeLeft,insetsReady?insetLeft:0);}
   int safeRight(){return Math.max(owner.safeRight,insetsReady?insetRight:0);}
