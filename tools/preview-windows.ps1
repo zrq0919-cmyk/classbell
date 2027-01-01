@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Build a committed ClassBell revision and update only its named Android Emulator.
 .DESCRIPTION
@@ -190,7 +190,11 @@ function Build-Revision([string]$Sha) {
         Verify-PreviewPackage $signed
         Copy-Item -LiteralPath $signed -Destination $artifact
         Write-Host "APK: $artifact"
-        Write-Host "SHA256: $((Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash)"
+        # Avoid lazy PowerShell module imports in a long-running hidden watcher.
+        $stream=[IO.File]::OpenRead($artifact); $sha256=[Security.Cryptography.SHA256]::Create()
+        try { $digest=[BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-','') }
+        finally { $sha256.Dispose(); $stream.Dispose() }
+        Write-Host "SHA256: $digest"
         return $artifact
     } finally {
         # Delete only this freshly-created run directory, never any project or key.
