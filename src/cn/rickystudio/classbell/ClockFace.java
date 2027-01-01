@@ -15,7 +15,7 @@ final class ClockFace extends View {
  final Runnable nextTick=()->{if(running&&isShown()&&getWindowVisibility()==VISIBLE)invalidate();}; String shown="",description=""; long formattedSecond=Long.MIN_VALUE; DialState formattedState;
  final int darkAccent=DockStyle.ACCENT;
  final Paint needleMask=new Paint(Paint.ANTI_ALIAS_FLAG);
- final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0xf0ffffff,0xf0ffffff,0x00ffffff},new float[]{0,.72f,1},Shader.TileMode.CLAMP);
+ final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0x40ffffff,0x40ffffff,0x00ffffff},new float[]{0,.60f,1},Shader.TileMode.CLAMP);
  ClockFace(Context c,boolean night,int fg,int muted){super(c);this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);needleMask.setShader(textDepthMask);needleMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w);int size=DialGeometry.dial(width,Math.round(DialGeometry.MAX_DIAL*d));setMeasuredDimension(resolveSize(size,w),resolveSize(size,h));}
  void setState(DialState next){
@@ -54,7 +54,7 @@ final class ClockFace extends View {
  // never changes brightness and no text or pointer positions are moved.
  void fadeNeedleUnderText(Canvas c,String text,float baseline,float size,Typeface font){
   if(text==null||text.isEmpty())return;
-  p.setTypeface(font);p.setTextSize(size);float rx=p.measureText(text)/2f+12,ry=Math.max(14,size*.68f+7);
+  p.setTypeface(font);p.setTextSize(size);float rx=p.measureText(text)/2f+8,ry=Math.max(12,size*.58f+5);
   float center=baseline+(p.ascent()+p.descent())/2f;
   c.save();c.translate(200,center);c.scale(rx,ry);c.drawCircle(0,0,1,needleMask);c.restore();
  }
