@@ -53,7 +53,7 @@ public final class SheetHeightReplay {
  }
  static final class AppSheet {
   final Main owner;final Panel panel;final View headingView,bodyView,error,footer;
-  final boolean wheelBody;final Rect bodyClip=new Rect();int reflows,scrollY;
+  final boolean wheelBody;final Rect bodyClip=new Rect();int reflows,scrollY,scrollExtension;
   AppSheet(Main o,int h,boolean wheel){owner=o;wheelBody=wheel;panel=new Panel(h);headingView=new View(30,14);
    footer=new View(50,h-66);error=new View(24,h-96);error.visibility=View.GONE;
    int bodyTop=wheel?60:0;bodyView=new View(h-66-(wheel?10:20)-bodyTop,bodyTop);

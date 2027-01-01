@@ -24,7 +24,7 @@ final class SheetScrollSurface extends FrameLayout {
  boolean headerGesture;
 
  SheetScrollSurface(Main c,ScrollView s,TextView t,View rows,int top){
-  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(16);fadeDepth=c.dp(11);
+  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(16);fadeDepth=Math.max(1,Math.round(5.5f*c.getResources().getDisplayMetrics().density));
   setClipChildren(true);setClipToPadding(true);
   content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
   // The spacer reserves exactly the same geometry as the visible heading, even with
@@ -87,12 +87,13 @@ final class SheetScrollSurface extends FrameLayout {
   int depth=Math.min(band,Math.max(1,owner.dp(4)));
   if(headerBevel==null||headerBevelDepth!=depth||headerBevelNight!=owner.night){
    headerBevelDepth=depth;headerBevelNight=owner.night;
-   int[] stops=owner.night?new int[]{0x00000000,0x21000000,0x35ffffff,0x75ffffff,0x20ffffff,0x2e000000}:
-     new int[]{0x00000000,0x13000000,0x38c9d1dc,0xdfffffff,0x60ffffff,0x24000000};
+   int[] stops=owner.night?new int[]{0x00000000,0x21000000,0x2bffffff,0x60ffffff,0x19ffffff,0x2e000000}:
+     new int[]{0x00000000,0x13000000,0x32c9d1dc,0xbaffffff,0x4cffffff,0x24000000};
    headerBevel=new LinearGradient(0,0,0,depth,stops,new float[]{0f,.25f,.48f,.65f,.84f,1f},Shader.TileMode.CLAMP);
   }
-  int edgeSave=c.save();c.translate(0,band-depth);paint.setColor(Color.WHITE);paint.setShader(headerBevel);
-  c.drawRect(0,0,w,depth,paint);paint.setShader(null);c.restoreToCount(edgeSave);
+  int edgeSave=c.save();c.translate(0,band-depth);paint.setColor(Color.WHITE);
+  float reveal=SheetGeometry.edgeReveal(scroll.getScrollY(),owner.dp(12));paint.setAlpha(Math.round(255*reveal));paint.setShader(headerBevel);
+  c.drawRect(0,0,w,depth,paint);paint.setShader(null);paint.setAlpha(255);c.restoreToCount(edgeSave);
   }
   // Only the lower scroll boundary fades; release the fade at the last item.
   int span=SheetGeometry.bottomFadeSpan(h,band,content.getHeight(),scroll.getScrollY(),fadeDepth);

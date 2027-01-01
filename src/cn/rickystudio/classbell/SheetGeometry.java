@@ -4,6 +4,8 @@ final class SheetGeometry{
  static int bottomFadeSpan(int viewport,int band,int content,int scrollY,int maxDepth){
   return Math.max(0,Math.min(maxDepth,Math.min(viewport-band,content-viewport-scrollY)));
  }
+ static float edgeReveal(int scrollY,int distance){float t=Math.max(0f,Math.min(1f,scrollY/(float)Math.max(1,distance)));return t*t*(3f-2f*t);}
+ static int footerExtension(int viewport,int content,int room,int requested){return Math.max(0,Math.min(requested,Math.min(room,content-viewport)));}
  static int focusBelowHeader(int rowTop,int band){return Math.max(0,rowTop-band);}
 
  static final int ENTER_MS=220,STACK_MS=240;

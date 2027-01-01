@@ -82,7 +82,14 @@ public final class CourseSheetTest{
    &&sheet.contains("scroll.setVerticalFadingEdgeEnabled(false);scroll.setHorizontalFadingEdgeEnabled(false)")
    &&sheet.contains("scroll.setClipChildren(true);scroll.setClipToPadding(true)"),"no native overscroll edge flash/stretch; viewport stays clipped");
   ok(main.contains("dialog.scrollToContent(target[0])")&&sheet.contains("scroll.offsetDescendantRectToMyCoords(target,location)")&&sheet.contains("scroll.scrollTo(0,SheetGeometry.focusBelowHeader(location.top,safeScroll.bandHeight()))"),"selected lesson aligned below the fixed heading");
-  ok(surface.contains("headerBevel=new LinearGradient")&&surface.contains("0xdfffffff")&&surface.contains("0x75ffffff")&&surface.contains("c.translate(0,band-depth)")&&surface.contains("if(scroll.getScrollY()>0){\n  int depth=")&&surface.contains("fadeDepth=c.dp(11)")&&!surface.contains("Two static, hairline-thin edges"),"static glass edge has both light and dark profile, not a black divider");
+  for(int y=0;y<=12;y++){float f=SheetGeometry.edgeReveal(y,12);ok(f>=0&&f<=1&&(y==0||f>=SheetGeometry.edgeReveal(y-1,12)),"scroll reveal monotonic");}
+  ok(SheetGeometry.edgeReveal(0,12)==0&&SheetGeometry.edgeReveal(12,12)==1,"edge starts hidden and reveals gradually");
+  for(int viewport=20;viewport<=600;viewport+=7)for(int extra=-10;extra<28;extra++){
+   int e=SheetGeometry.footerExtension(viewport,viewport+extra,12,12);
+   ok(e>=0&&e<=12&&viewport+e+20-e==viewport+20&&e<=Math.max(0,extra),"borrow only unused footer gap, fixed actions unchanged");
+  }
+  ok(sheet.contains("topMargin=c.dp(20)-scrollExtension")&&sheet.contains("+(wheelBody?0:scrollExtension)"),"same footer anchoring during nested transition");
+  ok(surface.contains("headerBevel=new LinearGradient")&&surface.contains("0xbaffffff")&&surface.contains("0x60ffffff")&&surface.contains("c.translate(0,band-depth)")&&surface.contains("if(scroll.getScrollY()>0){\n  int depth=")&&surface.contains("5.5f*c.getResources().getDisplayMetrics().density")&&surface.contains("edgeReveal(scroll.getScrollY(),owner.dp(12))")&&!surface.contains("Two static, hairline-thin edges"),"static glass edge has both light and dark profile, not a black divider");
   ok(surface.contains("c.clipRect(0,0,w,band)")&&surface.contains("canvas.drawRenderNode(strip)")&&surface.contains("s.recordRows(rec,time)")&&surface.contains("super.drawChild(canvas,scroll,time)")&&surface.contains("if(child==title){paintEdges(c,drawingTime);}")&&!surface.contains("postInvalidateOnAnimation("),"actual scroll display list blurred inside header only, before crisp title, no continuous callbacks");
   ok(surface.contains("c.translate(0,h-span)")&&surface.contains("TileMode.CLAMP")&&surface.contains("if(a==MotionEvent.ACTION_DOWN)headerGesture=e.getY()<bandHeight()")&&!surface.contains("PixelCopy"),"only bottom fade overlays body; header drag never clicks obscured rows; no window capture");
   for(int h:new int[]{64,186,280,570})for(int band:new int[]{40,88,200})for(int rows:new int[]{40,540,1500}){

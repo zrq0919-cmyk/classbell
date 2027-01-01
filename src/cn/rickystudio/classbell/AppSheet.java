@@ -29,7 +29,7 @@ final class AppSheet implements DialogInterface{
  final TextView error,headingView;final LinearLayout footer;final View bodyView;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
  final SheetScrollSurface safeScroll;
  final Rect bodyClip=new Rect();
- int measureCap=Integer.MAX_VALUE,lastAvailable=-1,wheelReduction=0;
+ int measureCap=Integer.MAX_VALUE,lastAvailable=-1,wheelReduction=0,scrollExtension=0;
  boolean threeActions,backPair;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
@@ -56,6 +56,15 @@ final class AppSheet implements DialogInterface{
     int viewport=SheetGeometry.scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16))+panel.getPaddingTop();
     int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?viewport:Math.min(viewport,MeasureSpec.getSize(h));
     super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));
+    // Extend only an overflowing ordinary body into the unused footer gap.
+    // Give back exactly the borrowed height to the footer margin so neither
+    // the fixed actions nor the native sheet's outer height move.
+    int normal=getMeasuredHeight(),room=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?c.dp(12):Math.max(0,MeasureSpec.getSize(h)-normal);
+    int request=footer!=null&&error!=null&&error.getVisibility()!=View.VISIBLE&&getChildCount()==1?
+      SheetGeometry.footerExtension(normal,getChildAt(0).getMeasuredHeight(),room,c.dp(12)):0;
+    if(request>0)super.onMeasure(w,MeasureSpec.makeMeasureSpec(normal+request,MeasureSpec.AT_MOST));
+    scrollExtension=Math.max(0,getMeasuredHeight()-normal);
+    if(footer!=null&&footer.getLayoutParams()!=null)((LinearLayout.LayoutParams)footer.getLayoutParams()).topMargin=c.dp(20)-scrollExtension;
    }
    @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect){
     int previous=super.computeScrollDeltaToGetChildRectOnScreen(rect);
@@ -196,7 +205,7 @@ final class AppSheet implements DialogInterface{
   float shift=SheetGeometry.contentTopOffset(panel.getMeasuredHeight(),height);
   if(wheelBody)headingView.setTranslationY(shift);
   bodyView.setTranslationY(shift);
-  int end=error.getVisibility()==View.VISIBLE?error.getTop()-owner.dp(10):footer.getTop()-owner.dp(wheelBody?10:20);
+  int end=error.getVisibility()==View.VISIBLE?error.getTop()-owner.dp(10):footer.getTop()-owner.dp(wheelBody?10:20)+(wheelBody?0:scrollExtension);
   int visible=SheetGeometry.visibleBody(bodyView.getHeight(),bodyView.getTop(),end,shift);
   if(visible==bodyView.getHeight())bodyView.setClipBounds(null);
   else{bodyClip.set(0,0,bodyView.getWidth(),visible);bodyView.setClipBounds(bodyClip);}
