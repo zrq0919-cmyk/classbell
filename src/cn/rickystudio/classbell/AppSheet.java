@@ -68,7 +68,7 @@ final class AppSheet implements DialogInterface{
    }
    @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect){
     int previous=super.computeScrollDeltaToGetChildRectOnScreen(rect);
-    int safeTop=getScrollY()+headingView.getMeasuredHeight()+panel.getPaddingTop()+c.dp(16);
+    int safeTop=getScrollY()+headingView.getMeasuredHeight()+panel.getPaddingTop()+c.dp(SheetGeometry.HEADER_GAP);
     // Focus and TalkBack may bring a field into view without calling scrollToContent.
     return rect.top<safeTop?Math.min(previous,rect.top-safeTop):previous;
    }

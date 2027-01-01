@@ -24,7 +24,7 @@ final class SheetScrollSurface extends FrameLayout {
  boolean headerGesture;
 
  SheetScrollSurface(Main c,ScrollView s,TextView t,View rows,int top){
-  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(16);fadeDepth=Math.max(1,Math.round(5.5f*c.getResources().getDisplayMetrics().density));
+  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(SheetGeometry.HEADER_GAP);fadeDepth=Math.max(1,Math.round(5.5f*c.getResources().getDisplayMetrics().density));
   setClipChildren(true);setClipToPadding(true);
   content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
   // The spacer reserves exactly the same geometry as the visible heading, even with
