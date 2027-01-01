@@ -10,7 +10,7 @@ uniform shader previousHaze;
 uniform shader dragGlyphs;
 uniform float tabWeight;
 uniform float2 size;
-// Zero for the original split dock; one for a sheet action using the same material.
+// Zero for split dock; one for a capsule action; two for a true circular action.
 uniform float single;
 uniform float leftWidth;
 uniform float2 leftScale;
@@ -63,7 +63,7 @@ half4 dockMaterial(float2 p) {
   float2 halfSize=localSize*0.5;
   float halfMinor=min(halfSize.x,halfSize.y);
   float2 centered=local-halfSize;
-  float3 edge=shellEdge(centered,halfSize,right);
+  float3 edge=shellEdge(centered,halfSize,right||single>1.5);
   float signedDistance=edge.x;
   float mask=clamp(0.5-signedDistance,0.0,1.0);
   if(mask<=0.0)return half4(0.0);

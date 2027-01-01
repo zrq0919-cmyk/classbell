@@ -11,9 +11,9 @@ final class PlayControl extends FrameLayout {
  static final int SHADOW_PAD=8;
  final TimerGlass material;final ControlGlyph glyph;
  int mode;ValueAnimator motion;
- PlayControl(Context context,boolean night,int initial){
+ PlayControl(Context context,boolean night,int panel,int initial){
   super(context);setClickable(true);setFocusable(true);
-  material=new TimerGlass(context,night);glyph=new ControlGlyph(context);
+  material=new TimerGlass(context,night,panel);glyph=new ControlGlyph(context,night);
   material.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
   addView(material,new LayoutParams(-1,-1));addView(glyph,new LayoutParams(-1,-1));
   mode=initial;settle();describe();
@@ -45,9 +45,9 @@ final class PlayControl extends FrameLayout {
  @Override protected void onDetachedFromWindow(){settle();super.onDetachedFromWindow();}
  static float logicalSize(View v){float pad=SHADOW_PAD*v.getResources().getDisplayMetrics().density;return Math.max(1,Math.min(v.getWidth(),v.getHeight())-2*pad);}
  static final class ControlGlyph extends View {
-  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final Path triangle=new Path();boolean active;
-  ControlGlyph(Context c){super(c);p.setColor(0xfff5f5f5);triangle.moveTo(-10,-16);triangle.lineTo(17,0);triangle.lineTo(-10,16);triangle.close();}
-  void setActive(boolean value){if(active!=value){active=value;invalidate();}}
+  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final Path triangle=new Path();final boolean night;boolean active;
+  ControlGlyph(Context c,boolean dark){super(c);night=dark;p.setColor(DockStyle.actionText(false,night));triangle.moveTo(-10,-16);triangle.lineTo(17,0);triangle.lineTo(-10,16);triangle.close();}
+  void setActive(boolean value){if(active!=value){active=value;p.setColor(DockStyle.actionText(active,night));invalidate();}}
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);float s=logicalSize(this)/100f;
    int save=c.save();c.translate(getWidth()/2f,getHeight()/2f);c.scale(s,s);

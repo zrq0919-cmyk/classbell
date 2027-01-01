@@ -442,7 +442,7 @@ public final class Main extends Activity {
    clockFace=new ClockFace(this,night,fg,muted);LinearLayout.LayoutParams dial=new LinearLayout.LayoutParams(-1,-2);dial.gravity=Gravity.CENTER_HORIZONTAL;dial.topMargin=dp(DialGeometry.DIAL_TOP);content.addView(clockFace,dial);
    View space=new View(this);timerSpace=space;content.addView(space,new LinearLayout.LayoutParams(1,dp(DialGeometry.MIN_SPACE),1));
    LinearLayout controls=new LinearLayout(this);timerControls=controls;controls.setGravity(Gravity.CENTER);controls.setClipChildren(false);controls.setClipToPadding(false);LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-1,dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD));ctl.bottomMargin=dp(DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD);content.addView(controls,ctl);
-   playControl=new PlayControl(this,night,Daily.mode(this));int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
+   playControl=new PlayControl(this,night,cardColor,Daily.mode(this));int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
    controls.addView(playControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());
 
   }else if(page==3){

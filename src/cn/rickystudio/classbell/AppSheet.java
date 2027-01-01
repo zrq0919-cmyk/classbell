@@ -127,6 +127,8 @@ final class AppSheet extends Dialog{
   if(isShowing()){reflow();return;}Window w=getWindow();
   if(w!=null){w.setWindowAnimations(ValueAnimator.areAnimatorsEnabled()?R.style.ClassBellSheetAnimation:0);edgeBars(w);}
   reflow();super.show();owner.openSheets.add(this);reflow();outer.requestApplyInsets();
+  // The controller can be unavailable before the dialog has a window token.
+  outer.post(()->{if(!isShowing()||w==null||Build.VERSION.SDK_INT<30)return;WindowInsetsController bars=w.getInsetsController();if(bars!=null)bars.setSystemBarsAppearance(owner.night?0:WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);});
  }
  @Override protected void onStop(){owner.openSheets.remove(this);super.onStop();}
 
