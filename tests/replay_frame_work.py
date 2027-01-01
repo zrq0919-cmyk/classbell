@@ -35,6 +35,7 @@ class FrameWork {
   static class UsageChart {static Bitmap makeBase(int size,boolean night,float edge){check(size==180);return new Bitmap();}}
   static class DialSurface {static float outline(float density,float scale){return density/scale;}}
   final Manager manager=new Manager();
+  boolean wide;boolean landscape(){return wide;}
   Manager getSystemService(Class<?> cls){return manager;}
   Warm getResources(){return this;} Warm getDisplayMetrics(){return this;} float density=1;
   int dp(int d){return d;}
@@ -47,11 +48,12 @@ class FrameWork {
   void put(Bitmap b,boolean dark,float edge){value=b;}
 """ + warm + """
   static void checkPublication(){
-   for(int n=0;n<9;n++){
+   for(int n=0;n<10;n++){
     Warm w=new Warm();
     if(n==1)w.manager.low=true;
-    w.warmChart.run();
-    if(n==1){check(w.pending==null);continue;}
+    if(n==9)w.wide=true;
+    w.warmTimerNeighbor();
+    if(n==1||n==9){check(w.pending==null);continue;}
     Bitmap live=new Bitmap();
     if(n==2)w.chartWarmAllowed=false;
     if(n==3)w.foreground=false;
@@ -63,7 +65,7 @@ class FrameWork {
     w.pending.run();
     if(n==8)check(w.value==live);else check((w.value!=null)==(n==0));
    }
-   System.out.println("Chart preparation: 9 cache, low RAM and stale publication cases passed.");
+   System.out.println("Chart preparation: 10 cache, landscape, low RAM and stale publication cases passed.");
   }
  }
  static class Dock extends View{
