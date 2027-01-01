@@ -6,6 +6,7 @@ final class CapsuleGeometry {
  static int sheetOuter(int width){return Math.min(14,Math.max(0,(width-2*MIN_TOUCH-12)/4));}
  static int sheetPanel(int width){return Math.min(20,Math.max(0,(width-2*MIN_TOUCH-12)/2-sheetOuter(width)));}
  static int threeActionGutter(int width){return Math.min(34,Math.max(0,(width-3*HEIGHT-12)/2));}
+ static int pairedActionWidth(int content){return Math.min(150,Math.max(MIN_TOUCH,content-HEIGHT-12));}
  static int centerActionWidth(int content){return Math.min(150,Math.max(MIN_TOUCH,content-2*HEIGHT-12));}
  private CapsuleGeometry(){}
 }

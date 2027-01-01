@@ -30,7 +30,7 @@ final class AppSheet implements DialogInterface{
  final SheetScrollSurface safeScroll;
  final Rect bodyClip=new Rect();
  int measureCap=Integer.MAX_VALUE,lastAvailable=-1,wheelReduction=0;
- boolean threeActions;
+ boolean threeActions,backPair;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
  AppSheet(Main c,String heading,View body,String cancel,String confirm){this(c,heading,body,cancel,confirm,false);}
@@ -92,16 +92,28 @@ final class AppSheet implements DialogInterface{
   bodyView=wheelBody?wheelFrame:safeScroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
   footer=new LinearLayout(c){@Override protected void onMeasure(int w,int h){
-   if(threeActions&&primary!=null&&primary.getLayoutParams()!=null){
+   if((threeActions||backPair)&&primary!=null&&primary.getLayoutParams()!=null){
     int width=Math.round(MeasureSpec.getSize(w)/owner.getResources().getDisplayMetrics().density);
-    primary.getLayoutParams().width=owner.dp(CapsuleGeometry.centerActionWidth(width));
+    primary.getLayoutParams().width=owner.dp(threeActions?CapsuleGeometry.centerActionWidth(width):CapsuleGeometry.pairedActionWidth(width));
    }
    super.onMeasure(w,h);
-  }};footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
+  }};footer.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
   secondary=cancel==null?null:button(cancel,false);
-  if(secondary!=null){boolean back=cancel.startsWith("返回");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(back?c.dp(CapsuleGeometry.HEIGHT):0,c.dp(CapsuleGeometry.HEIGHT),back?0:1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
+  if(secondary!=null){
+   ((SheetActionButton)secondary).setIcon(SheetActionButton.BACK,cancel);
+   ((SheetActionButton)secondary).clearGlass(true);
+   footer.addView(secondary,new LinearLayout.LayoutParams(c.dp(CapsuleGeometry.HEIGHT),c.dp(CapsuleGeometry.HEIGHT)));
+   secondary.setOnClickListener(v->dismiss());
+  }
   primary=confirm==null?null:button(confirm,true);
-  if(primary!=null){LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);if(secondary!=null)pp.leftMargin=c.dp(6);footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());}
+  if(primary!=null){
+   boolean onlyBack=secondary==null&&(confirm.startsWith("返回")||confirm.equals("关闭"));
+   if(onlyBack){((SheetActionButton)primary).setIcon(SheetActionButton.BACK,confirm);((SheetActionButton)primary).clearGlass(true);}
+   backPair=secondary!=null;
+   if(backPair)footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
+   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(onlyBack?c.dp(CapsuleGeometry.HEIGHT):backPair?c.dp(150):0,c.dp(CapsuleGeometry.HEIGHT),onlyBack||backPair?0:1);
+   footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());
+  }
   panel.setFocusableInTouchMode(true);
  }
  Button button(String label,boolean primary){
@@ -112,7 +124,7 @@ final class AppSheet implements DialogInterface{
  // Three actions form a single balanced footer; no duplicate action row in the body.
  Button threeActionFooter(String sideLabel,int glyph,boolean clearCenter,boolean compactWheel){
   if(secondary==null||primary==null)throw new IllegalStateException("Three actions require a back and a center");
-  threeActions=true;if(compactWheel)wheelReduction=54;
+  threeActions=true;backPair=false;if(compactWheel)wheelReduction=54;
   SheetActionButton back=(SheetActionButton)secondary;back.setIcon(SheetActionButton.BACK,secondary.getContentDescription()!=null?secondary.getContentDescription().toString():secondary.getText().toString());back.clearGlass(true);
   if(clearCenter)((SheetActionButton)primary).clearGlass(false);
   SheetActionButton side=(SheetActionButton)button(sideLabel,false);side.setIcon(glyph,sideLabel);side.clearGlass(true);
