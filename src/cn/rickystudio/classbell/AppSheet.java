@@ -172,7 +172,11 @@ final class AppSheet implements DialogInterface{
   int safeRight(){return Math.max(owner.safeRight,insetsReady?insetRight:0);}
   int safeTop(){return Math.max(owner.safeTop,insetsReady?insetTop:0)+owner.dp(7);}
   int safeBottom(){return Math.max(owner.safeBottom,insetsReady?insetBottom:0);}
-  int contentBottomInset(){return imeVisible?0:safeBottom();}
+  int contentBottomInset(){
+   // A hardware keyboard can report visible IME with an empty frame. A window
+   // fitted above a real keyboard also gets zero local IME, but no nav overlap.
+   return imeVisible?SheetGeometry.bottomContentInset(insetBottom,imeBottom):safeBottom();
+  }
   int platformAvailable(){return Math.max(1,owner.viewportHeight()-safeTop()-Math.max(imeBottom,contentBottomInset()));}
   int maxWindowHeight(){return platformAvailable()+contentBottomInset();}
   int panelWidth(){int width=owner.viewportWidth(),pane=owner.landscape()?owner.dp(owner.landscapeLayout().pane):width;return SheetGeometry.panelWidth(width,safeLeft(),pane,owner.landscape());}

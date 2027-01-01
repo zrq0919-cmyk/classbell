@@ -20,6 +20,7 @@ public final class CourseSheetTest{
    count+=2;
   }
   for(int h=240;h<=1200;h+=12)for(int top:new int[]{7,24,42})for(int nav:new int[]{0,24,36}){
+   ok(SheetGeometry.bottomContentInset(0,0)==0&&SheetGeometry.bottomContentInset(nav,0)==nav,"fitted IME vs hardware keyboard with visible navigation");
    ok(SheetGeometry.imeMargin(h,h,0)==0&&SheetGeometry.bottomContentInset(nav,0)==nav,"bottom background reaches system gesture edge");
    ok(SheetGeometry.availableHeight(h,h,top,nav,0)==h-top-nav,"normal body insets");
    int ime=Math.min(280,h/2);
@@ -35,7 +36,7 @@ public final class CourseSheetTest{
   ok(main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",\"编辑\",false,true)")&&main.contains("new AppSheet(this,\"选课\",picker,\"取消\",\"确定\",false,true)")&&!main.contains("directoryPage()"),"same wheel sheet management and selection");
   ok(main.contains("subjectEditor(id,changed)")&&main.contains("subjectEditor(null,changed)")&&main.contains("latest.archive(id)")&&main.contains("SubjectStore.save(this,latest)"),"management CRUD remains");
   ok(sheet.contains("R.style.ClassBellSheetDark:R.style.ClassBellSheetLight")&&sheet.contains("w.setLayout(targetWidth,ViewGroup.LayoutParams.WRAP_CONTENT)")&&sheet.contains("Gravity.BOTTOM|Gravity.LEFT")&&sheet.contains("float[] top={r,r,r,r,0,0,0,0}")&&!sheet.contains("outer.setPadding"),"sheet background reaches both lower edges, only top corners");
-  ok(sheet.contains("w.setDecorFitsSystemWindows(false)")&&sheet.contains("WindowInsets.Type.ime()")&&sheet.contains("WindowInsets.Type.mandatorySystemGestures()")&&sheet.contains("lp.setFitInsetsTypes(WindowInsets.Type.ime())")&&sheet.contains("imeVisible?0:safeBottom()"),"real edge/keyboard safe content");
+  ok(sheet.contains("w.setDecorFitsSystemWindows(false)")&&sheet.contains("WindowInsets.Type.ime()")&&sheet.contains("WindowInsets.Type.mandatorySystemGestures()")&&sheet.contains("lp.setFitInsetsTypes(WindowInsets.Type.ime())")&&sheet.contains("imeVisible?SheetGeometry.bottomContentInset(insetBottom,imeBottom):safeBottom()"),"real edge/keyboard safe content");
   ok(sheet.contains("setWindowAnimations(ValueAnimator.areAnimatorsEnabled()")&&!sheet.contains("OnPreDrawListener")&&!sheet.contains("panel.animate()")&&!sheet.contains("addOnLayoutChangeListener")&&sheet.contains("static final class Host extends Dialog")&&sheet.contains("final class AppSheet implements DialogInterface"),"single native content-window, no nested/fullscreen windows");
   ok(sheet.contains("if(existing==null)existing=new Host(owner)")&&sheet.contains("deck.post(navigate)")&&sheet.contains("stack.removeThrough(page)")&&sheet.contains("deck.freezeForClose();super.dismiss()"),"one host, synchronous logical close, coalesced visual navigation");
   ok(sheet.contains("removeView(current.panel);current=to")&&sheet.contains("setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)")&&sheet.contains("return host.navPosted||to!=null||super.onInterceptTouchEvent(e)")&&sheet.contains("freezeWheels(current.panel)"),"original page instances, detach hidden, block touches while transitioning");
