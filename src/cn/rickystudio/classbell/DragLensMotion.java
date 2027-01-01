@@ -47,6 +47,38 @@ final class DragLensMotion {
   if(Math.abs(stretch)<JELLY_REST&&!position.moving())stretch=0;
   jelly.aim(stretch,JELLY_K,JELLY_Z);jelly.step(dt);settleLift();
  }
+ // Shared physical spring for a cursor travelling in global split-dock coordinates.
+ // Distances are in the original cell units, not pixels or frame count.
+ static final class Cross {
+  final DragLensMotion motion=new DragLensMotion();
+  final DockMotion.Cursor from,to;final float density,hop;
+  final double units;boolean waitingForLift;
+  DockMotion.Cursor pose;
+  Cross(DockMotion.Cursor from,DockMotion.Cursor to,float pitch,float density,float initialLift,double initialJelly,float velocity){
+   this.from=from;this.to=to;this.density=density;hop=2*density;pose=from;
+   units=Math.max(1,Math.abs(to.x-from.x)/Math.max(1,pitch));
+   // A fresh cursor lifts before crossing the narrow gap next to the timer.
+   // Interrupted/reversed motion keeps its existing velocity and lift.
+   waitingForLift=initialLift<.45f&&Math.abs(velocity)<.1f;
+   motion.position.jump(0);motion.position.aim(waitingForLift?0:units,TRAVEL_K,TRAVEL_Z);
+   motion.position.velocity=Math.abs(to.x-from.x)>.1?velocity*units/(to.x-from.x):0;
+   motion.lift.jump(initialLift);motion.lift.aim(1,LIFT_K,LIFT_Z);
+   motion.jelly.jump(initialJelly);motion.swell.jump(0);motion.dropping=true;
+  }
+  void step(double dt){
+   if(waitingForLift&&motion.amount()>=.45f){waitingForLift=false;motion.position.aim(units,TRAVEL_K,TRAVEL_Z);}
+   motion.step(dt);double t=motion.position.value/units,shape=clamp(t,0,1);
+   pose=new DockMotion.Cursor((float)(from.x+(to.x-from.x)*t),
+    (float)(from.y+(to.y-from.y)*shape-hop*Math.sin(Math.PI*shape)),
+    (float)(from.w+(to.w-from.w)*shape),(float)(from.h+(to.h-from.h)*shape));
+  }
+  float amount(){return motion.amount();}
+  float sx(){return motion.sx(Math.max(1,pose.w),density);}
+  float sy(){return motion.sy(Math.max(1,pose.h),density);}
+  float velocity(){return (float)(motion.position.velocity*(to.x-from.x)/units);}
+  double jelly(){return motion.jelly.value;}
+  boolean active(){return motion.moving();}
+ }
  boolean moving(){return position.moving()||lift.moving()||jelly.moving()||swell.moving()||dropping;}
  float shellScale(float width,float density){return (float)(1+swell.value*Math.min(.25,16*50.0/62*density/Math.max(width,1)));}
  float amount(){return (float)clamp(lift.value,0,1);}

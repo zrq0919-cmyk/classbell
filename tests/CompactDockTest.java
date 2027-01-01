@@ -42,7 +42,7 @@ public final class CompactDockTest{
   String p="src/cn/rickystudio/classbell/",g=read(p+"SharedGlass.java"),s=read(p+"SplitDock.java"),dock=read(p+"GlassDock.java");
   check(g.contains("else refresh(); // Capture the latest geometry in this traversal")&&g.contains("if(warmup>0)"),"same traversal, startup guard");
   check(g.contains("!held&&!working")&&g.contains("if(held||working||!dirty")&&g.contains("if(submitted!=blurWorker)return"),"one worker, no extra queued frame");
-  check(!s.contains("GlassShadow")&&!s.substring(0,s.indexOf("final class CursorBridge")).contains("void onDraw(")&&s.contains("setWillNotDraw(true)")&&s.contains("setElevation(0)")&&s.contains("c.drawPath(path,fill)")&&!s.contains("new RuntimeShader"),"no cast shadow; one static chip bridge only");
+  check(!s.contains("GlassShadow")&&!s.contains("void onDraw(")&&s.contains("setWillNotDraw(true)")&&s.contains("setElevation(0)")&&s.contains("optics.transferCursor(cross.pose,cross.amount(),cross.sx(),cross.sy())")&&!s.contains("new RuntimeShader"),"no cast shadow; crossing uses shared optical plane only");
   check(s.contains("setPadding(x,y,x,y)")&&s.contains("optics.syncTransforms()"),"same physical anchors and whole-shell feedback");
   check(dock.contains("dp(ImmersiveGeometry.ICON),dp(ImmersiveGeometry.ICON)")&&dock.contains("labels.setPadding(0,dp(ImmersiveGeometry.INSET),0,dp(ImmersiveGeometry.INSET))")&&dock.contains("ImmersiveGeometry.contentBias(dp(ImmersiveGeometry.INSET),count,i)")&&dock.contains("cell.setPadding(Math.max(0,bias),0,Math.max(0,-bias),0)"),"compact icons; full-width accessible controls");
   check(g.contains("dp(48f)")&&g.contains("fullW/2")&&g.contains("dp(15.6f)"),"preserve spatial sampling quality");

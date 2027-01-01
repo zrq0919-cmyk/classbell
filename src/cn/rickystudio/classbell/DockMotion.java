@@ -15,11 +15,7 @@ final class DockMotion {
  static final class Cursor {
   final float x,y,w,h;
   Cursor(float x,float y,float w,float h){this.x=x;this.y=y;this.w=w;this.h=h;}
-  Cursor toward(Cursor next,float fraction,float hop){
-   float t=spring(fraction),shape=Math.max(0,Math.min(1,t));
-   float lift=(float)Math.sin(Math.PI*shape)*hop;
-   return new Cursor(x+(next.x-x)*t,y+(next.y-y)*shape-lift,w+(next.w-w)*shape,h+(next.h-h)*shape);
-  }
+
  }
  /** The newest tap owns the fade midpoint and cannot be overtaken by an old completion. */
  static final class Route {

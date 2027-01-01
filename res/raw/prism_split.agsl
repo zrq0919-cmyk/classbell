@@ -162,14 +162,22 @@ half4 dockMaterial(float2 p) {
 // Port of prism_ui c661c804 LensGlass and LiquidGlassStyle.lens.
 // Flutter's atlas obtains a composed backdrop. Android reads the same
 // already captured page plus the existing dock formula in this one pass.
+// 0 = left-local, 1 = right-local, 2 = cross-shell global cursor.
+// All three use the very same optical program and glyph atlas.
+bool globalLens(){return dragLensRight>1.5;}
+bool rightLens(){return dragLensRight>0.5&&dragLensRight<1.5;}
+float2 lensShellScale(){return globalLens()?float2(1.0):max(rightLens()?rightScale:leftScale,float2(0.001));}
 float2 lensLocalAt(float2 p){
-  bool right=dragLensRight>0.5;
+  if(globalLens())return p;
+  bool right=rightLens();
   float2 halfDock=right?size.yy*0.5:float2(leftWidth,size.y)*0.5;
   float2 origin=right?float2(size.x-size.y,0.0):float2(0.0);
   return (p-origin-halfDock)/max(right?rightScale:leftScale,float2(0.001))+halfDock;
 }
 float3 lensGeometry(float2 p){
-  return shellEdge(lensLocalAt(p)-dragLensRect.xy,dragLensRect.zw*max(dragLensScale,float2(0.001))*0.5,dragLensRight>0.5);
+  float2 halfLens=dragLensRect.zw*max(dragLensScale,float2(0.001))*0.5;
+  bool circle=rightLens()||(globalLens()&&abs(halfLens.x-halfLens.y)<0.25);
+  return shellEdge(lensLocalAt(p)-dragLensRect.xy,halfLens,circle);
 }
 float4 lensScene(float2 p,float amount){
   float4 behind=float4(source.eval(p));
@@ -184,7 +192,7 @@ float4 lensScene(float2 p,float amount){
 // Flutter ultra uses LensContent's second pane over an isolated glyph
 // layer. We reproduce that optical formula here without capturing again.
 float4 glyphSample(float2 p,bool through,float amount){
-  bool right=through?(dragLensRight>0.5):(p.x>leftWidth+(size.x-leftWidth-size.y)*0.5);
+  bool right=through&&!globalLens()?rightLens():(p.x>leftWidth+(size.x-leftWidth-size.y)*0.5);
   float width=right?size.y:leftWidth;
   float2 origin=right?float2(size.x-size.y,0.0):float2(0.0);
   float2 halfDock=float2(width,size.y)*0.5;
@@ -204,7 +212,7 @@ float4 glyphSample(float2 p,bool through,float amount){
   float3 normal=hairline>0.0?float3(19.0/255.0):float3(245.0/255.0);
   float3 accent=float3(0.0,166.0/255.0,240.0/255.0);
   float selected=right?dragGlyphSelected.y:dragGlyphSelected.x;
-  float3 iconColor=through||abs(selected-index)<0.1?accent:normal;
+  float3 iconColor=through||(!globalLens()&&abs(selected-index)<0.1)?accent:normal;
   // Text is always neutral, including while the lens crosses it. Optics
   // may split colours at its edge but the main fill never flashes blue.
   float3 rgb=iconColor*icon+normal*text;
@@ -218,7 +226,7 @@ float4 refractedGlyph(float2 p,float3 edge,float amount){
   // LiquidGlassStyle.lensContent: positive circular bevel (14dp),
   // 3.6dp dispersion, rim 0; source clips only this transparent layer.
   float depth=min(14.0*density*amount,minor)*(1.0-sqrt(max(0.0,1.0-rise*rise)));
-  float2 shellScale=max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));
+  float2 shellScale=lensShellScale();
   float2 pos=p-edge.yz*depth*shellScale;
   float4 base=glyphSample(pos,true,amount);
   float frost=2.5*density*amount*rise*rise;
@@ -248,11 +256,17 @@ float4 glyphComposite(float4 material,float2 p,float3 edge,float mask,float amou
 }
 half4 main(float2 p){
   half4 rest=dockMaterial(p);
-  if(single>0.5||dragLensMix<=0.003921569||dragLensRect.z<=0.0||dragLensRect.w<=0.0)return rest;
+  if(single>0.5||(!globalLens()&&dragLensMix<=0.003921569)||dragLensRect.z<=0.0||dragLensRect.w<=0.0)return rest;
   float amount=clamp(dragLensMix,0.0,1.0);
   float3 edge=lensGeometry(p);
   float mask=clamp(0.5-edge.x,0.0,1.0);
   if(mask<=0.0)return half4(glyphComposite(float4(rest),p,edge,0.0,amount));
+  // At the first/last global frame render exactly the ordinary platter,
+  // not a fully opaque copy of the page or an invisible selection.
+  if(globalLens()&&amount<=0.003921569){
+    float alpha=dragPlatter.a*mask;
+    return half4(glyphComposite(float4(dragPlatter.rgb*alpha,alpha)+float4(rest)*(1.0-alpha),p,edge,mask,0.0));
+  }
   float inset=max(-edge.x,0.0);
   float2 normal=edge.yz;
   float halfMinor=min(dragLensRect.z*dragLensScale.x,dragLensRect.w*dragLensScale.y)*0.5;
@@ -260,7 +274,7 @@ half4 main(float2 p){
   // Negative lens refraction: samples OUTWARD and eases off at both rim
   // and middle; unlike the original dock's inward circular bevel.
   float2 shift=normal*(4.3*density*amount)*smoothstep(0.0,bevel,inset)*(1.0-smoothstep(bevel,halfMinor,inset));
-  float2 transformed=shift*max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));
+  float2 transformed=shift*lensShellScale();
   float2 pos=p+transformed;
   float4 base=lensScene(pos,amount);
   // Flutter uses a many-tap frost disc. Reuse at most two local samples
@@ -275,7 +289,7 @@ half4 main(float2 p){
   if(inset<10.0*density){
     float2 part=normal.yx*0.5*(6.5*density*amount)*(0.6+0.4*abs(normal.y)*max(1.0-inset/(7.0*density),0.0))
       *(1.0-smoothstep(7.0*density,10.0*density,inset));
-    part*=max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));
+    part*=lensShellScale();
     float4 red=lensScene(pos+part,amount),blue=lensScene(pos-part,amount);
     float widest=max(base.a,max(red.a,blue.a));
     // Captured page is normally opaque. Match ground for partial alpha.

@@ -7,7 +7,7 @@ import skia
 from PIL import Image,ImageDraw
 old,new=[skia.RuntimeEffect.MakeForShader(Path(p).read_text(encoding='utf8')) for p in (sys.argv[1],'res/raw/prism_split.agsl')]
 source_program=Path('res/raw/prism_split.agsl').read_text(encoding='utf8')
-noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));','float2 transformed=float2(0.0);').replace('part*=max(dragLensRight>0.5?rightScale:leftScale,float2(0.001));','part=float2(0.0);'))
+noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*lensShellScale();','float2 transformed=float2(0.0);').replace('part*=lensShellScale();','part=float2(0.0);'))
 d=2.;w,h=554,100;left=438;padX,padY=36,20;W,H=w+padX*2,h+padY*2
 pressScale=1+16*50/62*d/left
 inset=round(4*50/56*d);lensW=(left+2*inset)/3;lensH=h-2*inset;pitch=lensW-2*inset

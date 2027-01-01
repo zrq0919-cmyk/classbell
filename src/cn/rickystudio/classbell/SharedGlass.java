@@ -16,7 +16,8 @@ final class SharedGlass extends View{
  int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3),lensPaint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path(),lensPath=new Path();
  float lensMix,lensX,lensY,lensW,lensH,lensSX=1,lensSY=1;
- boolean lensRight,nativeGlyphs;int glyphKey,glyphFailedKey=Integer.MIN_VALUE,glyphLeft=-2,glyphRight=-2;
+ boolean lensRight,lensGlobal,nativeGlyphs;
+ DockMotion.Cursor transferPose;float transferMix,transferSX=1,transferSY=1;int glyphKey,glyphFailedKey=Integer.MIN_VALUE,glyphLeft=-2,glyphRight=-2;
  Bitmap glyphAtlas;BitmapShader glyphShader;Shader transparentGlyph;
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
  Bitmap soft,haze;int materialPad;boolean expandedCapture=true;RuntimeShader shader;float lx=1,ly=1,rx=1,ry=1;boolean materialNight;
@@ -116,22 +117,28 @@ final class SharedGlass extends View{
    else refresh(); // Capture the latest geometry in this traversal, not 26ms after it.
   }
  }
+ void transferCursor(DockMotion.Cursor pose,float amount,float sx,float sy){
+  transferPose=pose;transferMix=amount;transferSX=sx;transferSY=sy;syncTransforms();
+ }
+ boolean lensActive(){return lensGlobal||lensMix>DragLensMotion.ACTIVE;}
  void syncTransforms(){
   if(left==null||right==null)return;
   float a=left.surface.getScaleX(),b=left.surface.getScaleY(),c=right.surface.getScaleX(),d=right.surface.getScaleY();
   boolean useRight=right.lensAmount>DragLensMotion.ACTIVE&&(right.touching||left.lensAmount<=DragLensMotion.ACTIVE);
   GlassDock owner=useRight?right:left;
   View p=owner.pill;float mix=owner.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f,sx=p.getScaleX(),sy=p.getScaleY();
+  boolean global=transferPose!=null;
+  if(global){useRight=false;mix=transferMix;w=transferPose.w;h=transferPose.h;x=transferPose.x;y=transferPose.y;sx=transferSX;sy=transferSY;}
   boolean shellChanged=Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)>=.001f;
-  boolean lensChanged=useRight!=lensRight||Math.abs(mix-lensMix)>=.0001f||mix>0f&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
+  boolean lensChanged=global!=lensGlobal||useRight!=lensRight||Math.abs(mix-lensMix)>=.0001f||(global||mix>0f)&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
   boolean selectionChanged=glyphLeft!=left.selected||glyphRight!=right.selected;
   if(!shellChanged&&!lensChanged&&!selectionChanged)return;
-  if(mix>DragLensMotion.ACTIVE&&(lensMix<=DragLensMotion.ACTIVE||glyphShader==null))ensureGlyphAtlas();
-  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensRight=useRight;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;glyphLeft=left.selected;glyphRight=right.selected;
+  if((global||mix>DragLensMotion.ACTIVE)&&(!lensActive()||glyphShader==null))ensureGlyphAtlas();
+  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensRight=useRight;lensGlobal=global;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;glyphLeft=left.selected;glyphRight=right.selected;
   if(nativeReady&&shader!=null){try{
    if(shellChanged){shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}
    if(lensChanged||selectionChanged)setLensUniforms();
-   setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
+   setNativeGlyphs(lensActive()&&glyphShader!=null);
   }catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);}}
   invalidate();
  }
@@ -164,7 +171,7 @@ final class SharedGlass extends View{
  }
  void setLensUniforms(){
   shader.setFloatUniform("dragLensMix",lensMix);
-  shader.setFloatUniform("dragLensRight",lensRight?1f:0f);
+  shader.setFloatUniform("dragLensRight",lensGlobal?2f:lensRight?1f:0f);
   shader.setFloatUniform("dragLensRect",lensX,lensY,lensW,lensH);
   shader.setFloatUniform("dragLensScale",lensSX,lensSY);
   shader.setFloatUniform("dragGlyphSelected",glyphLeft,glyphRight);
@@ -196,7 +203,7 @@ final class SharedGlass extends View{
    }
    shader.setInputShader("source",nextSharp);shader.setInputShader("haze",nextHaze);
    sharpInput=nextSharp;hazeInput=nextHaze;shader.setFloatUniform("tabWeight",tab.weight);
-   shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);setLensUniforms();nativeReady=true;setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
+   shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);setLensUniforms();nativeReady=true;setNativeGlyphs(lensActive()&&glyphShader!=null);
   }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());}
  }
  void refresh(){
@@ -244,12 +251,12 @@ final class SharedGlass extends View{
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(left==null||right==null||getWidth()<=0||getHeight()<=0)return;rect.set(0,0,getWidth(),getHeight());paint.setShader(null);paint.setColor(Color.WHITE);
   if(nativeReady&&soft!=null&&shader!=null&&c.isHardwareAccelerated()){
    try{
-    if(lensMix>DragLensMotion.ACTIVE&&glyphShader==null){ensureGlyphAtlas();shader.setInputShader("dragGlyphs",glyphShader!=null?glyphShader:transparentGlyph);setLensUniforms();}
-    setNativeGlyphs(lensMix>DragLensMotion.ACTIVE&&glyphShader!=null);
+    if(lensActive()&&glyphShader==null){ensureGlyphAtlas();shader.setInputShader("dragGlyphs",glyphShader!=null?glyphShader:transparentGlyph);setLensUniforms();}
+    setNativeGlyphs(lensActive()&&glyphShader!=null);
     paint.setShader(shader);
     // Existing inactive shadow padding is sufficient for a transient lifted
     // selection. Static size/capture remain fixed; parent never clips children.
-    if(lensMix>DragLensMotion.ACTIVE)c.drawRect(-dp(36f),-dp(16f),getWidth()+dp(36f),getHeight()+dp(16f),paint);
+    if(lensActive())c.drawRect(-dp(36f),-dp(16f),getWidth()+dp(36f),getHeight()+dp(16f),paint);
     else c.drawRect(rect,paint);
     paint.setShader(null);return;
    }
@@ -284,14 +291,14 @@ final class SharedGlass extends View{
    }
    c.drawPath(clip,fallbackEdgeBase);c.drawPath(clip,fallbackOuter);
   }c.restoreToCount(save);
-  if(lensMix>DragLensMotion.ACTIVE&&lensW>0&&lensH>0){
+  if(lensActive()&&lensW>0&&lensH>0){
    // Low API fallback: same expansion, fade and reuse of existing haze.
    // It is a translucent optical approximation, not native edge refraction.
    lensPath.rewind();float width=lensRight?right.getWidth():left.getWidth(),ox=lensRight?getWidth()-right.getWidth():0;
-   float sx=lensRight?rx:lx,sy=lensRight?ry:ly;
-   float x=ox+(lensX-width*.5f)*sx+width*.5f,y=(lensY-getHeight()*.5f)*sy+getHeight()*.5f;
+   float sx=lensGlobal?1f:lensRight?rx:lx,sy=lensGlobal?1f:lensRight?ry:ly;
+   float x=lensGlobal?lensX:ox+(lensX-width*.5f)*sx+width*.5f,y=lensGlobal?lensY:(lensY-getHeight()*.5f)*sy+getHeight()*.5f;
    float w=lensW*lensSX,h=lensH*lensSY;
-   DockSilhouette.add(lensPath,x-w*.5f,y-h*.5f,w,h,sx,sy,lensRight);
+   DockSilhouette.add(lensPath,x-w*.5f,y-h*.5f,w,h,sx,sy,lensRight||lensGlobal&&Math.abs(w-h)<.5f);
    int ls=c.save();c.clipPath(lensPath);lensPaint.setStyle(Paint.Style.FILL);
    int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
    lensPaint.setColor(platter);lensPaint.setAlpha(Math.round(Color.alpha(platter)*(1f-lensMix)));c.drawPath(lensPath,lensPaint);
