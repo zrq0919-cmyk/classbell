@@ -51,6 +51,11 @@ final class SheetGeometry{
   }
   java.util.List<T> clear(){return list.isEmpty()?new java.util.ArrayList<T>():removeThrough(list.get(0));}
  }
+ // A scrolling title replaces the same fixed chrome. Keep the old
+ // body viewport budget, adding the title and its original gap once.
+ static int scrollViewportCap(int bodyCap,int titleHeight,int titleGap){
+  return Math.max(1,bodyCap)+Math.max(0,titleHeight)+Math.max(0,titleGap);
+ }
  static int wheelCap(int safeHeight,int errorHeight){return Math.max(1,Math.min(WHEEL_MAX,safeHeight-WHEEL_CHROME-Math.max(0,errorHeight)));}
  static int listCap(int safeHeight){return Math.max(1,Math.min(MAX_LIST,Math.min(Math.max(1,safeHeight-CHROME),Math.max(MIN_LIST,(int)(safeHeight*.43f)))));}
 }

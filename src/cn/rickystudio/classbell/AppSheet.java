@@ -42,19 +42,48 @@ final class AppSheet implements DialogInterface{
     super.onMeasure(w,h);
    }
   };panel.setOrientation(1);panel.setClipChildren(false);panel.setClipToPadding(false);panel.setPadding(c.dp(34),c.dp(wheelBody?13:20),c.dp(34),c.dp(wheelBody?12:16));
-  TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
+  TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   scroll=new ScrollView(c){
-   @Override protected void onMeasure(int w,int h){int safe=safeHeight();int cap=courseList?c.dp(SheetGeometry.listCap(Math.round(safe/c.getResources().getDisplayMetrics().density))):c.landscape()?Math.max(c.dp(48),safe-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);cap=Math.min(cap,Math.max(1,safe-c.dp(SheetGeometry.CHROME+(error!=null&&error.getVisibility()==View.VISIBLE?32:0))));int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));}
-  };scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(courseList);if(courseList){scroll.setScrollbarFadingEnabled(true);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);}LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=c.dp(wheelBody?9:16);
+   @Override protected void onMeasure(int w,int h){
+    int safe=safeHeight();
+    int cap=courseList?c.dp(SheetGeometry.listCap(Math.round(safe/c.getResources().getDisplayMetrics().density))):c.landscape()?Math.max(c.dp(48),safe-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);
+    cap=Math.min(cap,Math.max(1,safe-c.dp(SheetGeometry.CHROME+(error!=null&&error.getVisibility()==View.VISIBLE?32:0))));
+    // The title belongs to the scrolled content, not a new sticky chrome
+    // row. Add back its original measured height and gap so the initial
+    // viewport and contour retain exactly the previous sizing.
+    headingView.measure(w,MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+    int viewport=SheetGeometry.scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16));
+    int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?viewport:Math.min(viewport,MeasureSpec.getSize(h));
+    super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));
+   }
+  };
+  scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(courseList);
+  if(courseList)scroll.setScrollbarFadingEnabled(true);
+  // Default Android EdgeEffect stretches/tints the top/bottom at the
+  // limit. A sheet already has its own flat rounded contour and scroll
+  // bounds; never add a competing edge flash or stretch atop this.
+  scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+  scroll.setVerticalFadingEdgeEnabled(false);scroll.setHorizontalFadingEdgeEnabled(false);
+  scroll.setClipChildren(true);scroll.setClipToPadding(true);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
   if(wheelBody){
    // A wheel is its own bounded gesture surface, never a child of a ScrollView.
+   // Rotating the wheel changes the chosen item, not the sheet's scroll position.
+   panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9);
    wheelFrame=new FrameLayout(c){@Override protected void onMeasure(int w,int h){
     int safe=safeHeight(),cap=c.dp(SheetGeometry.wheelCap(Math.round(safe/c.getResources().getDisplayMetrics().density),error!=null&&error.getVisibility()==View.VISIBLE?32:0));
     if(MeasureSpec.getMode(h)!=MeasureSpec.UNSPECIFIED)cap=Math.max(1,Math.min(cap,MeasureSpec.getSize(h)));
     super.onMeasure(w,MeasureSpec.makeMeasureSpec(cap,MeasureSpec.EXACTLY));
    }};
    wheelFrame.addView(body,new FrameLayout.LayoutParams(-1,-1));panel.addView(wheelFrame,bp);
-  }else{wheelFrame=null;scroll.addView(body,new ScrollView.LayoutParams(-1,-2));panel.addView(scroll,bp);}
+  }else{
+   wheelFrame=null;
+   LinearLayout content=new LinearLayout(c);content.setOrientation(1);
+   content.addView(title,new LinearLayout.LayoutParams(-1,-2));
+   LinearLayout.LayoutParams contentBody=new LinearLayout.LayoutParams(-1,-2);contentBody.topMargin=c.dp(16);
+   content.addView(body,contentBody);
+   scroll.addView(content,new ScrollView.LayoutParams(-1,-2));panel.addView(scroll,bp);
+  }
   bodyView=wheelBody?wheelFrame:scroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
   footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
@@ -92,6 +121,14 @@ final class AppSheet implements DialogInterface{
   return Math.max(1,Math.min(available,measureCap-bottom));
  }
  void reflow(){if(showing&&host!=null)host.reflow();}
+ // Preserve the editor's existing initial jump to the selected lesson:
+ // obtain its position in the scroll content, including the new title.
+ void scrollToContent(View target){
+  if(wheelBody||target==null)return;
+  Rect location=new Rect(0,0,target.getWidth(),target.getHeight());
+  scroll.offsetDescendantRectToMyCoords(target,location);
+  scroll.scrollTo(0,location.top);
+ }
  void applyGeometry(Host h){
   int l=h.safeLeft(),r=h.safeRight(),target=h.panelWidth();
   int rightSafe=h.owner.landscape()&&target<h.owner.viewportWidth()-r?0:r;
@@ -103,18 +140,20 @@ final class AppSheet implements DialogInterface{
    panel.setPadding(padLeft,panel.getPaddingTop(),padRight,padBottom);
   int available=h.platformAvailable();if(lastAvailable!=available){lastAvailable=available;panel.requestLayout();}
  }
- // Move headings and the body with the same changing contour. Only the
+ // Move the whole scrolled column, or the wheel and its separate title, with
+ // the same changing contour. Only the
  // footer/error remain at the natural page bottom. Crop the body before
  // the footer rather than letting tall content obscure its actions.
  void morphContent(float height){
   float shift=SheetGeometry.contentTopOffset(panel.getMeasuredHeight(),height);
-  headingView.setTranslationY(shift);bodyView.setTranslationY(shift);
+  if(wheelBody)headingView.setTranslationY(shift);
+  bodyView.setTranslationY(shift);
   int end=error.getVisibility()==View.VISIBLE?error.getTop()-owner.dp(10):footer.getTop()-owner.dp(wheelBody?10:20);
   int visible=SheetGeometry.visibleBody(bodyView.getHeight(),bodyView.getTop(),end,shift);
   if(visible==bodyView.getHeight())bodyView.setClipBounds(null);
   else{bodyClip.set(0,0,bodyView.getWidth(),visible);bodyView.setClipBounds(bodyClip);}
  }
- void resetMorphContent(){headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
+ void resetMorphContent(){if(wheelBody)headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
  // The single native bounded Window. All nested pages are logical
  // DialogInterface objects; only first/last page use vertical Window animations.
  static final class Host extends Dialog{

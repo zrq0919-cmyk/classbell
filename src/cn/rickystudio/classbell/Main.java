@@ -547,7 +547,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.8.9";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.0";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -724,7 +724,7 @@ public final class Main extends Activity {
   }};
   update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled");SubjectStore.stage(this,save,assignments);UsageStats.stage(this,save,Daily.enabled(this),edited,assignments);if(!save.commit()){dialog.error("保存未完成");return;}Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}catch(RuntimeException ex){dialog.error("无法保存，原记录未修改");}});dialog.show();
   // Direct tap on a lesson opens the existing editor at that exact lesson; add/remove/save remain unchanged.
-  dialog.scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){dialog.scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(target[0]!=null)dialog.scroll.scrollTo(0,target[0].getTop());}});
+  dialog.scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){dialog.scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(target[0]!=null)dialog.scrollToContent(target[0]);}});
  }
  void settings(Intent i){try{startActivity(i);}catch(Exception e){Toast.makeText(this,"请在系统设置中开启相应权限",Toast.LENGTH_LONG).show();tick(true);}}
  boolean enabled(){return Cue.nm(this).areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED);}

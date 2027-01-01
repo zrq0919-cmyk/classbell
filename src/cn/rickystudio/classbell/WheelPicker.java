@@ -124,12 +124,13 @@ final class WheelPicker extends View {
   canvas.restoreToCount(save);
  }
  private void drawGear(Canvas canvas,float cy,float enabledAlpha){
-  if(rulerWidth<dp(3))return;
-  boolean moving=dragging||scrollSettle;
-  float flash=WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animateAllowed());
-  // Static scale remains clearly visible at rest; only a small brightness accent
-  // fades after scrolling. Spatial fade is the same cylindrical one as the text.
-  float emphasis=(.86f+.14f*flash)*enabledAlpha;
+  if(rulerWidth<dp(3)||items.size()<2)return;
+  boolean moving=dragging||scrollSettle,animate=animateAllowed();
+  float reveal=WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animate);
+  // The entire ruler, including its center guide, is transient. Spatial
+  // graduation fade still follows the text; once settled the scale fades out.
+  if(reveal<=0)return;
+  float emphasis=reveal*enabledAlpha;
   float x=getWidth()-getPaddingRight()-dp(1.5f);
   float top=getPaddingTop(),bottom=getHeight()-getPaddingBottom();
   gear.setColor(dark?0xffd2d3d7:0xff47484d);
@@ -152,10 +153,10 @@ final class WheelPicker extends View {
    }
   }
   // Selection is a single horizontal longer graduation, never an arrow.
-  gear.setAlpha(Math.round(255*enabledAlpha*(.92f+.08f*flash)));
+  gear.setAlpha(Math.round(255*emphasis));
   gear.setStrokeWidth(dp(1.7f));
   canvas.drawLine(x-rulerWidth,cy,x,cy,gear);
-  if(!moving&&flash>0&&animateAllowed())postInvalidateOnAnimation();
+  if(!moving&&animate)postInvalidateOnAnimation();
  }
  private boolean animateAllowed(){return !reducedMotion&&ValueAnimator.areAnimatorsEnabled();}
  private void move(double to,boolean human){move(to,human,false);}

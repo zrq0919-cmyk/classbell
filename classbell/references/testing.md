@@ -184,3 +184,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 
 ## 0.8.9 二三级转场复查
 - `python3 tests/replay_sheet_height.py` 和 `python3 tests/replay_sheet_stack.py`：验证固定窗口边界、两页横推、共享轮廓与标题/正文、独立底部动作区、空白区取消及反向切页；不得以逻辑回放代替真机窗口合成和连续帧验收。实机验证排课→时间选择→取消/确认，软键盘、横屏、长短页与减弱动效。
+
+## 0.9.0 滚动与标题
+- `WheelFeedbackTest` 验证滚轮侧刻度仅真实拖动或惯性出现，停止淡出，静止不绘制；`CourseSheetTest` 和 `replay_sheet_height.py` 验证标题/正文同滚、固定动作区、关闭原生边缘效果及滚动位置保留。ColorOS 顶底闪烁需复验。

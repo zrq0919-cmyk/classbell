@@ -28,6 +28,24 @@ public final class WheelFeedbackTest {
   check(WheelFeedback.indicatorAlpha(false,100,100,false)==0);
   float last=1;for(int i=0;i<=200;i++){float next=WheelFeedback.indicatorAlpha(false,0,i,true);check(next<=last&&next>=0);last=next;}
   String wheel=new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/WheelPicker.java")),StandardCharsets.UTF_8);
+  check(WheelFeedback.indicatorAlpha(false,100,1000,true)==0);
+  check(WheelFeedback.indicatorAlpha(true,100,1000,true)==1);
+  // Production drawGear has a zero-alpha early exit before ANY marks (also
+  // center), same reveal multiplier for all minor/major marks and center,
+  // only a bounded fade invalidation while still visible.
+  String gear=wheel.substring(wheel.indexOf("private void drawGear("),wheel.indexOf("private boolean animateAllowed()"));
+  check(gear.contains("rulerWidth<dp(3)||items.size()<2"));
+  check(gear.contains("boolean moving=dragging||scrollSettle,animate=animateAllowed()"));
+  check(gear.contains("WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animate)"));
+  check(gear.indexOf("if(reveal<=0)return;")>=0&&gear.indexOf("if(reveal<=0)return;")<gear.indexOf("canvas.drawLine("));
+  check(gear.contains("float emphasis=reveal*enabledAlpha"));
+  check(gear.contains("255*emphasis*(float)WheelMath.rulerAlpha(d,major)"));
+  check(gear.contains("gear.setAlpha(Math.round(255*emphasis))"));
+  check(gear.contains("canvas.drawLine(x-rulerWidth,cy,x,cy,gear)"));
+  check(gear.contains("if(!moving&&animate)postInvalidateOnAnimation()"));
+  check(gear.contains("WheelMath.rulerFirst(position,items.size(),rowHeight,halfHeight)"));
+  check(gear.contains("WheelMath.rulerLast(position,items.size(),rowHeight,halfHeight)"));
+  check(!gear.contains(".86f+.14f")&&!gear.contains(".92f+.08f"));
   String audio=new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/WheelDetentSound.java")),StandardCharsets.UTF_8);
   // Old API, recent supported clock, recent rejected clock with one fallback,
   // both rejected, and off/no selection change. Never ask twice after success.
