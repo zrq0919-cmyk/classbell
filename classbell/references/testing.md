@@ -181,3 +181,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 ## 0.8.8 真机反馈修复回归
 - 跑 `python3 tests/replay_sheet_height.py`；嵌套长短页双向滑动、异步窗口高变化及 IME 底边时，两页动作区始终以真实底部为锚，公共轮廓继续插值；结尾不跳。
 - WheelMathTest / WheelFeedbackTest 覆盖首尾选项、可见范围、真实跨档触感、旧版与 API34+ 回落和关闭触感；真实 ColorOS 触感、动画连续性待手机验收。
+
+## 0.8.9 二三级转场复查
+- `python3 tests/replay_sheet_height.py` 和 `python3 tests/replay_sheet_stack.py`：验证固定窗口边界、两页横推、共享轮廓与标题/正文、独立底部动作区、空白区取消及反向切页；不得以逻辑回放代替真机窗口合成和连续帧验收。实机验证排课→时间选择→取消/确认，软键盘、横屏、长短页与减弱动效。

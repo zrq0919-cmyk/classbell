@@ -7,7 +7,7 @@ def piece(a,b):
     start=src.index(a);return src[start:src.index(b,start)]
 page=piece(' void setOnDismissListener(', ' int safeHeight()')
 host=piece('  void push(AppSheet page)', '  void edgeBars(Window w)')
-stop=piece('  @Override protected void onStop(){', '\n }\n // One bounded surface')
+stop=piece('  @Override protected void onStop(){', '\n }\n // One fixed native envelope')
 # Inset/nav controller publication is a platform side effect, not page routing.
 host='\n'.join(line for line in host.splitlines() if 'WindowInsetsController bars=' not in line)
 harness="""package cn.rickystudio.classbell;
@@ -98,5 +98,5 @@ harness+=page+"""
 }
 """
 (o/'AppSheet.java').write_text(harness,encoding='utf8')
-sp.run(['javac','-encoding','UTF-8','-d',o,o/'AppSheet.java',s/'SheetGeometry.java',s/'CapsuleGeometry.java',s/'DialGeometry.java'],check=True)
+sp.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-encoding','UTF-8','-d',o,o/'AppSheet.java',s/'SheetGeometry.java',s/'CapsuleGeometry.java',s/'DialGeometry.java'],check=True)
 sp.run(['java','-cp',o,'cn.rickystudio.classbell.AppSheet'],check=True)

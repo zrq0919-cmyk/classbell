@@ -26,6 +26,17 @@ final class SheetGeometry{
  // host; the shared clip masks its top instead of pushing its footer down.
  static float bottomAnchor(int deckHeight,int pageHeight){return deckHeight-pageHeight;}
 
+ // A single non-fullscreen envelope, constrained by the actual available
+ // viewport. Portrait reserves the largest supported body plus chrome;
+ // landscape uses the existing left pane and available vertical bounds.
+ static int windowEnvelope(int maxAvailable,int body,int chrome,int bottom,boolean landscape){
+  return Math.max(1,landscape?maxAvailable:Math.min(maxAvailable,Math.max(1,body)+Math.max(0,chrome)+Math.max(0,bottom)));
+ }
+ static float contentTopOffset(int pageHeight,float contourHeight){return pageHeight-contourHeight;}
+ static int visibleBody(int bodyHeight,int bodyTop,int footerLimit,float shift){
+  return Math.max(0,Math.min(bodyHeight,(int)Math.floor(footerLimit-bodyTop-shift)));
+ }
+
  static float outgoingX(int w,int direction,float t){return -direction*w*progress(t);}
  static float incomingX(int w,int direction,float t){return direction*w*(1-progress(t));}
  static final class Stack<T>{

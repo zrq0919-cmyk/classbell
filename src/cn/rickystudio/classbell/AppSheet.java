@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Rect;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -25,7 +26,8 @@ final class AppSheet implements DialogInterface{
  final Main owner;
  final ScrollView scroll;final LinearLayout panel;
  final Button primary,secondary;
- final TextView error;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
+ final TextView error,headingView;final LinearLayout footer;final View bodyView;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
+ final Rect bodyClip=new Rect();
  int measureCap=Integer.MAX_VALUE,lastAvailable=-1;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
@@ -39,8 +41,8 @@ final class AppSheet implements DialogInterface{
     else if(MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED)measureCap=Integer.MAX_VALUE;
     super.onMeasure(w,h);
    }
-  };panel.setOrientation(1);panel.setPadding(c.dp(34),c.dp(wheelBody?13:20),c.dp(34),c.dp(wheelBody?12:16));
-  TextView title=c.sectionCaption(heading);title.setTextSize(wheelBody?22:24);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
+  };panel.setOrientation(1);panel.setClipChildren(false);panel.setClipToPadding(false);panel.setPadding(c.dp(34),c.dp(wheelBody?13:20),c.dp(34),c.dp(wheelBody?12:16));
+  TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
   scroll=new ScrollView(c){
    @Override protected void onMeasure(int w,int h){int safe=safeHeight();int cap=courseList?c.dp(SheetGeometry.listCap(Math.round(safe/c.getResources().getDisplayMetrics().density))):c.landscape()?Math.max(c.dp(48),safe-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);cap=Math.min(cap,Math.max(1,safe-c.dp(SheetGeometry.CHROME+(error!=null&&error.getVisibility()==View.VISIBLE?32:0))));int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(h));super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));}
   };scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(courseList);if(courseList){scroll.setScrollbarFadingEnabled(true);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);}LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=c.dp(wheelBody?9:16);
@@ -53,8 +55,9 @@ final class AppSheet implements DialogInterface{
    }};
    wheelFrame.addView(body,new FrameLayout.LayoutParams(-1,-1));panel.addView(wheelFrame,bp);
   }else{wheelFrame=null;scroll.addView(body,new ScrollView.LayoutParams(-1,-2));panel.addView(scroll,bp);}
+  bodyView=wheelBody?wheelFrame:scroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
-  LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
+  footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
   secondary=cancel==null?null:button(cancel,false);
   if(secondary!=null){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
   primary=confirm==null?null:button(confirm,true);
@@ -100,16 +103,28 @@ final class AppSheet implements DialogInterface{
    panel.setPadding(padLeft,panel.getPaddingTop(),padRight,padBottom);
   int available=h.platformAvailable();if(lastAvailable!=available){lastAvailable=available;panel.requestLayout();}
  }
- // The single native content-sized Window. All nested pages are logical
+ // Move headings and the body with the same changing contour. Only the
+ // footer/error remain at the natural page bottom. Crop the body before
+ // the footer rather than letting tall content obscure its actions.
+ void morphContent(float height){
+  float shift=SheetGeometry.contentTopOffset(panel.getMeasuredHeight(),height);
+  headingView.setTranslationY(shift);bodyView.setTranslationY(shift);
+  int end=error.getVisibility()==View.VISIBLE?error.getTop()-owner.dp(10):footer.getTop()-owner.dp(wheelBody?10:20);
+  int visible=SheetGeometry.visibleBody(bodyView.getHeight(),bodyView.getTop(),end,shift);
+  if(visible==bodyView.getHeight())bodyView.setClipBounds(null);
+  else{bodyClip.set(0,0,bodyView.getWidth(),visible);bodyView.setClipBounds(bodyClip);}
+ }
+ void resetMorphContent(){headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
+ // The single native bounded Window. All nested pages are logical
  // DialogInterface objects; only first/last page use vertical Window animations.
  static final class Host extends Dialog{
   final Main owner;final Deck deck;final SheetGeometry.Stack<AppSheet> stack=new SheetGeometry.Stack<>();
-  int insetLeft,insetTop,insetRight,insetBottom,imeBottom,lastWidth=-1,lastAvailable=-1;
-  boolean insetsReady,imeVisible,accepting=true,navPosted;
+  int insetLeft,insetTop,insetRight,insetBottom,imeBottom,lastWidth=-1,lastAvailable=-1,lastIme=-1;
+  boolean insetsReady,imeVisible,accepting=true,navPosted,deferredReflow;
   final Runnable navigate=this::navigateNow;
   Host(Main c){
    super(c,c.night?R.style.ClassBellSheetDark:R.style.ClassBellSheetLight);owner=c;requestWindowFeature(Window.FEATURE_NO_TITLE);
-   deck=new Deck(c,this);setContentView(deck,new ViewGroup.LayoutParams(-1,-2));setCanceledOnTouchOutside(true);
+   deck=new Deck(c,this);setContentView(deck,new ViewGroup.LayoutParams(-1,-1));setCanceledOnTouchOutside(true);
    Window w=getWindow();if(w!=null){
     w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.48f);
     w.setGravity(Gravity.BOTTOM|Gravity.LEFT);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -205,26 +220,42 @@ final class AppSheet implements DialogInterface{
   int platformAvailable(){return Math.max(1,owner.viewportHeight()-safeTop()-Math.max(imeBottom,contentBottomInset()));}
   int maxWindowHeight(){return platformAvailable()+contentBottomInset();}
   int panelWidth(){int width=owner.viewportWidth(),pane=owner.landscape()?owner.dp(owner.landscapeLayout().pane):width;return SheetGeometry.panelWidth(width,safeLeft(),pane,owner.landscape());}
+  // Reserve the maximum ordinary sheet envelope once, not its current
+  // page height. The old WRAP_CONTENT host changed its native Surface
+  // bounds at both endpoints; Android could present a newly measured
+  // buffer at the old window origin for a frame. Never resize for a page.
+  int windowEnvelope(){
+   int body=Math.max(owner.dp(SheetGeometry.WHEEL_MAX),Math.round(owner.getResources().getDisplayMetrics().heightPixels*.56f));
+   int chrome=owner.dp(160+Math.round(64*owner.getResources().getConfiguration().fontScale));
+   return SheetGeometry.windowEnvelope(maxWindowHeight(),body,chrome,contentBottomInset(),owner.landscape());
+  }
   void reflow(){
    int width=panelWidth(),available=platformAvailable(),targetWidth=owner.landscape()?width:ViewGroup.LayoutParams.MATCH_PARENT;
-   if(lastWidth!=width||lastAvailable!=available){lastWidth=width;lastAvailable=available;deck.finishNow();}
-   Window w=getWindow();if(w!=null){WindowManager.LayoutParams lp=w.getAttributes();if(lp.width!=targetWidth||lp.height!=ViewGroup.LayoutParams.WRAP_CONTENT)w.setLayout(targetWidth,ViewGroup.LayoutParams.WRAP_CONTENT);}
+   int targetHeight=windowEnvelope();
+   boolean frameChanged=lastWidth!=width||lastIme!=imeBottom;
+   // Insets can be redispatched between unrelated Window transactions.
+   // Do not prematurely finish a page slide on a harmless reflow.
+   if(deck.to!=null&&!frameChanged&&lastAvailable!=available){deferredReflow=true;return;}
+   deferredReflow=false;if(frameChanged)deck.finishNow();
+   lastWidth=width;lastAvailable=available;lastIme=imeBottom;
+   Window w=getWindow();if(w!=null){WindowManager.LayoutParams lp=w.getAttributes();if(lp.width!=targetWidth||lp.height!=targetHeight)w.setLayout(targetWidth,targetHeight);}
    for(AppSheet p:stack.pages())p.applyGeometry(this);
   }
+  void settleGeometry(){if(deferredReflow&&accepting)deck.post(this::reflow);}
   @Override protected void onStop(){
    accepting=false;deck.removeCallbacks(navigate);navPosted=false;
    for(AppSheet p:stack.clear())p.logicallyClosed(false);
    deck.dispose();super.onStop();
   }
  }
- // One bounded surface: measure the two ORIGINAL pages at their desired
- // heights, briefly use max(old,new), then settle to one wrap-content page.
- // Per frame: two translations and a reused top-rounded clip, no setLayout,
- // requestLayout, bitmap capture or separate renderer. Hidden pages detach.
+ // One fixed native envelope throughout page navigation; only its
+ // drawn contour changes. Original Views keep natural heights, bodies
+ // follow the top while footers stay anchored. No per-frame layouts or
+ // extra surfaces/bitmap capture. Hidden pages detach.
  static final class Deck extends FrameLayout{
   final Host host;final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);final Path shape=new Path();final RectF bounds=new RectF();final float[] radii=new float[8];
   AppSheet current,to;int currentDepth,toDepth,fromHeight,toHeight,direction=1;float progress;
-  ValueAnimator anim;boolean waitingLayout;final Runnable begin=this::startMotion;
+  ValueAnimator anim;boolean waitingLayout,gapTouch;final Runnable begin=this::startMotion;
   Deck(Main c,Host host){
    super(c);this.host=host;float r=c.dp(28);float[] top={r,r,r,r,0,0,0,0};System.arraycopy(top,0,radii,0,8);
    setClipChildren(false);setClipToPadding(false);setWillNotDraw(false);
@@ -234,7 +265,7 @@ final class AppSheet implements DialogInterface{
    if(p.panel.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)p.panel.getParent()).removeView(p.panel);
    addView(p.panel,new FrameLayout.LayoutParams(-1,-2));
   }
-  void reset(AppSheet p){p.panel.setTranslationX(0);p.panel.setTranslationY(0);p.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
+  void reset(AppSheet p){p.resetMorphContent();p.panel.setTranslationX(0);p.panel.setTranslationY(0);p.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
   void initial(AppSheet p,int depth){current=p;currentDepth=depth;attach(p);reset(p);p.panel.requestFocus();requestLayout();}
   int natural(AppSheet p,int w,int cap){
    p.panel.measure(MeasureSpec.makeMeasureSpec(Math.max(1,w),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(1,cap),MeasureSpec.AT_MOST));return Math.max(1,p.panel.getMeasuredHeight());
@@ -247,7 +278,7 @@ final class AppSheet implements DialogInterface{
    if(current==null){initial(next,depth);return;}
    if(current==next)return;freezeWheels(current.panel);
    if(!animate||getWidth()<=0||getHeight()<=0){removeView(current.panel);initial(next,depth);return;}
-   int w=getWidth(),cap=host.maxWindowHeight();
+   int w=getWidth(),cap=Math.min(getHeight(),host.maxWindowHeight());
    fromHeight=Math.max(1,current.panel.getHeight());toHeight=natural(next,w,cap);
    direction=depth>currentDepth?1:-1;to=next;toDepth=depth;progress=0;waitingLayout=true;
    current.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -261,45 +292,48 @@ final class AppSheet implements DialogInterface{
    a.addUpdateListener(v->{if(anim!=a)return;progress=(float)v.getAnimatedValue();applyMotion();});
    a.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator animation){if(anim==a)finishNow();}});a.start();
   }
+  float contourHeight(){
+   return Math.min(getHeight(),to==null?(current==null?0:current.panel.getMeasuredHeight()):SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
+  }
   void applyMotion(){
    if(current==null)return;
    if(to==null){
-    // Keep the settled page attached to the real bottom even in the
-    // frame before WindowManager applies the final smaller WRAP size.
+    current.resetMorphContent();
     current.panel.setTranslationX(0);current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
     current.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);invalidate();return;
    }
-   // The shared outline interpolates height separately (clipShape).
-   // Anchoring both *different-sized* pages to that moving top used to
-   // raise the short page's footer or push the tall one's below the screen.
-   // Each page instead keeps its own physical bottom; only its horizontal
-   // position and the common clipping outline are animated.
+   float height=contourHeight();
    current.panel.setTranslationX(SheetGeometry.outgoingX(getWidth(),direction,progress));
    current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
+   current.morphContent(height);
    to.panel.setTranslationX(SheetGeometry.incomingX(getWidth(),direction,progress));
    to.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),to.panel.getMeasuredHeight()));
+   to.morphContent(height);
    invalidate();
   }
   void freezeForClose(){
    waitingLayout=false;removeCallbacks(begin);ValueAnimator previous=anim;anim=null;if(previous!=null)previous.cancel();
   }
   void finishNow(){
-   if(to==null)return;freezeForClose();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();
+   if(to==null)return;freezeForClose();current.resetMorphContent();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();host.settleGeometry();
   }
   void dispose(){freezeForClose();removeAllViews();to=current=null;}
   @Override protected void onMeasure(int ws,int hs){
    int w=MeasureSpec.getMode(ws)==MeasureSpec.UNSPECIFIED?host.panelWidth():MeasureSpec.getSize(ws);
    int cap=host.maxWindowHeight();if(MeasureSpec.getMode(hs)!=MeasureSpec.UNSPECIFIED)cap=Math.min(cap,MeasureSpec.getSize(hs));
-   int height=1;
+   int height=Math.max(1,cap);
    if(current!=null){
-    if(to==null)height=natural(current,w,cap);
-    else{
-     height=Math.min(cap,SheetGeometry.transitionSpan(fromHeight,toHeight));
+    if(to==null)natural(current,w,cap);
+    else if(waitingLayout){
+     // Both endpoints are measured under the one actual envelope before
+     // starting; a stale old WRAP_CONTENT measure can no longer leak in.
+     fromHeight=natural(current,w,cap);toHeight=natural(to,w,cap);
+    }else{
      current.panel.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.min(cap,fromHeight),MeasureSpec.EXACTLY));
      to.panel.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.min(cap,toHeight),MeasureSpec.EXACTLY));
     }
    }
-   setMeasuredDimension(resolveSize(w,ws),resolveSize(Math.max(1,height),hs));
+   setMeasuredDimension(resolveSize(w,ws),resolveSize(height,hs));
   }
   @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
    int w=r-l;if(current!=null)current.panel.layout(0,0,w,current.panel.getMeasuredHeight());
@@ -307,14 +341,32 @@ final class AppSheet implements DialogInterface{
    applyMotion();if(waitingLayout){removeCallbacks(begin);post(begin);}
   }
   void clipShape(){
-   float height=to==null?Math.min(getHeight(),current==null?0:current.panel.getMeasuredHeight()):Math.min(getHeight(),SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
+   float height=contourHeight();
    // Background and child clip share the same contour, including fractional slide heights.
    if(!shape.isEmpty()&&bounds.top==getHeight()-height&&bounds.right==getWidth()&&bounds.bottom==getHeight())return;
    bounds.set(0,getHeight()-height,getWidth(),getHeight());shape.rewind();shape.addRoundRect(bounds,radii,Path.Direction.CW);
   }
   @Override protected void onDraw(Canvas c){super.onDraw(c);clipShape();fill.setColor(host.owner.cardColor);c.drawPath(shape,fill);}
   @Override protected void dispatchDraw(Canvas c){clipShape();int save=c.save();c.clipPath(shape);super.dispatchDraw(c);c.restoreToCount(save);}
-  @Override public boolean onInterceptTouchEvent(MotionEvent e){return host.navPosted||to!=null||super.onInterceptTouchEvent(e);}
-  @Override public boolean onTouchEvent(MotionEvent e){return host.navPosted||to!=null||super.onTouchEvent(e);}
+  // The dimmed transparent portion belongs to the native Window now.
+  // Keep exactly the old outside-tap cancellation, never expose it as
+  // a selectable/accessibility child or forward it into the activity.
+  boolean inGap(MotionEvent e){return e.getY()<getHeight()-contourHeight();}
+  @Override public boolean onInterceptTouchEvent(MotionEvent e){
+   if(host.navPosted||to!=null)return true;
+   if(e.getActionMasked()==MotionEvent.ACTION_DOWN)gapTouch=inGap(e);
+   return gapTouch||super.onInterceptTouchEvent(e);
+  }
+  @Override public boolean onTouchEvent(MotionEvent e){
+   if(host.navPosted||to!=null){gapTouch=false;return true;}
+   if(gapTouch){
+    int action=e.getActionMasked();
+    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+     boolean cancel=action==MotionEvent.ACTION_UP&&inGap(e);gapTouch=false;if(cancel)host.cancel();
+    }
+    return true;
+   }
+   return super.onTouchEvent(e);
+  }
  }
 }

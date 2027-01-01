@@ -1,5 +1,8 @@
-"""Replay actual Deck.applyMotion/clipShape/finishNow at asynchronous Window sizes.
-Only Android View, Canvas geometry and Window bounds are stubbed; no device claim."""
+"""Replay shipping geometry for one stable native sheet surface.
+
+Execute actual AppSheet/Host/Deck methods under a JVM, replacing Android
+measure/draw/touch/WindowManager boundaries. This is not a device frame test.
+"""
 from pathlib import Path
 import subprocess as sp
 
@@ -8,21 +11,65 @@ out=Path('out/sheet-height-replay');out.mkdir(parents=True,exist_ok=True)
 code=(src/'AppSheet.java').read_text(encoding='utf-8')
 def piece(a,b):
     start=code.index(a);return code[start:code.index(b,start)]
-methods=piece('  void applyMotion()', '  void freezeForClose()')
+morph=piece(' void morphContent(', ' // The single native bounded Window.')
+host=piece('  int windowEnvelope(){', '  @Override protected void onStop()')
+methods=piece('  float contourHeight()', '  void freezeForClose()')
 methods+=piece('  void finishNow()', '  void dispose()')
 methods+=piece('  void clipShape()', '  @Override protected void onDraw(Canvas c)')
+touch=piece('  boolean inGap(', '\n }\n}')
 harness="""
 package cn.rickystudio.classbell;
 public final class SheetHeightReplay {
- static final class View {static final int IMPORTANT_FOR_ACCESSIBILITY_AUTO=0;}
- static final class Panel {
-  final int height;float x,y;
-  Panel(int height){this.height=height;}
-  void setTranslationX(float v){x=v;} void setTranslationY(float v){y=v;}
-  int getMeasuredHeight(){return height;}
-  void setImportantForAccessibility(int ignored){} void requestFocus(){}
+ static final class Rect {int bottom; void set(int l,int t,int r,int b){bottom=b;}}
+ static class View {
+  static final int IMPORTANT_FOR_ACCESSIBILITY_AUTO=0,VISIBLE=0,GONE=8;
+  int height,top,width=420,visibility=VISIBLE,clip=-1;float x,y;
+  View(int h,int t){height=h;top=t;} int getHeight(){return height;} int getTop(){return top;} int getWidth(){return width;}
+  int getVisibility(){return visibility;} void setClipBounds(Rect r){clip=r==null?-1:r.bottom;}
+  void setTranslationX(float v){x=v;}void setTranslationY(float v){y=v;}
+  int getMeasuredHeight(){return height;}void setImportantForAccessibility(int ignored){}void requestFocus(){}
+  boolean onInterceptTouchEvent(MotionEvent e){return false;}boolean onTouchEvent(MotionEvent e){return false;}
  }
- static final class AppSheet {final Panel panel;AppSheet(int h){panel=new Panel(h);}}
+ static class MotionEvent{
+  static final int ACTION_DOWN=0,ACTION_UP=1,ACTION_CANCEL=3;
+  final int action;final float y;MotionEvent(int a,float y){action=a;this.y=y;}
+  int getActionMasked(){return action;}float getY(){return y;}
+ }
+ static final class Panel extends View {Panel(int height){super(height,0);}}
+ static final class Main {
+  int width=420,height=1000;int dp(int x){return x;}
+  boolean landscape;boolean landscape(){return landscape;}
+  final Resources resources=new Resources();
+  Resources getResources(){return resources;}
+ }
+ static final class Resources {final Metrics metrics=new Metrics(); final Configuration config=new Configuration();Metrics getDisplayMetrics(){return metrics;}Configuration getConfiguration(){return config;}}
+ static final class Metrics{int heightPixels=1000;}static final class Configuration{float fontScale=1;}
+ static final class ViewGroup{static final class LayoutParams{static final int MATCH_PARENT=-1;}}
+ static final class WindowManager{static final class LayoutParams{int width=-2,height=-2;}}
+ static final class Window {
+  final WindowManager.LayoutParams attrs=new WindowManager.LayoutParams();int resizeCount;
+  WindowManager.LayoutParams getAttributes(){return attrs;}
+  void setLayout(int w,int h){attrs.width=w;attrs.height=h;resizeCount++;}
+ }
+ static final class AppSheet {
+  final Main owner;final Panel panel;final View headingView,bodyView,error,footer;
+  final boolean wheelBody;final Rect bodyClip=new Rect();int reflows;
+  AppSheet(Main o,int h,boolean wheel){owner=o;wheelBody=wheel;panel=new Panel(h);headingView=new View(30,14);
+   footer=new View(50,h-66);error=new View(24,h-96);error.visibility=View.GONE;
+   bodyView=new View(h-66-(wheel?10:20)-60,60);
+  }
+  void applyGeometry(Host h){reflows++;}
+"""+morph+"""
+ }
+ static final class Host{
+  final Main owner=new Main();final Deck deck=new Deck(this);final SheetGeometry.Stack<AppSheet> stack=new SheetGeometry.Stack<>();
+  int lastWidth=-1,lastAvailable=-1,lastIme=-1,imeBottom,available=930,bottom=24;
+  boolean accepting=true,deferredReflow,navPosted;int cancels;
+  final Window window=new Window(); Window getWindow(){return window;}
+  int panelWidth(){return owner.width;}int platformAvailable(){return available;}int maxWindowHeight(){return available+bottom;}int contentBottomInset(){return bottom;}
+  void cancel(){cancels++;}
+"""+host+"""
+ }
  static final class RectF {
   float left,top,right,bottom;
   void set(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
@@ -32,48 +79,72 @@ public final class SheetHeightReplay {
   boolean isEmpty(){return empty;}void rewind(){empty=true;}
   void addRoundRect(RectF r,float[] radii,Direction d){empty=false;}
  }
- static final class Deck {
+ static final class Deck extends View {
+  final Host host;Deck(Host h){super(0,0);host=h;}
   AppSheet current,to;int currentDepth,toDepth,fromHeight,toHeight,direction,windowHeight,width=420,layouts;
-  float progress;final RectF bounds=new RectF();final Path shape=new Path();final float[] radii=new float[8];
+  float progress;boolean gapTouch;final RectF bounds=new RectF();final Path shape=new Path();final float[] radii=new float[8];
   int getHeight(){return windowHeight;}int getWidth(){return width;}
-  void invalidate(){}void requestLayout(){layouts++;}void freezeForClose(){}void removeView(Panel p){}
-"""+methods+"""
+  void invalidate(){}void requestLayout(){layouts++;}void freezeForClose(){}void removeView(Panel p){}void post(Runnable r){r.run();}
+"""+methods+touch+"""
  }
  static int checks;
  static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
- static float absoluteY(Deck d,Panel p,int bottom,float local){return bottom-d.getHeight()+p.y+local;}
- static void run(int oldH,int newH,int direction,int screenBottom){
-  Deck deck=new Deck();deck.current=new AppSheet(oldH);deck.to=new AppSheet(newH);
-  deck.fromHeight=oldH;deck.toHeight=newH;deck.direction=direction;deck.toDepth=2;
-  Panel old=deck.current.panel, next=deck.to.panel;int span=Math.max(oldH,newH);
+ static float absolute(Deck d,AppSheet p,View child,int bottom,float local){return bottom-d.getHeight()+p.panel.y+child.top+child.y+local;}
+ static void run(int oldH,int newH,int direction,int screenBottom,boolean landscape){
+  Host host=new Host();host.owner.landscape=landscape;
+  Deck deck=host.deck;deck.current=new AppSheet(host.owner,oldH,false);
+  host.stack.push(deck.current);host.reflow();int envelope=host.window.attrs.height;
+  deck.to=new AppSheet(host.owner,newH,true);host.stack.push(deck.to);
+  deck.fromHeight=oldH;deck.toHeight=newH;deck.direction=direction;deck.toDepth=2;deck.windowHeight=envelope;
+  AppSheet old=deck.current,next=deck.to;
+  ok(envelope>=Math.max(oldH,newH)&&envelope<host.owner.height,"envelope bounded, accommodates both pages");
+  float lastTop=screenBottom-oldH;
   for(int f=0;f<=60;f++){
-   deck.progress=f/60f;
-   // First rendering before native growth and final rendering before shrink,
-   // plus a conservative alternate size mid-transition (e.g. IME changes).
-   for(int window:new int[]{f==0?oldH:span,span,newH}){
-    deck.windowHeight=window;deck.applyMotion();deck.clipShape();
-    ok(absoluteY(deck,old,screenBottom,oldH)==screenBottom,"outgoing actual bottom");
-    ok(absoluteY(deck,next,screenBottom,newH)==screenBottom,"incoming actual bottom");
-    ok(absoluteY(deck,old,screenBottom,oldH-64)==screenBottom-64&&absoluteY(deck,next,screenBottom,newH-64)==screenBottom-64,"footer doesn't drift/snap");
-    ok(Math.abs(next.x-old.x-direction*deck.width)<.001f,"horizontal seam");
-    float expectedHeight=Math.min(window,SheetGeometry.transitionHeight(oldH,newH,deck.progress));
-    ok(Math.abs(deck.bounds.top-(window-expectedHeight))<.001f&&deck.bounds.bottom==window,"continuous shared height, clipped only if host not yet sized");
-    ok(deck.layouts==0,"no per-frame layout");
+   deck.progress=f/60f;deck.applyMotion();deck.clipShape();host.reflow();
+   float expectedHeight=SheetGeometry.transitionHeight(oldH,newH,deck.progress);
+   float contourTop=screenBottom-expectedHeight;
+   ok(host.window.resizeCount==1,"no native buffer resize at any transition frame");
+   ok(Math.abs(deck.bounds.top-(envelope-expectedHeight))<.001f&&deck.bounds.bottom==envelope,"one moving contour, fixed native bottom");
+   ok(Math.abs(contourTop-lastTop)<=Math.abs(newH-oldH)/60f+.001f,"continuous contour, no sudden height snap");lastTop=contourTop;
+   ok(Math.abs(next.panel.x-old.panel.x-direction*deck.width)<.001f,"horizontal seam, no duplicate page");
+   for(AppSheet p:new AppSheet[]{old,next}){
+    ok(Math.abs(absolute(deck,p,p.headingView,screenBottom,0)-(contourTop+14))<.001f,"title follows visible top in every frame, no cropping/pop");
+    ok(absolute(deck,p,p.footer,screenBottom,50)==screenBottom-16,"actual footer anchored");
+    float bodyEnd=absolute(deck,p,p.bodyView,screenBottom,p.bodyView.clip<0?p.bodyView.height:p.bodyView.clip);
+    ok(bodyEnd<=absolute(deck,p,p.footer,screenBottom,0)+.001f||p.bodyView.clip==0,"body doesn't draw over fixed footer");
    }
+   ok(deck.layouts==0,"no per-frame layout");
   }
-  deck.windowHeight=span;deck.applyMotion();deck.clipShape();
-  float titleY=absoluteY(deck,next,screenBottom,14),actionY=absoluteY(deck,next,screenBottom,newH-64);
-  ok(titleY>=screenBottom-span+deck.bounds.top&&next.x==0,"incoming title visible at exact endpoint");
-  deck.finishNow();deck.clipShape();
-  ok(titleY==absoluteY(deck,next,screenBottom,14)&&actionY==absoluteY(deck,next,screenBottom,newH-64),"finish before native shrink is continuous");
-  deck.windowHeight=newH;deck.applyMotion();deck.clipShape();
-  ok(titleY==absoluteY(deck,next,screenBottom,14)&&actionY==absoluteY(deck,next,screenBottom,newH-64),"after native shrink title/footer unchanged");
-  ok(deck.bounds.top==0&&deck.bounds.bottom==newH&&deck.layouts==1,"one final wrap-layout, exact target contour");
+  float titleY=absolute(deck,next,next.headingView,screenBottom,0),actionY=absolute(deck,next,next.footer,screenBottom,0);
+  deck.finishNow();deck.clipShape();host.reflow();
+  ok(host.window.resizeCount==1,"settled target does not resize native surface");
+  ok(titleY==absolute(deck,next,next.headingView,screenBottom,0)&&actionY==absolute(deck,next,next.footer,screenBottom,0),"no endpoint title or footer jump");
+  ok(next.headingView.y==0&&next.bodyView.y==0&&next.bodyView.clip==-1,"final original view geometry restored");
+  ok(deck.bounds.top==envelope-newH&&deck.bounds.bottom==envelope&&deck.layouts==1,"settled contour exact");
+  // Transparent portion and actual native outside taps must retain dismissal semantics.
+  boolean intercepted=deck.onInterceptTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN,deck.bounds.top-2));
+  ok(intercepted&&deck.onTouchEvent(new MotionEvent(MotionEvent.ACTION_UP,deck.bounds.top-2))&&host.cancels==1,"visible-gap outside tap cancels");
+  ok(!deck.onInterceptTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN,deck.bounds.top+20))&&host.cancels==1,"inside actual panel untouched");
+  deck.onInterceptTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN,deck.bounds.top-2));deck.onTouchEvent(new MotionEvent(MotionEvent.ACTION_CANCEL,deck.bounds.top-2));
+  ok(host.cancels==1,"canceled gap gesture not treated as tap");
+ }
+ static void inset(){
+  Host h=new Host();h.deck.current=new AppSheet(h.owner,400,false);h.stack.push(h.deck.current);h.reflow();
+  h.deck.windowHeight=h.window.attrs.height;h.deck.to=new AppSheet(h.owner,240,true);h.stack.push(h.deck.to);
+  h.deck.fromHeight=400;h.deck.toHeight=240;h.deck.progress=.37f;
+  h.available-=30;h.reflow();
+  ok(h.deferredReflow&&h.deck.to!=null&&h.window.resizeCount==1&&h.deck.progress==.37f,"transient insets do not complete animation");
+  h.deck.finishNow();ok(!h.deferredReflow&&h.deck.to==null,"deferred geometry reconciles after settle");
+  h.imeBottom=300;h.available=650;h.reflow();
+  ok(h.window.attrs.height<=h.maxWindowHeight()&&h.window.resizeCount==2,"real keyboard safely resizes one bounded host");
+  h.imeBottom=0;h.available=930;h.reflow();ok(h.window.resizeCount==3,"return to original envelope when keyboard hides");
+  h.owner.landscape=true;h.owner.width=320;h.reflow();ok(h.window.attrs.width==320&&h.window.attrs.height==h.maxWindowHeight(),"orientation left pane reflow");
  }
  public static void main(String[] args){
   for(int oldH:new int[]{190,240,420,700})for(int newH:new int[]{190,240,420,700})
-   for(int direction:new int[]{-1,1})for(int bottom:new int[]{1080,780})run(oldH,newH,direction,bottom);
-  System.out.println("Actual Deck height/slide/settle replay: "+checks+" checks; both directions, async native grow/shrink, keyboard-relative bottoms, no footer/title landing jump");
+   for(int direction:new int[]{-1,1})for(int bottom:new int[]{1080,780})for(boolean landscape:new boolean[]{false,true})run(oldH,newH,direction,bottom,landscape);
+  inset();
+  System.out.println("Actual AppSheet/Host/Deck frame replay: "+checks+" checks; constant native height, both directions and orientations, continuous title/body/footers, no resize or snap, touch gap and IME reflow");
  }
 }
 """
