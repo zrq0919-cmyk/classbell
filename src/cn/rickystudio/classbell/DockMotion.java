@@ -11,6 +11,33 @@ final class DockMotion {
  static int hit(float x,int width,int count){if(width<=0)return 0;return Math.max(0,Math.min(count-1,(int)Math.floor(x/width*count)));}
  static float drag(float requested,float max,float limit){float clamped=Math.max(0,Math.min(requested,max));float over=requested-clamped;if(limit<=0)return clamped;return clamped+(float)(Math.signum(over)*limit*(1-1/(Math.abs(over)*.55/limit+1)));}
  static boolean enabled(boolean systemAnimations,boolean visible){return systemAnimations&&visible;}
+ // Whole-shell feedback from the accepted 0.5.5 interaction. The native
+ // glass and its labels share these transforms; there is no second animator.
+ // A brief DOWN/UP still finishes a visible 45ms downstroke before rebound.
+ static final class ShellFeedback {
+  float x=1,y=1,fromX=1,fromY=1;double elapsed,duration;
+  int phase;boolean held;
+  boolean busy(){return phase!=0;}
+  boolean animating(){return phase==1||phase==3;}
+  void reset(){x=y=fromX=fromY=1;elapsed=duration=0;phase=0;held=false;}
+  void begin(int next,double seconds){fromX=x;fromY=y;elapsed=0;duration=seconds;phase=next;}
+  void press(){held=true;begin(1,PRESS_MS/1000.0);}
+  void release(){
+   if(!held)return;held=false;
+   if(phase==1)begin(1,.045);else if(phase==2)begin(3,SHELL_RELEASE_MS/1000.0);
+  }
+  void step(double dt){
+   while(dt>0&&animating()){
+    double take=Math.min(dt,duration-elapsed);elapsed+=take;dt-=take;
+    float t=(float)Math.min(1,elapsed/duration);
+    if(phase==1){float ease=1-(1-t)*(1-t);x=fromX+(SHELL_PRESS_X-fromX)*ease;y=fromY+(SHELL_PRESS_Y-fromY)*ease;}
+    else{float ease=shellRelease(t);x=fromX+(1-fromX)*ease;y=fromY+(1-fromY)*ease;}
+    if(elapsed+1e-8<duration)break;
+    if(phase==1){x=SHELL_PRESS_X;y=SHELL_PRESS_Y;if(held)phase=2;else begin(3,SHELL_RELEASE_MS/1000.0);}
+    else reset();
+   }
+  }
+ }
  // Cross-shell cursor carries its current pose across the transparent gap.
  static final class Cursor {
   final float x,y,w,h;

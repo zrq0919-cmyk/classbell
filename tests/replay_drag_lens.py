@@ -5,7 +5,7 @@ s=Path('src/cn/rickystudio/classbell');o=Path('out/drag-lens-replay');o.mkdir(pa
 code=(s/'GlassDock.java').read_text(encoding='utf8')
 def piece(a,b):
     start=code.index(a);return code[start:code.index(b,start)]
-body=piece(' void travel(', ' void hideForTransfer(')+piece(' boolean settledForTheme()', ' void invalidateShadow()')+piece(' void selectTab(', ' @Override public boolean performClick()')
+body=piece(' void travel(', ' void hideForTransfer(')+piece(' boolean settledForTheme()', ' void invalidateShadow()')+piece(' void pressShell(', ' @Override public boolean performClick()')
 body=body.replace('@Override ','').replace('android.view.MotionEvent','MotionEvent').replace('new android.view.animation.DecelerateInterpolator()','t->t')
 header="""package cn.rickystudio.classbell;
 class Motion extends DragLensPlatform {
@@ -13,7 +13,7 @@ class Motion extends DragLensPlatform {
  final java.util.List<Integer> crossings=new java.util.ArrayList<>();
  float lensAmount,cellPitch=69,lensWidth=76,downX,downY;
  boolean touching,dragging,lensFramePosted,transferHidden;long lensFrameAt;
- final DragLensMotion lensMotion=new DragLensMotion();VelocityTracker lensVelocity;
+ final DragLensMotion lensMotion=new DragLensMotion();final DockMotion.ShellFeedback bodyFeedback=new DockMotion.ShellFeedback();VelocityTracker lensVelocity;
  final Runnable lensFrame=this::advanceLens;
  final View surface=new View(),pill=new View(),lensLabels=new View();
  final View[] cells={new View(),new View(),new View()};
@@ -23,7 +23,7 @@ class Motion extends DragLensPlatform {
  void selectIndex(int i){if(selected!=i){if(selected>=0)previous=selected;selected=i;syncLabels();travel(i);}}
  void syncLabels(){visual=selected;}
  void pressCell(int i){pressedCell=i;} void releaseCell(){pressedCell=-1;}
- void pressShell(){} void releaseShell(){} void performClick(){}
+ void performClick(){}
  int dp(float n){return Math.round(n);}
  int getWidth(){return 219;} int getHeight(){return 50;}
  Object getContext(){return null;}

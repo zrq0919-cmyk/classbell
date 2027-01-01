@@ -129,7 +129,10 @@ final class SharedGlass extends View{
   View p=owner.pill;float mix=owner.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f,sx=p.getScaleX(),sy=p.getScaleY();
   boolean global=transferPose!=null;
   if(global){useRight=false;mix=transferMix;w=transferPose.w;h=transferPose.h;x=transferPose.x;y=transferPose.y;sx=transferSX;sy=transferSY;}
-  boolean shellChanged=Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)>=.001f;
+  // Always publish the exact unit transform on settlement; the frame
+  // tolerance must not strand a fractional scale in the static material.
+  boolean shellChanged=Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)>=.001f
+   ||a==1f&&b==1f&&(lx!=1f||ly!=1f)||c==1f&&d==1f&&(rx!=1f||ry!=1f);
   boolean lensChanged=global!=lensGlobal||useRight!=lensRight||Math.abs(mix-lensMix)>=.0001f||(global||mix>0f)&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
   boolean selectionChanged=glyphLeft!=left.selected||glyphRight!=right.selected;
   if(!shellChanged&&!lensChanged&&!selectionChanged)return;

@@ -3,7 +3,8 @@ package cn.rickystudio.classbell;
  * _Spring, _DockLayout.lensRect, _press/_slide/_release/_dropLift/_wobble.
  * Flutter's analytic SpringSimulation units (destination cells and seconds). */
 final class DragLensMotion {
- static final double LIFT_K=stiffness(.250),LIFT_Z=1,TRAVEL_K=stiffness(.400),TRAVEL_Z=.85,FOLLOW_K=1024,FOLLOW_Z=.9,JELLY_K=100,JELLY_Z=.4,PRESS_K=311,PRESS_Z=.593;
+ // Retain the approved ClassBell 0.5.5 travel damping (.78), with the lifted source spring period.
+ static final double LIFT_K=stiffness(.250),LIFT_Z=1,TRAVEL_K=stiffness(.400),TRAVEL_Z=.78,FOLLOW_K=1024,FOLLOW_Z=.9,JELLY_K=100,JELLY_Z=.4,PRESS_K=311,PRESS_Z=.593;
  static final double LIFT_SNAP=.975,LIFT_RELEASE=.04,OVERDRAG=.35,FLING=.100,JELLY_REST=.003;
  static final float ACTIVE=1f/255f;
  static double stiffness(double duration){return 4*Math.PI*Math.PI/(duration*duration);}

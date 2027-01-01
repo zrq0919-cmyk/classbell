@@ -37,7 +37,7 @@ final class TabTouchFeedback{
 public final class DragLensReplay extends DragLensPlatform {
  static int checks=0;static void ok(boolean b,String m){checks++;if(!b)throw new AssertionError(m);}
  static void event(Motion m,int k,float x){ok(m.onTouchEvent(new MotionEvent(k,x,25)),"consumed");}
- static void run(Motion m,int ms){for(int i=0;i<ms;i+=5){m.lensMotion.step(.005);m.applyLensPose();}}
+ static void run(Motion m,int ms){for(int i=0;i<ms;i+=5){m.lensMotion.step(.005);m.bodyFeedback.step(.005);m.applyLensPose();}}
  static void settled(Motion m){run(m,2800);}
  public static void main(String[]args){
   for(int fps:new int[]{30,60,90,120,144}){
@@ -51,7 +51,7 @@ public final class DragLensReplay extends DragLensPlatform {
   }
   Motion m=new Motion();event(m,MotionEvent.ACTION_DOWN,36);run(m,100);
   ok(m.lensAmount>.65&&m.lensAmount<.8&&m.pill.alpha==0&&!m.settledForTheme(),"source critical lift and composed platter");
-  run(m,250);ok(m.lensAmount>.99&&m.commits==0,"held clear selection");
+  run(m,250);ok(m.lensAmount>.99&&m.commits==0&&m.surface.sx==DockMotion.SHELL_PRESS_X&&m.surface.sy==DockMotion.SHELL_PRESS_Y,"held optical selection, whole shell compression");
   event(m,MotionEvent.ACTION_MOVE,110);run(m,90);
   ok(m.activeTarget==1&&m.selected==0&&m.commits==0&&m.pulses==1,"one crossing with preview only");
   event(m,MotionEvent.ACTION_MOVE,110);ok(m.pulses==1,"repeated same index stays silent");
@@ -68,6 +68,21 @@ public final class DragLensReplay extends DragLensPlatform {
   ok(m.lensAmount>.99&&Math.abs(m.lensMotion.position.value-1)<.03&&m.selected==2,"source press travels immediately to touched target");
   event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.selected==1&&m.commits==2&&m.pulses==4,"direct tap commits once, silent");
   event(m,MotionEvent.ACTION_DOWN,110);event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.commits==2&&m.pulses==4,"direct current tab silent, no extra commit");
+  // A true quick DOWN/UP can occur before the first VSYNC. Both visible
+  // shell compression and rebound must still happen; selector travels and overshoots.
+  for(int fps:new int[]{30,60,90,120,144}){
+   Motion tap=new Motion();event(tap,MotionEvent.ACTION_DOWN,110);event(tap,MotionEvent.ACTION_UP,110);
+   float minX=1,minY=1,maxX=1,maxY=1;double peak=0;
+   for(int i=0;i<fps*2;i++){
+    tap.lensMotion.step(1.0/fps);tap.bodyFeedback.step(1.0/fps);tap.applyLensPose();
+    minX=Math.min(minX,tap.surface.sx);minY=Math.min(minY,tap.surface.sy);
+    maxX=Math.max(maxX,tap.surface.sx);maxY=Math.max(maxY,tap.surface.sy);
+    peak=Math.max(peak,tap.lensMotion.position.value);
+   }
+   ok(minX<.943f&&minY<.912f&&maxX>1.007f&&maxY>1.010f,"fast tap physically presses and rebounds entire capsule");
+   ok(peak>1.012&&peak<1.026&&tap.lensMotion.position.value==1,"approved subtle horizontal overshoot, not jump");
+   ok(tap.settledForTheme()&&tap.selected==1&&tap.commits==1&&tap.pulses==0,"no haptic for real click and exact rest");
+  }
   Motion timer=new Motion();timer.selected=-1;timer.pill.alpha=0;
   event(timer,MotionEvent.ACTION_DOWN,110);event(timer,MotionEvent.ACTION_UP,110);settled(timer);
   ok(timer.selected==1&&timer.pill.alpha==1,"tap from timer remains visible");

@@ -34,7 +34,10 @@ def render(e,night,row,mode=2.,glyph=True):
     for n in ('source','haze','previousSource','previousHaze'):b.setChild(n,tex)
     b.setChild('dragGlyphs',glyphShader if glyph else skia.Shaders.Color(skia.ColorTRANSPARENT))
     x,y,ww,hh,mix,sx,sy=[float(row[k]) for k in ('x','y','w','h','lift','sx','sy')]
-    p=dict(single=0.,size=[float(w),float(h)],leftWidth=float(left),density=d,leftScale=[1.,1.],rightScale=[1.,1.],
+    body=[float(row.get('bodyX',1)),float(row.get('bodyY',1))]
+    bodyLeft=body if row.get('direction')=='1' else [1.,1.]
+    bodyRight=body if row.get('direction')=='0' else [1.,1.]
+    p=dict(single=0.,size=[float(w),float(h)],leftWidth=float(left),density=d,leftScale=bodyLeft,rightScale=bodyRight,
            tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],saturation=1.925 if night else 2.1,contrast=-.4 if night else .4,rim=.35 if night else .6,hairline=0. if night else .35,fidelity=1.,tabWeight=1.,
            dragLensMix=mix,dragLensRect=[x*d,y*d,ww*d,hh*d],dragLensScale=[sx,sy],dragGlyphReady=float(glyph),dragLensRight=mode,dragGlyphSelected=[-1.,0.],
            dragPlatter=[102/255,103/255,112/255,179/255] if night else [219/255,232/255,239/255,217/255])
@@ -44,7 +47,25 @@ def render(e,night,row,mode=2.,glyph=True):
     return s.makeImageSnapshot().toarray(colorType=skia.ColorType.kRGBA_8888_ColorType,alphaType=skia.AlphaType.kUnpremul_AlphaType).astype(int)
 # Render around physical gap and both ends of the path. One input shader
 # source plus its existing haze, no special fake glass or separate renderer.
-count=0;views=[]
+count=0;views=[];elastic=[]
+hasShell='bodyX' in rows[0]
+if hasShell:
+    for direction in ('0','1'):
+        branch=[r for r in rows if r['direction']==direction]
+        small=min(branch,key=lambda r:float(r['bodyY']))
+        bounce=max(branch,key=lambda r:float(r['bodyY']))
+        assert float(small['bodyY'])<.912 and float(bounce['bodyY'])>1.01
+        for night in (False,True):
+            alphaHeights=[]
+            for row in (branch[0],small,bounce,branch[-1]):
+                flat=dict(row);flat['lift']='0'
+                a=render(effect,night,flat,0.,False)
+                xc=px+round((252 if direction=='0' else 109.5)*d)
+                alphaHeights.append(np.count_nonzero(a[:,xc,3]>=128))
+            assert alphaHeights[1]<=alphaHeights[0]-7 and alphaHeights[2]>=alphaHeights[0]+1 and alphaHeights[3]==alphaHeights[0],(direction,night,alphaHeights)
+            elastic.append((direction,night,alphaHeights))
+    print('Actual AGSL shell press/rebound alpha heights:',elastic)
+
 for night in (False,True):
     initial=rows[0]
     assert np.array_equal(render(before,night,initial,0.,False),render(effect,night,initial,0.,False)),"static dock changed"
@@ -80,3 +101,11 @@ for n,(night,dir,a,b) in enumerate(views):
     im=Image.fromarray(a.astype('uint8'),'RGBA');bg=Image.new('RGBA',im.size,(30,32,36,255) if night else (242,242,247,255));bg.alpha_composite(im)
     y=n*(H+24);board.paste(bg,(10,y+20));draw.text((10,y+4),('Dark' if night else 'Light')+(' L to R' if dir=='0' else ' R to L'),fill='black')
 board.save(out/'actual-cross-optics.png')
+if hasShell:
+    board=Image.new('RGB',(W+20,(H+24)*4),'#ececf0');draw=ImageDraw.Draw(board)
+    branch=[r for r in rows if r['direction']=='0']
+    for n,(label,row) in enumerate((('Initial',branch[0]),('Press',min(branch,key=lambda r:float(r['bodyY']))),('Rebound',max(branch,key=lambda r:float(r['bodyY']))),('Rest',branch[-1]))):
+        a=render(effect,False,row)
+        im=Image.fromarray(a.astype('uint8'),'RGBA');bg=Image.new('RGBA',im.size,(242,242,247,255));bg.alpha_composite(im)
+        y=n*(H+24);board.paste(bg,(10,y+20));draw.text((10,y+4),label,fill='black')
+    board.save(out/'actual-elastic-cross.png')

@@ -7,6 +7,12 @@ public final class DockMotionTest {
   for(int w=180;w<900;w++)for(int cell=0;cell<3;cell++)check(DockMotion.hit((cell+.5f)*w/3,w,3)==cell,"equal hit areas");
   check(DockMotion.drag(-100,180,12)>-12&&DockMotion.drag(300,180,12)<192&&DockMotion.drag(90,180,12)==90,"rubber drag");
   float shellPeak=0;for(int i=0;i<=1000;i++){float f=DockMotion.shellRelease(i/1000f);shellPeak=Math.max(shellPeak,f);check(f>=0&&f<=1.4f,"bounded shell bounce");}check(shellPeak>1.10f&&DockMotion.SHELL_PRESS_X<.96f&&DockMotion.SHELL_PRESS_Y<.94f&&DockMotion.shellRelease(1)==1,"whole shell compresses and settles");
+  for(int fps:new int[]{30,60,90,120,144}){
+   DockMotion.ShellFeedback f=new DockMotion.ShellFeedback();f.press();f.release();
+   float mn=1,mx=1;for(int i=0;i<fps;i++){f.step(1.0/fps);mn=Math.min(mn,f.y);mx=Math.max(mx,f.y);}
+   check(mn<.912f&&mx>1.010f&&!f.busy()&&f.x==1&&f.y==1,"fast press guarantees bounded full-shell rebound");
+   f.press();f.step(.01);float before=f.x;f.press();check(f.x==before,"rapid repress does not jump");f.release();f.step(1);check(!f.busy(),"rapid repress settles");
+  }
   String split=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/cn/rickystudio/classbell/SplitDock.java")),java.nio.charset.StandardCharsets.UTF_8);
   check(split.contains("running?bridge.pose():cursorAt(cursorPage,true)")&&split.contains("left.hideForTransfer(true);right.hideForTransfer(true)")&&split.contains("optics.transferCursor(cross.pose,cross.amount(),cross.sx(),cross.sy())")&&split.contains("left.hideForTransfer(false);right.hideForTransfer(false)"),"one real optical bridge, live reversal, restore destination");
   DockMotion.Route r=new DockMotion.Route(0);int a=r.request(1),b=r.request(2);check(!r.accepts(a,1)&&r.accepts(b,2),"latest page only");int c=r.request(0);check(!r.accepts(b,2)&&r.accepts(c,0),"reverse tap cancels stale fade");

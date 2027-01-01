@@ -41,6 +41,8 @@ final class SplitDock extends FrameLayout {
   float lift=running?bridge.cross.amount():departing.lensAmount;
   double jelly=running?bridge.cross.jelly():departing.lensMotion.jelly.value;
   float velocity=running?bridge.cross.velocity():(float)(departing.lensMotion.position.velocity*departing.cellPitch);
+  GlassDock arriving=page==2?right:left;
+  if(page!=cursorPage&&!arriving.bodyFeedback.busy())arriving.tapShell();
   if(move){left.hideForTransfer(true);right.hideForTransfer(true);}
   cursorPage=page;
   left.selectIndex(ImmersiveGeometry.leftIndex(page));
