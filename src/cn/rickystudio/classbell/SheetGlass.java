@@ -140,7 +140,7 @@ final class SheetGlass extends Drawable {
     }
     p.setAlpha(alpha);c.drawRect(d.rect,p);return true;
    }catch(RuntimeException|LinkageError|java.io.IOException|OutOfMemoryError e){
-    unavailable=true;materials.evictAll();android.util.Log.w("ClassBellStartup","sheet optical material fallback "+e.getClass().getSimpleName());return false;
+    unavailable=true;materials.evictAll();android.util.Log.w("ClassBellStartup","sheet optical material fallback "+e.getClass().getSimpleName());Diagnostics.fallback("sheet optical material fallback",e);return false;
    }
   }
  }

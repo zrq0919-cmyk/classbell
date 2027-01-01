@@ -67,10 +67,10 @@ public final class TabBackdropTest {
   check(glass.contains("if(visibility==VISIBLE)resumeWindow();else suspendWindow()")
       &&glass.contains("boolean stable(){return !windowSuspended&&isAttachedToWindow()")
       &&glass.contains("isAttachedToWindow()&&!windowSuspended&&!held&&!working")
-      &&glass.contains("windowSuspended=true;revision++;requestSerial++;tab.reset()"),"hidden windows invalidate all work even while attached");
+      &&glass.contains("windowSuspended=true;Diagnostics.event(\"glass suspend\");revision++;requestSerial++;tab.reset()"),"hidden windows invalidate all work even while attached");
   check(glass.contains("blurWorker.shutdownNow();blurWorker=null")&&glass.contains("nativeReady=false;paint.setShader(null);lensPaint.setShader(null)")
       &&glass.contains("shader=null;sharpInput=hazeInput=null;materialGeometry=null;soft=haze=null"),"resume cannot reuse the destroyed surface's shader inputs");
-  check(glass.contains("if(!windowSuspended)return;")&&glass.contains("windowSuspended=false;revision++;requestSerial++")
+  check(glass.contains("if(!windowSuspended)return;")&&glass.contains("windowSuspended=false;Diagnostics.event(\"glass resume\");revision++;requestSerial++")
       &&glass.contains("if(getWindowVisibility()==VISIBLE)resumeWindow()")&&glass.contains("if(submitted!=blurWorker)return;"),"idempotent foreground restart; late completions rejected by worker identity");
   check(glass.contains("else if(tab.pending())postTabCapture(body)")&&glass.contains("!post(tabCapture)")&&glass.contains("if(tabCapture!=this)return;")&&glass.contains("scene!=revision||target!=currentBody")&&glass.contains("cancelTabCapture();removeCallbacks(capture)"),"first redraw after traversal, cancellation and ownership");
   check(glass.contains("if(!keepPrevious)")&&glass.contains("applyMaterial(keepPrevious)"),"rebind only destination while fading");

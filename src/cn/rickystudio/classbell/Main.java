@@ -42,14 +42,14 @@ public final class Main extends Activity {
    },"ClassBell-chart-base").start();
   }catch(RuntimeException|OutOfMemoryError ignored){}
  }
- @Override protected void onStop(){chartWarmAllowed=false;clockBase.clear();chartBase.clear();super.onStop();}
+ @Override protected void onStop(){Diagnostics.event("activity stop");chartWarmAllowed=false;clockBase.clear();chartBase.clear();super.onStop();}
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=controlButton(s,true);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=Daily.p(this).getBoolean("usageCumulative",saved!=null&&saved.getBoolean("cumulativeUsage",false));previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
+ public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Diagnostics.event("activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=Daily.p(this).getBoolean("usageCumulative",saved!=null&&saved.getBoolean("cumulativeUsage",false));previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("cumulativeUsage",cumulativeUsage);out.putBoolean("directory",directorySheet!=null&&directorySheet.isShowing());out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
@@ -502,7 +502,7 @@ public final class Main extends Activity {
    section("系统胶囊",null,null);compactCard();prioritySwitchRows();
    line();notificationStatus=compactInfoRow("通知权限",notificationStatusLabel(),null,v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
    section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
-   aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
+   aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());line();infoRow("诊断日志","本地",v->showDiagnostics());
 
   }
   box=content;
@@ -550,8 +550,8 @@ public final class Main extends Activity {
   String tone=Sound.tone(this,entering);i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,tone.isEmpty()?null:Uri.parse(tone));
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
- @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.16";}}
+ @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==92){if(result==RESULT_OK&&data!=null&&data.getData()!=null)exportDiagnostics(data.getData());return;}if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.17";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -570,6 +570,16 @@ public final class Main extends Activity {
  }
  void openLatestRelease(){
   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseLink.URL)));}catch(ActivityNotFoundException|SecurityException unavailable){sheetInfo("版本", "无法打开 GitHub。\n"+ReleaseLink.URL,"关闭");}
+ }
+ void showDiagnostics(){
+  String log=Diagnostics.snapshot();String preview=log.length()>6000?"…\n"+log.substring(log.length()-6000):log;
+  LinearLayout body=sheetColumn();body.addView(simple(preview.isEmpty()?"暂无诊断记录":preview,13,fg));
+  AppSheet sheet=new AppSheet(this,"诊断日志",body,"返回","导出日志");
+  sheet.primary.setOnClickListener(v->{try{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"ClassBell-diagnostics.txt");startActivityForResult(intent,92);}catch(RuntimeException ex){sheet.error("无法打开文件保存器");}});sheet.show();
+ }
+ void exportDiagnostics(Uri uri){
+  new Thread(()->{boolean saved=false;try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out!=null){out.write(Diagnostics.snapshot().getBytes(java.nio.charset.StandardCharsets.UTF_8));saved=true;}}catch(java.io.IOException|RuntimeException ignored){}
+   final boolean ok=saved;handler.post(()->{if(!isDestroyed())Toast.makeText(this,ok?"日志已导出":"日志导出失败",Toast.LENGTH_SHORT).show();});},"ClassBellExportLog").start();
  }
  void showLicense(){
   String notice=readRaw(cn.rickystudio.classbell.probe.R.raw.opensource);String license=readRaw(cn.rickystudio.classbell.probe.R.raw.gpl3);
@@ -829,6 +839,6 @@ public final class Main extends Activity {
   if(page==0&&DailyRefresh.enabled(this)&&openSheets.isEmpty()&&timetableDay!=null&&!timetableDay.equals(java.time.LocalDate.now()))layout();
  }
  final Runnable pulse=new Runnable(){public void run(){if(foreground){if(ticks%3==0)refreshVisibleDay();tick(++ticks%5==0);handler.postDelayed(this,400);}}};
- protected void onResume(){super.onResume();foreground=true;toneTitles.resume(this);if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){TonePreview.stopActive();toneTitles.pause(this);if(followPending!=null){cancelFollowPending();if(themeTransition==null||!themeTransition.active)applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onResume(){super.onResume();Diagnostics.event("activity resume");foreground=true;toneTitles.resume(this);if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
+ protected void onPause(){TonePreview.stopActive();Diagnostics.event("activity pause");toneTitles.pause(this);if(followPending!=null){cancelFollowPending();if(themeTransition==null||!themeTransition.active)applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }

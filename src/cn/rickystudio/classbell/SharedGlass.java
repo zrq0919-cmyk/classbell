@@ -115,13 +115,13 @@ final class SharedGlass extends View{
  boolean windowSuspended=true;
  void resumeWindow(){
   if(!windowSuspended)return;
-  windowSuspended=false;revision++;requestSerial++;
+  windowSuspended=false;Diagnostics.event("glass resume");revision++;requestSerial++;
   blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});
   dirty=true;prior=null;postInvalidateOnAnimation();
  }
  void suspendWindow(){
   if(windowSuspended)return;
-  windowSuspended=true;revision++;requestSerial++;tab.reset();
+  windowSuspended=true;Diagnostics.event("glass suspend");revision++;requestSerial++;tab.reset();
   cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;
   if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;
   // Cancelled workers are checked by executor identity before publication.
@@ -268,7 +268,7 @@ final class SharedGlass extends View{
    shader.setInputShader("source",nextSharp);shader.setInputShader("haze",nextHaze);
    sharpInput=nextSharp;hazeInput=nextHaze;shader.setFloatUniform("tabWeight",tab.weight);
    shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);setLensUniforms();nativeReady=true;setNativeGlyphs(lensActive()&&glyphShader!=null);
-  }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());}
+  }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","shared glass fallback "+ex.getClass().getSimpleName());Diagnostics.fallback("shared glass fallback",ex);}
  }
  void refresh(){
   if(held||working||!dirty||!stable()||blurWorker==null)return;
@@ -306,7 +306,7 @@ final class SharedGlass extends View{
      if(dirty)postInvalidateOnAnimation();else notifyMaterial();
     });
    });
-  }catch(RuntimeException|OutOfMemoryError ex){working=false;android.util.Log.w("ClassBellStartup","shared capture fallback "+ex.getClass().getSimpleName());if(expandedCapture){expandedCapture=false;dirty=true;postInvalidateOnAnimation();}else captureFailed();}
+  }catch(RuntimeException|OutOfMemoryError ex){working=false;android.util.Log.w("ClassBellStartup","shared capture fallback "+ex.getClass().getSimpleName());Diagnostics.fallback("shared capture fallback",ex);if(expandedCapture){expandedCapture=false;dirty=true;postInvalidateOnAnimation();}else captureFailed();}
  }
  void retryLatest(){
   dirty=true;if(held)return;

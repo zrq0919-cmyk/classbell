@@ -2,7 +2,7 @@
 name: classbell
 description: Maintain Ricky's native offline Android ClassBell simulated timetable app; use for course timers, ColorOS live notifications, UI and release updates.
 ---
-# 课铃 · 0.9.16 · 50dp
+# 课铃 · 0.9.17 · 50dp
 公开仓库：https://github.com/zrq0919-cmyk/classbell 。项目内 `classbell/` 为唯一权威 Skill；开始先核对最新 commit/tag，按需读下方 references。
 
 ## 设计规范（锁定）
@@ -31,3 +31,5 @@ description: Maintain Ricky's native offline Android ClassBell simulated timetab
 1. 读 [requirements](references/requirements.md)、[design](references/design.md) 中与任务相关段落；不要无关重构。
 2. 按 [testing](references/testing.md) 跑 `bash build.sh`、核对逻辑/构建/签名；实际手机UI、光效、声振测试单独标记未验或已验。缺原签名时可用 --preview 独立预览、--unsigned 原包待签，勿用测试密钥覆盖正式版。
 3. 更新版本和 [versions](references/versions.md)、相关 reference；README 仅简洁列当前实际功能、下载/构建/许可证及必要系统边界，禁止累加每版更新历史或测试统计。同步本机安装 Skill；Git 公开课铃仓库提交源码。PC 小改动只提交并自动刷新独立预览；需要手机验收时交付同原签名内部 APK + 对应完整 GPL 源码，不逐次发 GitHub Release、不移动正式 Latest；按功能里程碑或关键修复自主判断是否创建正式 tag/Release，附 APK 与完整 GPL 源码；用户要求正式发布直接设为 Latest，不使用 Pre-release；尚未验证或有高风险的改动保留内部测试，不冒充验收。正式 Latest 及附件以 [GitHub Releases](https://github.com/zrq0919-cmyk/classbell/releases/latest) 为准，发布前确认对应源码、原证书和状态；发版前核对 GitHub Releases。0.5.9旧目录偶有 XML 末尾缩进引发不可读；0.5.9.1兼容尾部纯空白行，新编码无末尾换行，保存前完整校验并备份旧值；读失败不覆盖、脱敏诊断。覆盖升级保留原数据键、已存课表/选课/统计/铃声/主题/提醒权限及状态；旋转只变布局。保留原包名与签名，不提交密钥、SDK、缓存、用户数据或参考文件。源码许可证与第三方归属必留。
+
+- 诊断：设置→关于→诊断日志→导出日志（TXT），本地滚动保留最多64KiB；仅版本/机型/API、生命周期、异常类型与栈帧、系统退出原因，不收集异常消息、课程内容或用户数据；不联网，不自动上传。
