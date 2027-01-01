@@ -130,7 +130,9 @@ final class GlassDock extends FrameLayout{
   LensLabels(Context c){super(c);tintPaint.setColorFilter(new PorterDuffColorFilter(DockStyle.ACCENT,PorterDuff.Mode.SRC_IN));}
   @Override protected void dispatchDraw(Canvas canvas){
    if(count<2||lensAmount<=DragLensMotion.ACTIVE||pill.getWidth()<=0){super.dispatchDraw(canvas);return;}
-   lensClip.rewind();DockSilhouette.add(lensClip,pill.getLeft()+pill.getTranslationX()-getLeft(),pill.getTop()-getTop(),pill.getWidth(),pill.getHeight(),pill.getScaleX(),pill.getScaleY(),false);
+   lensClip.rewind();float w=pill.getWidth()*pill.getScaleX(),h=pill.getHeight()*pill.getScaleY();
+   float cx=pill.getLeft()+pill.getTranslationX()+pill.getWidth()*.5f-getLeft(),cy=pill.getTop()+pill.getHeight()*.5f-getTop();
+   DockSilhouette.add(lensClip,cx-w*.5f,cy-h*.5f,w,h,1,1,false);
    int outer=canvas.save();canvas.clipOutPath(lensClip);super.dispatchDraw(canvas);canvas.restoreToCount(outer);
    int inner=canvas.save();canvas.clipPath(lensClip);
    int layer=canvas.saveLayer(0,0,getWidth(),getHeight(),tintPaint);

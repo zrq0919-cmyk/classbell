@@ -242,7 +242,8 @@ final class SharedGlass extends View{
    // Low API fallback: same expansion, fade and reuse of existing haze.
    // It is a translucent optical approximation, not native edge refraction.
    lensPath.rewind();float x=(lensX-left.getWidth()*.5f)*lx+left.getWidth()*.5f,y=(lensY-getHeight()*.5f)*ly+getHeight()*.5f;
-   DockSilhouette.add(lensPath,x-lensW*.5f,y-lensH*.5f,lensW,lensH,lx*lensSX,ly*lensSY,false);
+   float w=lensW*lensSX,h=lensH*lensSY;
+   DockSilhouette.add(lensPath,x-w*.5f,y-h*.5f,w,h,lx,ly,false);
    int ls=c.save();c.clipPath(lensPath);lensPaint.setStyle(Paint.Style.FILL);
    int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
    lensPaint.setColor(platter);lensPaint.setAlpha(Math.round(Color.alpha(platter)*(1f-lensMix)));c.drawPath(lensPath,lensPaint);

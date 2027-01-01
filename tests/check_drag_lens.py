@@ -6,6 +6,8 @@ import numpy as np
 import skia
 from PIL import Image,ImageDraw
 old,new=[skia.RuntimeEffect.MakeForShader(Path(p).read_text(encoding='utf8')) for p in (sys.argv[1],'res/raw/prism_split.agsl')]
+source_program=Path('res/raw/prism_split.agsl').read_text(encoding='utf8')
+noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*max(leftScale,float2(0.001));','float2 transformed=float2(0.0);').replace('part*=max(leftScale,float2(0.001));','part=float2(0.0);'))
 d=2.;w,h=554,100;left=438;padX,padY=36,20;W,H=w+padX*2,h+padY*2
 inset=round(4*50/56*d);lensW=(left+2*inset)/3;lensH=h-2*inset;pitch=lensW-2*inset
 def texture(night,flat=False):
@@ -28,7 +30,7 @@ def draw(effect,night,amount,position,press,flat=False,single=False):
            leftScale=[.935,.90] if press else [1.,1.],rightScale=[1.,1.],
            tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],contrast=-.4 if night else .4,
            fidelity=1.,saturation=1.925 if night else 2.1,rim=.35 if night else .6,hairline=0. if night else .35,tabWeight=1.)
-    if effect is new:
+    if effect is new or effect is noOptics:
         p.update(dragLensMix=float(amount),dragLensRect=[inset+lensW/2+position*pitch,h/2,lensW,lensH],dragLensScale=[(lensW+16*50/62*d*amount)/lensW,(lensH+16*50/62*d*amount)/lensH],
                  dragPlatter=([102/255,103/255,112/255,179/255] if night else [219/255,232/255,239/255,217/255]))
     for k,v in p.items():b.setUniform(k,v)
@@ -64,8 +66,13 @@ print(f'{cases} actual Skia selector/fade states, two themes and textures; no st
 # from a simple base fill (same centroid, local translated sampling).
 a=draw(new,False,1,1,False);base=draw(new,False,0,1,False)
 cx=round(padX+inset+lensW/2+pitch);cy=padY+h//2
-opt=a[cy-10:cy+10,cx-46:cx+46,:3].astype(float);ori=base[cy-10:cy+10,cx-46:cx+46,:3].astype(float)
-assert np.abs(opt-ori).std()>3,"non-flat refractive response"
+# Negative source refraction approaches zero in the central interior;
+# isolate the actual curved edge and compare to the same effect without
+# shift or dispersion, rather than demanding arbitrary center warping.
+nodist=draw(noOptics,False,1,1,False)
+delta=np.abs(a-nodist)
+assert np.count_nonzero(delta[:,:,:3].max(axis=2)>=4)>80,"non-flat source edge refraction/dispersion"
+assert np.array_equal(a[cy-3:cy+3,cx-5:cx+5],nodist[cy-3:cy+3,cx-5:cx+5]),"center stays clear"
 # Visible edge distinct from neutral glass interior.
 top=int(np.floor(cy-(lensH+16*50/62*d)/2))
 # Compare actual visible compositing, including partially covered pixels
