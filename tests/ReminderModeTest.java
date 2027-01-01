@@ -1,9 +1,10 @@
 package cn.rickystudio.classbell;
 import java.time.*;
+import java.nio.file.*;
 public final class ReminderModeTest {
  static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
  static boolean same(float a,float b){return Math.abs(a-b)<.001;}
- public static void main(String[] args){
+ public static void main(String[] args)throws Exception{
   int active=ReminderMode.ACTIVE,paused=ReminderMode.PAUSED,stopped=ReminderMode.STOPPED;
   check(ReminderMode.read(false,false)==stopped&&ReminderMode.read(true,false)==active&&ReminderMode.read(false,true)==paused,"persistent modes/old prefs");
   check(!ReminderMode.canNotify(paused)&&!ReminderMode.canNotify(stopped)&&ReminderMode.canNotify(active),"pause suppresses notifications");
@@ -21,6 +22,32 @@ public final class ReminderModeTest {
   check(same(ReminderMode.interpolateAngle(0,288,1),-72)&&same(ReminderMode.interpolateAngle(0,90,1),90),"resume short arc");
   check(ReminderMode.interpolateSeconds(600,0,.5f)==300&&ReminderMode.interpolateSeconds(600,0,1)==0&&ReminderMode.interpolateSeconds(0,600,1)==600,"digital transition");
   check(!ReminderMode.shouldAnimateReset(false,true)&&!ReminderMode.shouldAnimateReset(true,false)&&ReminderMode.shouldAnimateReset(true,true),"reduced motion and visibility");
+  // Actual single-button entry point: both a legacy paused run and a stopped
+  // run activate the real schedule; the active run takes the durable stop branch.
+  String dir="src/cn/rickystudio/classbell/";
+  String main=new String(Files.readAllBytes(Paths.get(dir+"Main.java")),java.nio.charset.StandardCharsets.UTF_8);
+  String control=new String(Files.readAllBytes(Paths.get(dir+"PlayControl.java")),java.nio.charset.StandardCharsets.UTF_8);
+  String glass=new String(Files.readAllBytes(Paths.get(dir+"TimerGlass.java")),java.nio.charset.StandardCharsets.UTF_8);
+  String daily=new String(Files.readAllBytes(Paths.get(dir+"Daily.java")),java.nio.charset.StandardCharsets.UTF_8);
+  String toggle=main.substring(main.indexOf(" void toggleDaily()"),main.indexOf(" void openProbe()"));
+  check(toggle.contains("if(Daily.enabled(this))")&&toggle.contains("Daily.stop(this);tick(true);return;")&&!toggle.contains("Daily.pause")&&toggle.contains("if(!permissionReady())return;")&&toggle.contains("Daily.activate(this);tick(true)")&&toggle.split("clockFace.prepareTransition",-1).length==3,"same absolute schedule and stop action, permission check before activate");
+  check(main.split("new PlayControl",-1).length==2&&main.contains("new PlayControl(this,night,Daily.mode(this))")&&!main.contains("stopControl")&&main.contains("playControl.setMode(mode)"),"one accessible actual-state control, initial/migrated states restored");
+  check(control.contains("ReminderMode.canNotify(mode)")&&control.contains("setCheckable(true)")&&control.contains("i.setChecked(ReminderMode.canNotify(mode))")&&control.contains("if(before==active)return")&&control.contains("if(!isShown()||!ValueAnimator.areAnimatorsEnabled())")&&control.contains("if(motion!=a)return")&&control.contains("glyph.setScaleX(v)")&&control.contains("material.setActive(active)"),"state-only icon feedback, reduced motion and reversal");
+  check(glass.contains("R.raw.prism_split")&&glass.contains("setFloatUniform(\"single\",0f)")&&glass.contains("c.drawRect(d.diameter,0,2*d.diameter,d.diameter,paint)")&&glass.contains("LAYER_TYPE_HARDWARE")&&!glass.contains("PixelCopy")&&!glass.contains("createBitmap")&&!glass.contains("RenderEffect")&&glass.contains("if(lastFill!=fill)"),"same true circular dock glass, cached independent layer, no page capture");
+  String stop=daily.substring(daily.indexOf(" static void stop(Context"),daily.indexOf(" static void activate(Context"));
+  String activate=daily.substring(daily.indexOf(" static void activate(Context"),daily.indexOf(" // Priority only"));
+  check(stop.contains("suspend(c).putBoolean(\"paused\",false)")&&stop.contains("UsageStats.stage(c,edit,false,plan(c));edit.commit();cancelCurrent(c)")&&daily.contains("Sound.cancelReminder(c)")&&activate.contains("putLong(\"activeSince\",now)")&&activate.contains("putBoolean(\"paused\",false)")&&activate.contains("UsageStats.stage(c,edit,true,plan(c));edit.commit();sync(c,0)")&&!activate.contains("putString(\"plan\""),"close cancels alerts and settles ledger; reopen clears legacy pause, no schedule shift");
+  for(long t=start;t<next+60000;t+=1000){
+   DialState off=DialState.from(plan,false,t,z);check(off.digits(t).equals("00:00")&&off.angle(t,false)==0&&off.minuteAngle(t)==0&&!off.moving(t),"closed zero display");
+  }
+  // Reversing the morph must begin at the visible scale and alpha, and
+  // complete at exactly 1 without overshooting the circle or exposing both icons.
+  for(int j=0;j<=1000;j++){
+   float t=j/1000f,scale=DialGeometry.iconScale(1,t),alphaValue=DialGeometry.iconAlpha(1,t);
+   check(scale>=.6799f&&scale<=1.1001f&&alphaValue>=0&&alphaValue<=1,"bounded elastic glyph");
+   check(same(DialGeometry.iconScale(scale,0),scale)&&same(DialGeometry.iconAlpha(alphaValue,0),alphaValue)&&DialGeometry.iconScale(scale,1)==1&&DialGeometry.iconAlpha(alphaValue,1)==1,"reversal continuous and settlement");
+  }
+  check(DialGeometry.ICON_MOTION_MS==190&&same(DialGeometry.iconAlpha(1,DialGeometry.ICON_SWAP),0)&&same(DialGeometry.iconScale(1,.62f),1.10f),"quick hidden glyph swap, elastic rebound");
   System.out.println("Pause/resume/stop, stale alarm generation, no replay, zero and real-time recovery, reduced motion regression passed");
  }
 }

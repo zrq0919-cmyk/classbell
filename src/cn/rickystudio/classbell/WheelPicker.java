@@ -9,6 +9,8 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.*;
@@ -27,6 +29,10 @@ final class WheelPicker extends View {
  private final ArrayList<String> items=new ArrayList<>();
  private final TextPaint text=new TextPaint(Paint.ANTI_ALIAS_FLAG);
  private final Paint selection=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Paint gear=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private WheelDetentSound detent;
+ private boolean scrollSettle;
+ private long scrollFinished=-1;
  private final RectF band=new RectF();
  private final float density;
  private final ViewConfiguration config;
@@ -41,6 +47,7 @@ final class WheelPicker extends View {
  WheelPicker(Context context,boolean dark,int fg,int muted,List<String> values,int selected,OnChange changed){
   super(context);density=getResources().getDisplayMetrics().density;config=ViewConfiguration.get(context);
   this.dark=dark;this.fg=fg;this.muted=muted;listener=changed;
+  gear.setStrokeCap(Paint.Cap.ROUND);
   text.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);
   setFocusable(true);setClickable(true);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
   setItems(values,selected);
@@ -56,7 +63,7 @@ final class WheelPicker extends View {
  int finishSelection(){int target=pendingTarget>=0?pendingTarget:chosen;cancelSettle();if(target>=0)move(target,false);return chosen;}
  String getSelectedItem(){return chosen<0?"":items.get(chosen);}
  void setItems(List<String> values,int selected){
-  cancelSettle();dataEpoch++;items.clear();if(values!=null)for(String name:values)items.add(name==null?"":name);
+  cancelSettle();scrollFinished=-1;dataEpoch++;items.clear();if(values!=null)for(String name:values)items.add(name==null?"":name);
   chosen=WheelMath.index(selected,items.size());position=Math.max(0,chosen);
   invalidate();requestLayout();
  }
@@ -64,7 +71,8 @@ final class WheelPicker extends View {
  void setSelectedIndex(int index,boolean animate){int target=WheelMath.index(index,items.size());if(target<0)return;settleTo(target,false,animate);}
  @Override public void setEnabled(boolean enabled){
   super.setEnabled(enabled);
-  if(!enabled){cancelSettle();touching=dragging=false;releaseVelocity();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);}
+  if(!enabled){cancelSettle();scrollFinished=-1;touching=dragging=false;releaseVelocity();releaseDetent();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);}
+  else if(isAttachedToWindow())post(()->{if(isAttachedToWindow())prepareDetent();});
   invalidate();
  }
  @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec){
@@ -95,30 +103,63 @@ final class WheelPicker extends View {
    CharSequence display=TextUtils.ellipsize(full,text,width,TextUtils.TruncateAt.END);
    Paint.FontMetrics fm=text.getFontMetrics();canvas.drawText(display.toString(),cx,y-(fm.ascent+fm.descent)/2,text);
   }
+  drawGear(canvas,cy,enabledAlpha);
   canvas.restoreToCount(save);
  }
+ private void drawGear(Canvas canvas,float cy,float enabledAlpha){
+  if(getWidth()-getPaddingLeft()-getPaddingRight()<dp(88))return;
+  boolean moving=dragging||scrollSettle;
+  float alpha=WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animateAllowed())*enabledAlpha;
+  if(alpha<=0)return;
+  float x=getWidth()-getPaddingRight()-dp(2.5f),space=Math.min(dp(10),rowHeight*.17f);
+  gear.setColor(dark?0xffededee:0xff58585c);gear.setStrokeWidth(dp(1));
+  // Five very small notches around a fixed pointer; their outer edge and opacity
+  // taper as the projected wheel moves. Remain strictly in the existing side margin.
+  int anchor=(int)Math.floor(position);
+  for(int i=anchor-2;i<=anchor+3;i++){
+   if(i<0||i>=items.size())continue;
+   double d=i-position;if(Math.abs(d)>2.5)continue;
+   float fade=(float)Math.max(0,1-Math.abs(d)/2.5);
+   float y=cy+(float)d*space;
+   gear.setAlpha(Math.round(alpha*150*fade));
+   canvas.drawLine(x-dp(1.8f+2.2f*fade),y,x,y,gear);
+  }
+  gear.setAlpha(Math.round(alpha*225));
+  gear.setStrokeWidth(dp(1.3f));
+  canvas.drawLine(x-dp(1),cy-dp(2.4f),x-dp(4.5f),cy,gear);
+  canvas.drawLine(x-dp(4.5f),cy,x-dp(1),cy+dp(2.4f),gear);
+  if(!moving&&animateAllowed())postInvalidateOnAnimation();
+ }
  private boolean animateAllowed(){return !reducedMotion&&ValueAnimator.areAnimatorsEnabled();}
- private void move(double to,boolean human){
+ private void move(double to,boolean human){move(to,human,false);}
+ private void move(double to,boolean human,boolean scrolling){
   position=WheelMath.position(to,items.size());int target=WheelMath.index(position,items.size());
   if(target!=chosen){
    if(!human){chosen=target;}
    else {
     // Events only at actual midpoint crossings, including intermediate rows in a fast gesture.
     int step=target>chosen?1:-1,epoch=dataEpoch;
-    while(chosen!=target&&epoch==dataEpoch){chosen+=step;if(isHapticFeedbackEnabled())performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);if(listener!=null)listener.changed(chosen);}
+    while(chosen!=target&&epoch==dataEpoch){
+     chosen+=step;
+     if(isHapticFeedbackEnabled())performHapticFeedback(Build.VERSION.SDK_INT>=34?HapticFeedbackConstants.SEGMENT_FREQUENT_TICK:HapticFeedbackConstants.CLOCK_TICK);
+     if(scrolling&&detent!=null)detent.notch(isSoundEffectsEnabled()&&isEnabled()&&isShown()&&hasWindowFocus());
+     if(listener!=null)listener.changed(chosen);
+    }
     sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED);
    }
   }
   invalidate();
  }
- private void cancelSettle(){ValueAnimator a=settle;settle=null;pendingTarget=-1;if(a!=null)a.cancel();}
- private void settleTo(int target,boolean human,boolean animated){
+ private void endScroll(){if(scrollSettle||dragging)scrollFinished=SystemClock.uptimeMillis();scrollSettle=false;}
+ private void cancelSettle(){ValueAnimator a=settle;settle=null;pendingTarget=-1;endScroll();if(a!=null)a.cancel();}
+ private void settleTo(int target,boolean human,boolean animated){settleTo(target,human,animated,false);}
+ private void settleTo(int target,boolean human,boolean animated,boolean scrolling){
   cancelSettle();if(target<0)return;
-  if(!animated||!animateAllowed()||Math.abs(target-position)<.001){move(target,human);return;}
+  if(!animated||!animateAllowed()||Math.abs(target-position)<.001){move(target,human,scrolling);return;}
   ValueAnimator a=ValueAnimator.ofFloat((float)position,target);
-  settle=a;pendingTarget=target;a.setDuration(WheelMath.duration(position,target));a.setInterpolator(new DecelerateInterpolator(1.5f));
-  a.addUpdateListener(anim->{if(settle==a)move((Float)anim.getAnimatedValue(),human);});
-  a.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator animation){if(settle==a){settle=null;pendingTarget=-1;move(target,human);}}});
+  settle=a;pendingTarget=target;scrollSettle=scrolling;a.setDuration(WheelMath.duration(position,target));a.setInterpolator(new DecelerateInterpolator(1.5f));
+  a.addUpdateListener(anim->{if(settle==a)move((Float)anim.getAnimatedValue(),human,scrolling);});
+  a.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator animation){if(settle==a){settle=null;pendingTarget=-1;endScroll();move(target,human,scrolling);}}});
   a.start();
  }
  private void releaseVelocity(){if(velocity!=null){velocity.recycle();velocity=null;}}
@@ -133,19 +174,19 @@ final class WheelPicker extends View {
   if(!touching)return false;
   if(velocity!=null)velocity.addMovement(event);
   if(action==MotionEvent.ACTION_MOVE){
-   if(!dragging&&Math.abs(y-downY)>config.getScaledTouchSlop()){dragging=true;lastY=downY;}
-   if(dragging){move(WheelMath.drag(position,y-lastY,rowHeight,items.size()),true);lastY=y;}
+   if(!dragging&&Math.abs(y-downY)>config.getScaledTouchSlop()){dragging=true;scrollFinished=-1;lastY=downY;}
+   if(dragging){move(WheelMath.drag(position,y-lastY,rowHeight,items.size()),true,true);lastY=y;}
    return true;
   }
   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-   touching=false;boolean wasDragging=dragging;dragging=false;
+   touching=false;boolean wasDragging=dragging;if(wasDragging)scrollFinished=SystemClock.uptimeMillis();dragging=false;
    int target=chosen;
    if(action==MotionEvent.ACTION_UP){
     if(wasDragging&&velocity!=null&&animateAllowed()){velocity.computeCurrentVelocity(1000);target=WheelMath.fling(position,velocity.getYVelocity(),rowHeight,items.size());}
     else if(!wasDragging){target=WheelMath.tap(position,y-centerY(),rowHeight,items.size());performClick();}
    }
    releaseVelocity();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
-   settleTo(target,true,true);return true;
+   settleTo(target,true,true,wasDragging&&action==MotionEvent.ACTION_UP);return true;
   }
   return true;
  }
@@ -174,5 +215,17 @@ final class WheelPicker extends View {
   if(action==AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)return step(-1);
   return super.performAccessibilityAction(action,args);
  }
- @Override protected void onDetachedFromWindow(){cancelSettle();releaseVelocity();touching=dragging=false;super.onDetachedFromWindow();}
+ private void prepareDetent(){
+  if(detent!=null||!isEnabled()||!isAttachedToWindow()||getWindowVisibility()!=VISIBLE)return;
+  detent=new WheelDetentSound(getContext());detent.prepare();
+ }
+ private void releaseDetent(){WheelDetentSound old=detent;detent=null;if(old!=null)old.release();}
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(()->{if(isAttachedToWindow())prepareDetent();});}
+ @Override protected void onWindowVisibilityChanged(int visibility){
+  super.onWindowVisibilityChanged(visibility);
+  if(visibility==VISIBLE&&isAttachedToWindow())post(()->{if(isAttachedToWindow())prepareDetent();});
+  else{releaseDetent();cancelSettle();scrollFinished=-1;touching=dragging=false;releaseVelocity();}
+ }
+ @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)post(()->{if(isAttachedToWindow())prepareDetent();});else releaseDetent();}
+ @Override protected void onDetachedFromWindow(){cancelSettle();releaseVelocity();releaseDetent();scrollFinished=-1;touching=dragging=false;super.onDetachedFromWindow();}
 }

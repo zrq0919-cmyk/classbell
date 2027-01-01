@@ -13,7 +13,7 @@ import android.widget.*;
 
 public final class Main extends Activity {
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
- LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl,stopControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
@@ -381,7 +381,7 @@ public final class Main extends Activity {
  }
  void updateResponsiveContent(){
   boolean wide=landscape();LandscapeGeometry.Layout g=wide?landscapeLayout():null;
-  if(clockFace!=null&&timerControls!=null&&playControl!=null&&stopControl!=null){
+  if(clockFace!=null&&timerControls!=null&&playControl!=null){
    boolean right=wide&&g.rightControls;
    int boxSize=wide?dp(g.button+2*PlayControl.SHADOW_PAD):dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
    setLinearParams(clockFace,wide?dp(g.dial):-1,wide?dp(g.dial):-2,Gravity.CENTER_HORIZONTAL,dp(wide?(right?0:LandscapeGeometry.DIAL_TOP):DialGeometry.DIAL_TOP),0,0,0);
@@ -389,13 +389,12 @@ public final class Main extends Activity {
    setLinearParams(timerSpace,1,dp(wide?g.gap:DialGeometry.MIN_SPACE),-1,0,0,0,right?0:1);
    if(right){
     if(timerControls.getParent()!=frame){if(timerControls.getParent() instanceof ViewGroup)((ViewGroup)timerControls.getParent()).removeView(timerControls);frame.addView(timerControls);}
-    FrameLayout.LayoutParams ctl=new FrameLayout.LayoutParams(2*boxSize,boxSize,Gravity.RIGHT|Gravity.BOTTOM);ctl.rightMargin=safeRight+dp(LandscapeGeometry.SIDE_MARGIN-PlayControl.SHADOW_PAD);ctl.bottomMargin=dockGapPx()+dp(ImmersiveGeometry.HEIGHT+14-PlayControl.SHADOW_PAD);setFrameParams(timerControls,ctl);
+    FrameLayout.LayoutParams ctl=new FrameLayout.LayoutParams(Math.max(boxSize,viewportWidth()-safeLeft-safeRight-dp(g.pane)),boxSize,Gravity.RIGHT|Gravity.BOTTOM);ctl.rightMargin=safeRight;ctl.bottomMargin=dockGapPx()+dp(ImmersiveGeometry.HEIGHT+14-PlayControl.SHADOW_PAD);setFrameParams(timerControls,ctl);
    }else{
     if(timerControls.getParent()!=content){if(timerControls.getParent() instanceof ViewGroup)((ViewGroup)timerControls.getParent()).removeView(timerControls);content.addView(timerControls);}
     setLinearParams(timerControls,-1,wide?boxSize:dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD),-1,0,dp(wide?0:DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD),0,0);
    }
-   setLinearParams(playControl,boxSize,boxSize,-1,0,0,dp(DialGeometry.CONTROL_GAP-2*PlayControl.SHADOW_PAD),0);
-   setLinearParams(stopControl,boxSize,boxSize,-1,0,0,0,0);
+   setLinearParams(playControl,boxSize,boxSize,-1,0,0,0,0);
   }
   if(usageChart!=null)setLinearParams(usageChart,wide?dp(g.chart):-1,-2,Gravity.CENTER_HORIZONTAL,dp(wide?8:38),0,0,0);
  }
@@ -436,15 +435,15 @@ public final class Main extends Activity {
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  themeLabels=null;notificationStatus=null;themeSelection=null;themeSelectionRequest=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=stopControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
+  themeLabels=null;notificationStatus=null;themeSelection=null;themeSelectionRequest=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
    clockFace=new ClockFace(this,night,fg,muted);LinearLayout.LayoutParams dial=new LinearLayout.LayoutParams(-1,-2);dial.gravity=Gravity.CENTER_HORIZONTAL;dial.topMargin=dp(DialGeometry.DIAL_TOP);content.addView(clockFace,dial);
    View space=new View(this);timerSpace=space;content.addView(space,new LinearLayout.LayoutParams(1,dp(DialGeometry.MIN_SPACE),1));
    LinearLayout controls=new LinearLayout(this);timerControls=controls;controls.setGravity(Gravity.CENTER);controls.setClipChildren(false);controls.setClipToPadding(false);LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-1,dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD));ctl.bottomMargin=dp(DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD);content.addView(controls,ctl);
-   playControl=new PlayControl(this,night,false);stopControl=new PlayControl(this,night,true);int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
-   LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(boxSize,boxSize);left.rightMargin=dp(DialGeometry.CONTROL_GAP-2*PlayControl.SHADOW_PAD);controls.addView(playControl,left);controls.addView(stopControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());stopControl.setOnClickListener(v->stopDaily());
+   playControl=new PlayControl(this,night,Daily.mode(this));int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
+   controls.addView(playControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());
 
   }else if(page==3){
    usageChart=new UsageChart(this,night,fg,muted);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setTypeface(UsageChart.weight(450));usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
@@ -710,12 +709,9 @@ public final class Main extends Activity {
   return true;
  }
  void toggleDaily(){
-  if(Daily.enabled(this)){if(clockFace!=null)clockFace.prepareTransition();Daily.pause(this);tick(true);return;}
+  if(Daily.enabled(this)){if(clockFace!=null)clockFace.prepareTransition();Daily.stop(this);tick(true);return;}
   if(!permissionReady())return;
   if(clockFace!=null)clockFace.prepareTransition();testing=false;Daily.activate(this);tick(true);
- }
- void stopDaily(){
-  if(clockFace!=null)clockFace.prepareTransition();Daily.stop(this);if(stopControl!=null)stopControl.flashStop();tick(true);
  }
  void openProbe(){
   if(Daily.mode(this)!=ReminderMode.STOPPED){sheetInfo("实时胶囊验证","先在计时页停止每日提醒，避免两套提醒同时运行。","知道了");return;}

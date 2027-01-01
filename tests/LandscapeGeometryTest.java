@@ -10,13 +10,14 @@ public final class LandscapeGeometryTest {
    check(g.pane<=avail/2&&g.pane>0,"left half");
    check(g.dock==ImmersiveGeometry.dockWidth(w,side,side)&&g.dockLeft+g.dock<=avail,"preserve dock exterior");
    check(g.dial>=1&&g.dial<=Math.max(1,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"square diameter remains in left column");
-   if(g.rightControls){check(g.button>=48&&2*(g.button+2*LandscapeGeometry.SHADOW_PAD)+2*LandscapeGeometry.SIDE_MARGIN<=avail-g.pane,"right control fit");check(g.dial+2*LandscapeGeometry.VERTICAL_PAD+g.extraBottom<=vertical,"full enlarged dial safe");}else check(g.button>=1&&2*g.button+DialGeometry.CONTROL_GAP<=Math.max(DialGeometry.CONTROL_GAP+2,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"button widths");
+   if(g.rightControls){check(g.button>=48&&g.button+2*LandscapeGeometry.SHADOW_PAD+2*LandscapeGeometry.SIDE_MARGIN<=avail-g.pane,"right control fit");check(g.dial+2*LandscapeGeometry.VERTICAL_PAD+g.extraBottom<=vertical,"full enlarged dial safe");}else check(g.button>=1&&g.button+2*LandscapeGeometry.SHADOW_PAD<=Math.max(2*LandscapeGeometry.SHADOW_PAD+1,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"button widths");
    if(!g.rightControls&&g.extraBottom==0&&vertical>=220)check(g.dial+g.button+2*LandscapeGeometry.SHADOW_PAD+g.gap+LandscapeGeometry.DIAL_TOP+2*LandscapeGeometry.VERTICAL_PAD<=vertical,"all controls inside safe height");
    check(g.chart<=g.pane&&g.chart*1.2f<=Math.max(1,vertical-2*LandscapeGeometry.VERTICAL_PAD-g.extraBottom-48)+1.2f,"scaled chart");
    if(g.extraBottom==0)check(g.pane<=g.dockLeft-8,"no collision at bottom");
    cases++;
   }
   String main=read("src/cn/rickystudio/classbell/Main.java"),sheet=read("src/cn/rickystudio/classbell/AppSheet.java"),manifest=read("AndroidManifest.xml"),enter=read("res/anim/sheet_enter.xml"),exit=read("res/anim/sheet_exit.xml");
+  check(main.contains("viewportWidth()-safeLeft-safeRight-dp(g.pane)")&&main.contains("ctl.rightMargin=safeRight;")&&main.contains("controls.setGravity(Gravity.CENTER)")&&!main.contains("stopControl"),"single circle centered in right landcape pane and portrait");
   check(main.contains("d.bottomMargin=dockGapPx()-shadowY")&&main.contains("ImmersiveGeometry.dockBottom(safeBottom,dp(DialGeometry.DOCK_BOTTOM))")&&main.contains("WindowInsets.Type.mandatorySystemGestures()")&&main.contains("ctl.bottomMargin=dockGapPx()+dp(")&&main.contains("landscape()?Math.max(safeLeft")&&main.contains("updateResponsiveContent()"),"dock vertical inset/charts responsive");
   check(main.contains("showSubjectDirectory()")&&main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",\"编辑\",false,true)")&&main.contains("new AppSheet(this,\"选择课程\",picker,\"取消\",\"确定\",false,true)"),"cancel stale nested fade; no full blank");
   check(sheet.contains("setWindowAnimations")&&sheet.contains("areAnimatorsEnabled()")&&enter.contains("duration=\"180\"")&&exit.contains("duration=\"160\""),"app-owned sheet in/out fades");

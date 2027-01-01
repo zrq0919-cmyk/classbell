@@ -18,11 +18,11 @@ final class LandscapeGeometry {
   int vertical=Math.max(1,h-2*VERTICAL_PAD-DIAL_TOP-extraBottom);
   int dial=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,(int)(vertical/1.28f))));
   int button=Math.max(48,Math.min(DialGeometry.CONTROL,Math.round(dial*DialGeometry.CONTROL/(float)DialGeometry.MAX_DIAL)));
-  button=Math.max(1,Math.min(button,(inner-DialGeometry.CONTROL_GAP)/2));
+  button=Math.max(1,Math.min(button,inner-2*SHADOW_PAD));
   int gap=Math.max(8,Math.round(DialGeometry.MIN_SPACE*dial/(float)DialGeometry.MAX_DIAL));
   dial=Math.max(1,Math.min(dial,vertical-button-2*SHADOW_PAD-gap));
-  boolean rightControls=w-pane>=2*(48+2*SHADOW_PAD)+2*SIDE_MARGIN&&h>=230;
-  if(rightControls){dial=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,h-2*VERTICAL_PAD-extraBottom)));button=Math.max(48,Math.min(76,Math.min(h/5,(w-pane-2*SIDE_MARGIN)/2-2*SHADOW_PAD)));gap=0;}
+  boolean rightControls=w-pane>=48+2*SHADOW_PAD+2*SIDE_MARGIN&&h>=230;
+  if(rightControls){dial=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,h-2*VERTICAL_PAD-extraBottom)));button=Math.max(48,Math.min(76,Math.min(h/5,w-pane-2*SIDE_MARGIN-2*SHADOW_PAD)));gap=0;}
   int chart=Math.max(1,Math.min(DialGeometry.MAX_DIAL,Math.min(inner,(int)(Math.max(1,h-2*VERTICAL_PAD-extraBottom-48)/1.20f))));
   return new Layout(pane,dock,dockLeft,extraBottom,dial,button,gap,chart,rightControls);
  }

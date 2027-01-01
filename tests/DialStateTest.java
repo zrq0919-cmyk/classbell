@@ -19,7 +19,7 @@ public final class DialStateTest {
   equal(DialState.from(p,true,now(d,580,0,z),z).status,"下课中");equal(DialState.from(p,true,now(d,589,50,z),z).status,"即将上课");equal(DialState.from(p,true,now(d,1180,0,z),z).digits(0),"00:00");
   DialState idle=DialState.from(p,false,now(d,1180,1,z),z);equal(idle.detail,"明日首节 09:00");equal(idle.digits(n),"00:00");
   // Dial view stays inside allotted area and control above glass even when scrolled to bottom.
-  for(int width=240;width<=1080;width+=5)for(int height=320;height<=1600;height+=10){int face=DialGeometry.dial(width-2*DialGeometry.PADDING_HORIZONTAL,DialGeometry.MAX_DIAL),dockTop=height-DialGeometry.DOCK_BOTTOM-DialGeometry.DOCK_HEIGHT,buttonBottom=DialGeometry.controlBottomAtScrollEnd(height,width);int button=DialGeometry.controlSize(width);if(face<=0||face>width-2*DialGeometry.PADDING_HORIZONTAL||buttonBottom>dockTop-8||buttonBottom-DialGeometry.CONTROL<0||button<48||2*button+DialGeometry.CONTROL_GAP>width-2*DialGeometry.PADDING_HORIZONTAL)throw new AssertionError("dial geometry");checks++;}
+  for(int width=240;width<=1080;width+=5)for(int height=320;height<=1600;height+=10){int face=DialGeometry.dial(width-2*DialGeometry.PADDING_HORIZONTAL,DialGeometry.MAX_DIAL),dockTop=height-DialGeometry.DOCK_BOTTOM-DialGeometry.DOCK_HEIGHT,buttonBottom=DialGeometry.controlBottomAtScrollEnd(height,width);int button=DialGeometry.controlSize(width);if(face<=0||face>width-2*DialGeometry.PADDING_HORIZONTAL||buttonBottom>dockTop-8||buttonBottom-DialGeometry.CONTROL<0||button<48||button>width-2*DialGeometry.PADDING_HORIZONTAL)throw new AssertionError("dial geometry");checks++;}
   System.out.println("Dial state, sweep, idle, day boundary and geometry: "+checks+" checks passed");
  }
 }

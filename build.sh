@@ -82,6 +82,9 @@ java -cp out/tests cn.rickystudio.classbell.BackdropRevisionTest
 java -cp out/tests cn.rickystudio.classbell.CourseSheetTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/WheelMath.java tests/WheelMathTest.java
 java -cp out/tests cn.rickystudio.classbell.WheelMathTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/WheelFeedback.java tests/WheelFeedbackTest.java
+java -cp out/tests cn.rickystudio.classbell.WheelFeedbackTest
+if command -v python3 >/dev/null 2>&1; then python3 tests/generate_wheel_detent.py --check; fi
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{BackdropRevision,TabBackdrop}.java tests/TabBackdropTest.java
 java -cp out/tests cn.rickystudio.classbell.TabBackdropTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/HazeKernel.java tests/HazeKernelTest.java
