@@ -25,12 +25,14 @@ for density in (1.,2.,3.5):
    for progress,lift in [(0,.2),(.25,.5),(.5,1),(.75,.5),(1,.2),(0,1),(1,1)]:
     track=tuple(round(a*(1-progress)+b*progress) for a,b in zip(off,green))
     stretch=math.sin(math.pi*progress)
-    width=(kw+10*stretch)*(1-lift)+(40+10*stretch)*lift
     height=(kh-2*stretch)*(1-lift)+(40-2*stretch)*lift
-    cx=30+(.5-progress if rtl else progress-.5)*(tw-2*inset-kw)
-    rest=max((60-tw)/2+inset+width/2,min((60+tw)/2-inset-width/2,cx))
-    raised=max(width/2+1/density,min(60-width/2-1/density,cx))
-    cx=rest+(raised-rest)*lift
+    desired=30+(.5-progress if rtl else progress-.5)*(tw-2*inset-kw)
+    white=max((60-tw+kw)/2,min((60+tw-kw)/2,desired))
+    room=2*min(white-(60-tw)/2,(60+tw)/2-white)-kw
+    white_width=kw+10*stretch*min(1,max(0,room/10))
+    width=white_width*(1-lift)+(40+10*stretch)*lift
+    raised=max(width/2+1/density,min(60-width/2-1/density,desired))
+    cx=max(width/2+1/density,min(60-width/2-1/density,white+(raised-white)*lift))
     b=skia.RuntimeShaderBuilder(effect)
     for name,value in [('lc',[cx*density,24*density]),('ls',[width/2*density,height/2*density]),('tc',[30*density,24*density]),('ts',[tw/2*density,th/2*density]),('lift',float(lift)),('density',float(density))]:
      if name=='card':continue

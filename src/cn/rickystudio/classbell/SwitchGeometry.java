@@ -23,16 +23,19 @@ final class SwitchGeometry {
  static float lift(float t){return stretch(t);}
  static float selectorPosition(float from,float target,float min,float max,float time){return Math.max(min,Math.min(max,lerp(from,target,travel(time))));}
  static float selectorScale(float from,float amount,float time){return lerp(from,1,clamp(time))+amount*stretch(time);}
- // Restrict white (unlifted) thumb to the physical track. Lifted optics retains its
- // larger independent touch-area bound, including overshoot and refraction beyond track.
- static float restingCenter(float desired,float trackLeft,float trackWidth,float width,float inset){
-  float min=trackLeft+inset+width/2,max=trackLeft+trackWidth-inset-width/2;
-  return Math.max(min,Math.min(max,desired));
+ // Keep thumb travel independent of its changing width. Constrain compression/
+ // stretch instead of pinning the center to a moving boundary mid-animation.
+ static float whiteCenter(float desired,float trackLeft,float trackWidth,float baseWidth){
+  return Math.max(trackLeft+baseWidth/2,Math.min(trackLeft+trackWidth-baseWidth/2,desired));
  }
- static float liftedCenter(float desired,float trackLeft,float trackWidth,float width,float inset,float touchWidth,float lift){
-  float rest=restingCenter(desired,trackLeft,trackWidth,width,inset);
+ static float whiteWidth(float stretch,float center,float trackLeft,float trackWidth,float density){
+  float base=THUMB_W*density;
+  float room=2*Math.min(center-trackLeft,trackLeft+trackWidth-center)-base;
+  return base+10*density*stretch*clamp(room/(10*density));
+ }
+ static float lensCenter(float desired,float whiteCenter,float width,float touchWidth,float lift){
   float raised=Math.max(width/2+1,Math.min(touchWidth-width/2-1,desired));
-  return lerp(rest,raised,clamp(lift));
+  return Math.max(width/2+1,Math.min(touchWidth-width/2-1,lerp(whiteCenter,raised,clamp(lift))));
  }
  static boolean optical(boolean animations,float lift){return animations&&lift>1f/255f;}
  private SwitchGeometry(){}

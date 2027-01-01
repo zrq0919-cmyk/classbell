@@ -9,7 +9,7 @@ import android.widget.CompoundButton;
 /** Native accessible checkable control with a custom iOS-like track, a real draggable thumb and no write during drag. */
 final class RefreshSwitch extends CompoundButton{
  final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);final boolean night;
- final SwitchLens lens=new SwitchLens();final int off,on=SwitchGeometry.ON_COLOR,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0),warmLens=SwitchLens::prepareAsync;
+ final SwitchLens lens=new SwitchLens();final int off,on=SwitchGeometry.ON_COLOR,card;boolean exclusive;float position,glassLift,pressTarget;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0),warmLens=SwitchLens::prepareAsync;
  boolean initialized,dragging;float progress,downX,downY,initial;ValueAnimator motion;
  RefreshSwitch(Context context,boolean night,boolean checked){
   super(context);this.night=night;off=night?0xff56565e:0xffceced3;card=night?0xff242428:0xffffffff;
@@ -35,7 +35,10 @@ final class RefreshSwitch extends CompoundButton{
   removeCallbacks(lower);ValueAnimator old=pressMotion;pressMotion=null;if(old!=null)old.cancel();
  }
  void liftTo(float end){
-  cancelPress();if(end>0&&ValueAnimator.areAnimatorsEnabled())lens.acquire();
+  // ACTION_UP must not cancel and restart a lift already moving toward the
+  // same target. Preserve its original frame clock and derivative.
+  if(pressMotion!=null&&pressTarget==end&&ValueAnimator.areAnimatorsEnabled())return;
+  cancelPress();pressTarget=end;if(end>0&&ValueAnimator.areAnimatorsEnabled())lens.acquire();
   if(!ValueAnimator.areAnimatorsEnabled()||Math.abs(end-glassLift)<.001f){glassLift=ValueAnimator.areAnimatorsEnabled()?end:0;if(glassLift==0)lens.release();invalidate();return;}
   if(end>0&&glassLift<.10f)glassLift=.10f;invalidate();float from=glassLift;ValueAnimator anim=ValueAnimator.ofFloat(0,1);pressMotion=anim;anim.setDuration(SwitchGeometry.PRESS_MS);anim.setInterpolator(new android.view.animation.LinearInterpolator());
   anim.addUpdateListener(a->{if(pressMotion==a){glassLift=SwitchGeometry.lerp(from,end,SwitchGeometry.press((float)a.getAnimatedValue()));invalidate();}});
@@ -55,20 +58,22 @@ final class RefreshSwitch extends CompoundButton{
   float density=getResources().getDisplayMetrics().density;
   float w=SwitchGeometry.TRACK_W*density,h=SwitchGeometry.TRACK_H*density,x=(getWidth()-w)/2f,y=(getHeight()-h)/2f,r=h/2;
   float travel=SwitchGeometry.TRAVEL*density;
-  brush.setShader(null);brush.setColor(Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress)));
+  int track=Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress));
+  brush.setColor(track);
   if(!isEnabled())brush.setAlpha(115);c.drawRoundRect(x,y,x+w,y+h,r,r,brush);
-  float center=x+w/2f+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?.5f-position:position-.5f)*travel,cy=y+h/2f;
-  float lift=ValueAnimator.areAnimatorsEnabled()?glassLift:0;
-  boolean active=lens.owns()&&SwitchGeometry.optical(ValueAnimator.areAnimatorsEnabled(),lift);if(!active)lift=0;
-  float lw=SwitchGeometry.thumbWidth(progress,lift)*density,lh=SwitchGeometry.thumbHeight(progress,lift)*density;
+  float desired=x+w/2f+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?.5f-position:position-.5f)*travel,cy=y+h/2f;
+  boolean animate=ValueAnimator.areAnimatorsEnabled(),active=lens.owns()&&SwitchGeometry.optical(animate,glassLift);
+  float lift=active?glassLift:0,stretch=SwitchGeometry.stretch(progress);
+  float center=SwitchGeometry.whiteCenter(desired,x,w,SwitchGeometry.THUMB_W*density);
+  float lw=SwitchGeometry.lerp(SwitchGeometry.whiteWidth(stretch,center,x,w,density),(40+10*stretch)*density,lift);
+  float lh=SwitchGeometry.lerp(SwitchGeometry.THUMB_H,40,lift)*density-2*stretch*density;
   if(active){
-   // The raised thumb can cover the track ends, but Canvas stays inside the 60x48dp touch area.
-   float cx=SwitchGeometry.liftedCenter(center,x,w,lw,SwitchGeometry.INSET*density,getWidth(),lift);
-   int track=Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress));
-   lens.draw(c,cx,cy,lw,lh,x+w/2,cy,w,h,card,track,getResources().getDisplayMetrics().density,lift);return;
+   // The raised thumb retains its original spring and real local optics.
+   float cx=SwitchGeometry.lensCenter(desired,center,lw,getWidth(),lift);
+   lens.draw(c,cx,cy,lw,lh,x+w/2,cy,w,h,card,track,density,lift);return;
   }
-  // No optical material at rest. The white capsule briefly squashes only while the position settles.
-  center=SwitchGeometry.restingCenter(center,x,w,lw,SwitchGeometry.INSET*density);
+  // At idle the exact 32x20dp white capsule and 2dp inset return. During
+  // travel only the stretch adjusts near the ends, never a moving center clamp.
   brush.setColor(0x18000000);c.drawRoundRect(center-lw/2,cy-lh/2+dp(.6f),center+lw/2,cy+lh/2+dp(.6f),lh/2,lh/2,brush);
   brush.setColor(isEnabled()?Color.WHITE:0xffeeeeee);c.drawRoundRect(center-lw/2,cy-lh/2,center+lw/2,cy+lh/2,lh/2,lh/2,brush);
  }

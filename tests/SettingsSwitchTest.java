@@ -13,20 +13,31 @@ public final class SettingsSwitchTest{
   for(int i=0;i<=300;i++)for(int j=0;j<=150;j++){
    float p=i/300f,l=j/150f,w=SwitchGeometry.thumbWidth(p,l),h=SwitchGeometry.thumbHeight(p,l);
    float x=30+(SwitchGeometry.travel(p)-.5f)*SwitchGeometry.TRAVEL;
-   float restingWidth=SwitchGeometry.thumbWidth(p,0),rest=SwitchGeometry.restingCenter(x,3,54,restingWidth,2);
-   float mirrored=SwitchGeometry.restingCenter(60-x,3,54,restingWidth,2);
-   check(rest-restingWidth/2>=4.999f&&rest+restingWidth/2<=55.001f&&Math.abs(rest+mirrored-60)<.001f,"white pill inside track under both directions and spring overshoot");
-   float clamped=SwitchGeometry.liftedCenter(x,3,54,w,2,60,l);
-   check(SwitchGeometry.liftedCenter(x,3,54,restingWidth,2,60,0)==rest,"lifted lens settles continuously onto native track");
-   check(w>=32&&w<=50.001f&&h>=17.99f&&h<=40.001f&&clamped-w/2>=.999f&&clamped+w/2<=59.001f,"local transient lens never extends beyond safe touch bounds");
+   float center=SwitchGeometry.whiteCenter(x,3,54,32),restingWidth=SwitchGeometry.whiteWidth(SwitchGeometry.stretch(p),center,3,54,1);
+   float mirrored=SwitchGeometry.whiteCenter(60-x,3,54,32);
+   check(center-restingWidth/2>=2.999f&&center+restingWidth/2<=57.001f&&Math.abs(center+mirrored-60)<.001f,"white pill stays inside track without center pinning");
+   float actualWidth=SwitchGeometry.lerp(restingWidth,40+10*SwitchGeometry.stretch(p),l);
+   check(SwitchGeometry.lensCenter(x,center,restingWidth,60,0)==center,"lifted lens settles continuously onto native track");
+   float clamped=SwitchGeometry.lensCenter(x,center,actualWidth,60,l);
+   check(w>=32&&w<=50.001f&&h>=17.99f&&h<=40.001f&&clamped-actualWidth/2>=.999f&&clamped+actualWidth/2<=59.001f,"local transient lens never extends beyond safe touch bounds");
+   check(actualWidth>=h-.001f,"shader samples horizontal capsule or circle only");
   }
   for(float d:new float[]{.75f,1,1.25f,1.5f,2,2.625f,3,3.5f,4}){
    float left=(Math.round(60*d)-54*d)/2f;
    for(int sign:new int[]{-1,1}){
-    float x=left+27*d+sign*9*d;float w=SwitchGeometry.thumbWidth(sign<0?0:1,0)*d;
-    float center=SwitchGeometry.restingCenter(x,left,54*d,w,2*d);
+    float x=left+27*d+sign*9*d,w=SwitchGeometry.THUMB_W*d;
+    float center=SwitchGeometry.whiteCenter(x,left,54*d,w);
     check(Math.abs((sign<0?center-w/2-left:left+54*d-center-w/2)-2*d)<.001f,"physical resting inset at every density and layout direction");
    }
+  }
+  // Across the rapid initial spring, the center follows the position itself;
+  // only the white body width is reduced near edges, never a moving center clamp.
+  float prev=-1;
+  for(int t=0;t<=40;t++){
+   float desired=21+18*SwitchGeometry.travel(t/100f);
+   float center=SwitchGeometry.whiteCenter(desired,3,54,32);
+   check(Math.abs(center-desired)<.001f&&center>=prev,"no early hard clamp/stall during main spring travel");
+   prev=center;
   }
   check(SwitchGeometry.travel(.6f)>1f&&SwitchGeometry.press(0)==0&&SwitchGeometry.press(1)==1,"spring overshoot, independent smooth lift");
   boolean state=false;int pulses=0;boolean[] actions={true,true,false,false,true,false};
@@ -53,6 +64,8 @@ public final class SettingsSwitchTest{
   check(optics.contains("volatile RuntimeShader prepared")&&optics.contains("prepared=new RuntimeShader(PROGRAM)")&&optics.contains("new Thread(")&&optics.contains("if(owns())return")&&optics.contains("readyForGesture")&&s.contains("postDelayed(warmLens,120)")&&optics.contains("active.get()==this")&&optics.contains("density*4.3")&&optics.contains("density*5.5")&&optics.contains("density*3.25")&&!optics.contains("PixelCopy"),"bounded local optical refraction from pinned lens parameters");
   check(m.contains("themeTouchX=SwitchGeometry.impact")&&m.contains("moveTheme.accept(index,()->pick.value(index))")&&m.contains("themeTransition.afterFrame(indicator")&&m.contains("if(action!=null&&foreground)action.run()")&&SwitchGeometry.SELECTOR_MS==100,"transition begins after final committed selector frame");
   check(m.contains("SwitchGeometry.selectorPosition(from,target,min,max,t)")&&m.contains("SwitchGeometry.selectorScale(sx,.032f,t)")&&m.contains("indicator.setTranslationX(end-base)")&&m.contains("themeBase[0]=themeTarget[0]")&&m.contains("themeTravel[0].cancel()"),"reversible continuous spring, no anchor relayout on arrival");
+  check(s.contains("pressMotion!=null&&pressTarget==end")&&s.contains("SwitchGeometry.whiteWidth")&&s.contains("SwitchGeometry.lensCenter")&&!s.contains("SwitchGeometry.restingCenter"),"do not restart identical lift or pinch center based on evolving width");
+  check(optics.contains("lastTX")&&optics.contains("lastDensity")&&optics.contains("static final float[] pair")&&optics.contains("float len=length(q)")&&optics.contains("float3 mixA"),"reuse uniform arrays, cache fixed uniforms, exact capsule coverage");
   String draw=optics.substring(optics.indexOf("static boolean draw(Canvas c,float cx"));
   check(!draw.contains("new RuntimeShader")&&draw.contains("RuntimeShader shader=prepared")&&draw.contains("shader==null||unavailable"),"cold draws never compile on UI");
   String daily=read("Daily"),refresh=daily.substring(daily.indexOf(" static void presentCard("),daily.indexOf(" static boolean sync("));
