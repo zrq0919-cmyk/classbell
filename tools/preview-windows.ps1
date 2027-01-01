@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Build a committed ClassBell revision and update only its named Android Emulator.
 .DESCRIPTION
