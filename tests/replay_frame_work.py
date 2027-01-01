@@ -35,6 +35,38 @@ class FrameWork {
   void cancelTabCapture(){} void removeCallbacks(Object x){}
 """ + part(glass,' final int[] location=', ' boolean stable()') + part(glass,' void setCapturePaused(', ' void whenMaterialReady(') + """
  }
+ static class Color{
+  static int red(int c){return c>>16&255;}static int green(int c){return c>>8&255;}
+  static int blue(int c){return c&255;}static int alpha(int c){return c>>>24;}
+ }
+ static class Lens{
+  static class Shader{
+   int calls;
+   Map<String,String> values=new HashMap<>();
+   void setFloatUniform(String key,float... v){calls++;values.put(key,Arrays.toString(v));}
+  }
+  Shader shader=new Shader();Object glyphShader;
+  boolean lensRight,lensGlobal,materialNight;
+  int glyphLeft,glyphRight;
+  float lensMix,lensX,lensY,lensW,lensH,lensSX,lensSY;
+""" + part(glass,' void setLensUniforms()', ' String raw()') + """
+  void pose(int i){
+    lensGlobal=i%93<17;lensRight=i%127<40;materialNight=i%411<215;
+    glyphShader=i%121<30?null:this;glyphLeft=(i/60)%3;glyphRight=(i/85)%2;
+    lensMix=(i%100)/100f;lensX=i;lensY=2;lensW=23;lensH=17;lensSX=1;lensSY=1+lensMix;
+  }
+  void replay(){
+   Lens full=new Lens();
+   Shader incremental=shader,reference=full.shader;
+   for(int i=0;i<10000;i++){
+    pose(i);setLensUniforms(i%311==0);
+    full.pose(i);reference.values.clear();full.setLensUniforms();
+    check(reference.values.size()==7&&incremental.values.equals(reference.values));
+   }
+   check(incremental.calls<reference.calls/2);
+   System.out.println("Lens writes over 10000 poses: "+reference.calls+" full, "+incremental.calls+" cached. Same final bindings on every pose.");
+  }
+ }
  static class Chart {
   static class Bitmap {}
   int renders,callbacks,draws;
@@ -63,7 +95,7 @@ class FrameWork {
   }
  }
  public static void main(String[] args){
-  new Chart().replay();
+  new Chart().replay();new Lens().replay();
   for(int mode=0;mode<9;mode++){
    Dock d=new Dock();
    if(mode==1)d.working=true;
@@ -108,6 +140,6 @@ class FrameWork {
 }"""
 fixture=out/"FrameWork.java"
 fixture.write_text(code,encoding="utf8")
-files=["DragLensMotion","DockMotion","ImmersiveGeometry","DialGeometry","TabBackdrop","SwitchGeometry","ChartFlip"]
+files=["DockStyle","DragLensMotion","DockMotion","ImmersiveGeometry","DialGeometry","TabBackdrop","SwitchGeometry","ChartFlip"]
 sp.run(["javac","-encoding","UTF-8","-d",out,fixture,*[src/(f+".java") for f in files]],check=True)
 sp.run(["java","-cp",out,"cn.rickystudio.classbell.FrameWork"],check=True)
