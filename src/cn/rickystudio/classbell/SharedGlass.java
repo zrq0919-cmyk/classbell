@@ -81,7 +81,16 @@ final class SharedGlass extends View{
   invalidate();
  }
  void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!held&&!working)postInvalidateOnAnimation();}
- void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){tab.reset();revision++;requestSerial++;cancelTabCapture();removeCallbacks(capture);queued=false;}else requestBackdrop();}
+ void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){
+   dirty|=working||queued||tabCapture!=null||tab.pending()||tab.weight!=1f;
+   tab.reset();revision++;requestSerial++;cancelTabCapture();removeCallbacks(capture);queued=false;
+  }else{
+   // A completed theme target is already the live backdrop. Reuse only if no
+   // content, geometry or scroll invalidation arrived under the cover.
+   if(dirty||!nativeReady||materialNight!=night||!stable()||currentBody!=source.getChildAt(0)
+       ||currentBody.isLayoutRequested()||!java.util.Arrays.equals(materialGeometry,geometry(currentBody)))requestBackdrop();
+  }
+ }
  void whenMaterialReady(Runnable listener){materialListener=listener;requestBackdrop();}
  void clearMaterialListener(){materialListener=null;}
  void notifyMaterial(){
@@ -104,12 +113,20 @@ final class SharedGlass extends View{
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();revision++;blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;}
  @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;setNativeGlyphs(false);glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=Integer.MIN_VALUE;transparentGlyph=null;fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);super.onDetachedFromWindow();}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(w!=ow||h!=oh)revision++;requestBackdrop();}
- int[] geometry(View body){int[] from=new int[2],to=new int[2],vp=new int[2];body.getLocationInWindow(from);getLocationInWindow(to);source.getLocationInWindow(vp);return new int[]{from[0],from[1],to[0],to[1],vp[0],vp[1],source.getWidth(),source.getHeight(),body.getWidth(),body.getHeight(),getWidth(),getHeight(),source.getScrollY()};}
+ // UI-only scratch. Never publish these arrays to the blur worker or retain them as prior.
+ final int[] location=new int[2],probe=new int[13];
+ int[] geometry(View body){
+  body.getLocationInWindow(location);probe[0]=location[0];probe[1]=location[1];
+  getLocationInWindow(location);probe[2]=location[0];probe[3]=location[1];
+  source.getLocationInWindow(location);probe[4]=location[0];probe[5]=location[1];
+  probe[6]=source.getWidth();probe[7]=source.getHeight();probe[8]=body.getWidth();probe[9]=body.getHeight();
+  probe[10]=getWidth();probe[11]=getHeight();probe[12]=source.getScrollY();return probe;
+ }
  boolean stable(){return isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
  void inspect(){
   if(held||!stable())return;
   View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;
-  int[] g=geometry(body);if(!java.util.Arrays.equals(g,prior)){prior=g;dirty=true;requestSerial++;}
+  int[] g=geometry(body);if(!java.util.Arrays.equals(g,prior)){prior=g.clone();dirty=true;requestSerial++;}
   if(dirty&&!queued&&!working&&tabCapture==null){
    long warmup=tab.delay(300-(SystemClock.uptimeMillis()-attachedAt));
    if(warmup>0){queued=true;postDelayed(capture,warmup);}
@@ -140,7 +157,7 @@ final class SharedGlass extends View{
   lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensRight=useRight;lensGlobal=global;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;glyphLeft=left.selected;glyphRight=right.selected;
   if(nativeReady&&shader!=null){try{
    if(shellChanged){shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}
-   if(lensChanged||selectionChanged)setLensUniforms();
+   if(lensChanged||selectionChanged)setLensUniforms(false);
    setNativeGlyphs(lensActive()&&glyphShader!=null);
   }catch(RuntimeException ex){nativeDisabled=true;nativeReady=false;setNativeGlyphs(false);}}
   invalidate();
@@ -172,15 +189,24 @@ final class SharedGlass extends View{
    if(shader!=null)shader.setInputShader("dragGlyphs",glyphShader);
   }catch(RuntimeException|OutOfMemoryError ex){glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=key;setNativeGlyphs(false);android.util.Log.w("ClassBellStartup","glyph atlas fallback "+ex.getClass().getSimpleName());}
  }
- void setLensUniforms(){
+ void setLensUniforms(){setLensUniforms(true);}
+ private int boundSide=-1,boundLeft,boundRight,boundPlatter;
+ private boolean boundReady;
+ void setLensUniforms(boolean force){
   shader.setFloatUniform("dragLensMix",lensMix);
-  shader.setFloatUniform("dragLensRight",lensGlobal?2f:lensRight?1f:0f);
+  int side=lensGlobal?2:lensRight?1:0;
+  if(force||boundSide!=side){shader.setFloatUniform("dragLensRight",(float)side);boundSide=side;}
   shader.setFloatUniform("dragLensRect",lensX,lensY,lensW,lensH);
   shader.setFloatUniform("dragLensScale",lensSX,lensSY);
-  shader.setFloatUniform("dragGlyphSelected",glyphLeft,glyphRight);
-  shader.setFloatUniform("dragGlyphReady",glyphShader!=null?1f:0f);
+  if(force||boundLeft!=glyphLeft||boundRight!=glyphRight){
+   shader.setFloatUniform("dragGlyphSelected",glyphLeft,glyphRight);boundLeft=glyphLeft;boundRight=glyphRight;
+  }
+  boolean ready=glyphShader!=null;
+  if(force||boundReady!=ready){shader.setFloatUniform("dragGlyphReady",ready?1f:0f);boundReady=ready;}
   int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
-  shader.setFloatUniform("dragPlatter",Color.red(platter)/255f,Color.green(platter)/255f,Color.blue(platter)/255f,Color.alpha(platter)/255f);
+  if(force||boundPlatter!=platter){
+   shader.setFloatUniform("dragPlatter",Color.red(platter)/255f,Color.green(platter)/255f,Color.blue(platter)/255f,Color.alpha(platter)/255f);boundPlatter=platter;
+  }
  }
  String raw(){try(java.io.InputStream in=getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.prism_split);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
  BitmapShader texture(Bitmap bitmap){
@@ -199,7 +225,7 @@ final class SharedGlass extends View{
    shader.setFloatUniform("single",0f);shader.setFloatUniform("size",getWidth(),getHeight());shader.setFloatUniform("density",getResources().getDisplayMetrics().density);shader.setFloatUniform("leftWidth",left.getWidth());
    float shade=materialNight?.218f:244/255f;shader.setFloatUniform("tint",shade,shade,materialNight?.245f:shade,materialNight?.48f:147/255f);
    shader.setFloatUniform("fidelity",materialPad>0?1f:0f);shader.setFloatUniform("contrast",materialPad>0?(materialNight?-.4f:.4f):0f);shader.setFloatUniform("saturation",materialNight?1.925f:2.1f);shader.setFloatUniform("rim",materialNight?.35f:.6f);shader.setFloatUniform("hairline",materialNight?0f:.35f);
-   BitmapShader nextSharp=texture(soft),nextHaze=texture(haze);
+   BitmapShader nextSharp=texture(soft),nextHaze=haze==soft?nextSharp:texture(haze);
    if(!keepPrevious){
     shader.setInputShader("previousSource",tab.weight<1?sharpInput:nextSharp);
     shader.setInputShader("previousHaze",tab.weight<1?hazeInput:nextHaze);
@@ -212,7 +238,7 @@ final class SharedGlass extends View{
  void refresh(){
   if(held||working||!dirty||!stable()||blurWorker==null)return;
   View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;
-  try{int[] g=geometry(body);boolean dark=night;
+  try{int[] g=geometry(body).clone();boolean dark=night;
    // 3 sigma of the original 15.6dp haze. Capture surrounding scroll material
    // once; clipping to the viewport still prevents sampling another window.
    final int pad=expandedCapture?dp(48f):0,fullW=getWidth()+2*pad,fullH=getHeight()+2*pad;
@@ -239,7 +265,7 @@ final class SharedGlass extends View{
      Trace.beginSection("CB.glass.publish");
      try{
       boolean keepPrevious=tab.publish(nativeReady&&materialNight==dark&&materialPad==pad&&BackdropRevision.sameViewport(materialGeometry,g));
-      soft=s;haze=z;materialPad=pad;materialNight=dark;materialGeometry=g;prior=latest;
+      soft=s;haze=z;materialPad=pad;materialNight=dark;materialGeometry=g;prior=latest.clone();
       dirty=BackdropRevision.needsNext(serial,requestSerial,g,latest);applyMaterial(keepPrevious);invalidate();
      }finally{Trace.endSection();}
      if(dirty)postInvalidateOnAnimation();else notifyMaterial();
