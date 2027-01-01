@@ -161,3 +161,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.8.0：运行 tests/replay_drag_lens.py 和 tests/check_drag_lens.py 验证原弹簧、30–144Hz、抬升、投射、松手、取消、减弱动效、静态不变和光学。真机需另验跟手、反光和帧率。
 
 0.8.1：实际宿主触摸499项、触感205项、主题13056项；Skia tests/check_glyph_lens.py 验证8位置实际glyph变形15164像素、同一背景、Alpha单源、文字中性、右圆抬升及静态恒等；完整build回归，真机需复验光学与轻震。
+
+0.8.2：手势真实入口506、TabFeedback205、设置开关几何/互斥4763、原日更45、主题集成14、按钮样式427、持久化126；Skia 108组合、54组蓝按钮对照确认首0.8dp及非主按钮不变；Android36编译通过。实体触感及ColorOS光学待用户验证。

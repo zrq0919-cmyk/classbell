@@ -147,3 +147,5 @@ Tab 首采样从预绘制移至 UI 消息队列，工作线程复用数组并做
 0.8.0：按 FL Clash 锁定的 prism_ui c661c804 原始 navigation_dock.dart、liquid_glass.dart、lens_content.dart 和 liquid_glass.frag 移植。抬升250ms、横移400ms bounce .15、跟手 k1024/ζ.9，实际速度/制动驱动拉伸，位置误差≤.04格且抬升≥.975后落下；透明 lens 负折射 -4.3、bevel5.5、色散6.5、hairline .42、16%内容放大，采样下层已合成 Dock，单着色器无第二次抓屏。ClassBell 50dp、3+1、默认布局及触感保持；Flutter 与 Android 材质实际表现须真机对比。
 
 0.8.1：实际控件透明 glyph/text atlas 按布局缓存，不截场景、不逐帧重绘，将源 lensContent 的 refraction14/bevel11.2/dispersion3.6 用于真实图标与文字；活动时 shader 独占标签绘制，原控件不再叠印，失效回退真实控件；文字始终中性，蓝色只随图标遮罩。独立计时圆同源抬升并复用原弹簧/圆形SDF，不横移。触觉在接受点击/拖放时执行 VIRTUAL_KEY，系统明确启用且返回失败时短触感回退，不双响。
+
+0.8.2：设置开关52×27dp、白玻璃拇指31×23dp、触控区60×48dp；同源SheetGlass固定尺寸，动画仅平移及混合，不额外抓屏。外观三档选中片170ms加速碰撞目标端点后触发一次触觉与原1380ms明暗扩散。Tabbar仅跨档MOVE轻触，直接点击、松手和取消不另震；蓝色二级SheetGlass上下内高光加宽内移（峰约1.68dp），保留0.8dp外边。
