@@ -10,9 +10,9 @@ final class SheetGeometry{
  static int footerExtension(int viewport,int content,int room,int requested){return Math.max(0,Math.min(requested,Math.min(room,content-viewport)));}
  static int focusBelowHeader(int rowTop,int band){return Math.max(0,rowTop-band);}
 
- static final int ENTER_MS=220,STACK_MS=240,HEADER_GAP=20,EDGE_REVEAL=24;
+ static final int ENTER_MS=220,STACK_MS=240,HEADER_TOP=20,HEADER_GAP=20,TITLE_SP=24,FOOTER_BOTTOM=16,EDGE_REVEAL=24;
  static final int ROW=49,GAP=7,MAX_LIST=220,CHROME=168,MIN_LIST=48;
- static final int WHEEL_CHROME=143, WHEEL_MAX=268;
+ static final int WHEEL_CHROME=167, WHEEL_MAX=268;
  // Pixel units for window-safe placement and dp units for existing body cap.
  static int panelWidth(int viewport,int leftInset,int pane,boolean landscape){
   return landscape?Math.min(Math.max(1,viewport),Math.max(1,leftInset+pane)):Math.max(1,viewport);

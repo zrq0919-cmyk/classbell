@@ -11,7 +11,7 @@ import android.util.LruCache;
 final class SheetGlass extends Drawable {
  final Context context;final boolean night,primary,circle;final int fill,panel;
  final float density;
- final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG),primaryGlint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG),primaryGlint=new Paint(Paint.ANTI_ALIAS_FLAG),circleSide=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Path silhouette=new Path(),primaryRidge=new Path();final RectF rect=new RectF();
  boolean enabled=true,keepMaterialWhenDisabled;int alpha=255;String materialKey;
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel){this(c,night,primary,fill,panel,false);}
@@ -29,6 +29,11 @@ final class SheetGlass extends Drawable {
   int glint=night?0x32ffffff:0xa0ffffff,end=night?0x20000000:0x40000000;
   if(primary)glint=night?0x20ffffff:0x48ffffff;
   rim.setShader(new LinearGradient(0,0,0,h,new int[]{glint,end,glint},null,Shader.TileMode.CLAMP));
+  if(circle&&!primary){
+   circleSide.setStyle(Paint.Style.STROKE);circleSide.setStrokeWidth(.65f*density);
+   int side=night?0x30ffffff:0x26000000;
+   circleSide.setShader(new LinearGradient(0,0,Math.max(1,b.width()),0,new int[]{side,Color.TRANSPARENT,Color.TRANSPARENT,side},new float[]{0,.34f,.66f,1},Shader.TileMode.CLAMP));
+  }
   primaryRidge.rewind();
   if(primary){
    float inset=1.68f*density;
@@ -53,6 +58,7 @@ final class SheetGlass extends Drawable {
    if(primary&&!primaryRidge.isEmpty()){primaryGlint.setAlpha(a);canvas.drawPath(primaryRidge,primaryGlint);}
    canvas.restoreToCount(clip);
   }
+  if(circle&&!primary){circleSide.setAlpha(a);float radius=Math.max(0,Math.min(rect.width(),rect.height())*.5f-.65f*density);canvas.drawCircle(rect.centerX(),rect.centerY(),radius,circleSide);}
   canvas.restoreToCount(save);
  }
  @Override public boolean isStateful(){return true;}
@@ -61,7 +67,7 @@ final class SheetGlass extends Drawable {
   if(next==enabled)return false;enabled=next;invalidateSelf();return true;
  }
  @Override public void setAlpha(int a){alpha=a;invalidateSelf();}
- @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);rim.setColorFilter(f);primaryGlint.setColorFilter(f);invalidateSelf();}
+ @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);rim.setColorFilter(f);primaryGlint.setColorFilter(f);circleSide.setColorFilter(f);invalidateSelf();}
  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 
  // Timer warms its two immutable variants through exactly the same cache

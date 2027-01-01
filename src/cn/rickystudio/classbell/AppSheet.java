@@ -44,8 +44,8 @@ final class AppSheet implements DialogInterface{
     else if(MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED)measureCap=Integer.MAX_VALUE;
     super.onMeasure(w,h);
    }
-  };panel.setOrientation(1);panel.setClipChildren(false);panel.setClipToPadding(false);panel.setPadding(c.dp(34),c.dp(wheelBody?13:20),c.dp(34),c.dp(wheelBody?12:16));
-  TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+  };panel.setOrientation(1);panel.setClipChildren(false);panel.setClipToPadding(false);panel.setPadding(c.dp(34),c.dp(SheetGeometry.HEADER_TOP),c.dp(34),c.dp(SheetGeometry.FOOTER_BOTTOM));
+  TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(SheetGeometry.TITLE_SP);if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   scroll=new ScrollView(c){
    @Override protected void onMeasure(int w,int h){
     int safe=safeHeight();
@@ -86,7 +86,7 @@ final class AppSheet implements DialogInterface{
   if(wheelBody){
    // A wheel is its own bounded gesture surface, never a child of a ScrollView.
    // Rotating the wheel changes the chosen item, not the sheet's scroll position.
-   safeScroll=null;panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9);
+   safeScroll=null;panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(SheetGeometry.HEADER_GAP);
    wheelFrame=new FrameLayout(c){@Override protected void onMeasure(int w,int h){
     int safe=safeHeight(),cap=c.dp(Math.max(1,SheetGeometry.wheelCap(Math.round(safe/c.getResources().getDisplayMetrics().density),error!=null&&error.getVisibility()==View.VISIBLE?32:0)-wheelReduction));
     if(MeasureSpec.getMode(h)!=MeasureSpec.UNSPECIFIED)cap=Math.max(1,Math.min(cap,MeasureSpec.getSize(h)));
@@ -199,7 +199,7 @@ final class AppSheet implements DialogInterface{
   int innerDp=Math.round(inner/owner.getResources().getDisplayMetrics().density);
   int gutter=owner.dp(threeActions?CapsuleGeometry.threeActionGutter(innerDp):SheetGeometry.contentGutter(innerDp));
   int center=Math.max(0,contentWidth-inner)/2,padLeft=l+gutter+center,padRight=rightSafe+gutter+center;
-  int padBottom=owner.dp(wheelBody?12:16)+h.contentBottomInset();
+  int padBottom=owner.dp(SheetGeometry.FOOTER_BOTTOM)+h.contentBottomInset();
   if(panel.getPaddingLeft()!=padLeft||panel.getPaddingRight()!=padRight||panel.getPaddingBottom()!=padBottom)
    panel.setPadding(padLeft,panel.getPaddingTop(),padRight,padBottom);
   if(safeScroll!=null){

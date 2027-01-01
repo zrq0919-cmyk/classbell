@@ -12,7 +12,7 @@ public class ActionColorTest{
   ok(main.contains("DockStyle.actionFill(prominent,night)")&&main.contains("DockStyle.actionText(prominent,night)")&&main.contains("b.setTextColor(color)"),"styled primary actual text assignment");
   ok(sheet.contains("owner.styleAction(b,primary);if(!primary)")&&main.contains("styleAction(button,primary)"),"both button factories share style");
   ok(sheet.contains("primary=confirm==null?null:button(confirm,DockStyle.isCommitAction(confirm))")&&main.contains("sheetInfo(\"开源许可证\",\"ClassBell \"+versionName()"),"license Close and other confirm entries use style");
-  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.9.14\""),"runtime version title, attribution retained");
+  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.9.15\""),"runtime version title, attribution retained");
   ok(main.contains("night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED")&&main.contains("i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg")&&DockStyle.DARK_SEGMENT_SELECTED==0xff54555d&&DockStyle.LIGHT_SEGMENT_SELECTED==0xffffffff,"including system capsule, segmented unchanged");
   String glass=read("src/cn/rickystudio/classbell/SheetGlass.java"),shader=read("res/raw/prism_split.agsl");
   ok(main.contains("new SheetGlass(this,night,prominent,fill,cardColor)")&&main.contains("new DockSilhouette.Chip(0xffffffff,false)")&&glass.contains("DockSilhouette.add(silhouette")&&glass.contains("uniform")&&shader.contains("single>0.5?size"),"same continuous glass shape for background/ripple");
@@ -37,6 +37,7 @@ public class ActionColorTest{
   String elastic=read("src/cn/rickystudio/classbell/ElasticButton.java");
   ok(icons.contains("extends ElasticButton")&&main.contains("new ElasticButton(this)")&&elastic.contains("new DockMotion.ShellFeedback()")&&elastic.contains("feedback.press()")&&elastic.contains("feedback.release()")&&elastic.contains("c.scale(feedback.x,feedback.y")&&elastic.contains("onDetachedFromWindow()")&&elastic.contains("ValueAnimator.areAnimatorsEnabled()"),"same dock shell spring on ordinary static actions, fixed hit bounds and reduced motion");
   ok(elastic.contains("setVisibility(GONE)")&&elastic.contains("setEnabled(false)")&&elastic.contains("revealOnAttach()")&&elastic.contains("animate().alpha(1).scaleX(1).scaleY(1)"),"unavailable actions hidden and reveal animated");
+  ok(glass.contains("if(circle&&!primary){circleSide.setAlpha(a)")&&glass.contains("Math.min(rect.width(),rect.height())")&&glass.contains("circleSide.setStrokeWidth(.65f*density)"),"neutral circle sides retain equal-radius optical contour; no change to main buttons or dock");
   System.out.println("Action colours and license title: "+n+" checks passed");
  }
 }

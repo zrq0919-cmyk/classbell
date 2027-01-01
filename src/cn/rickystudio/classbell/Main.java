@@ -550,7 +550,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.14";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.15";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -697,7 +697,7 @@ public final class Main extends Activity {
     LinearLayout list=sheetColumn();int previousBlock=-1;
     for(int idx=0;idx<preview.length;idx+=2){
      int block=Schedule.block(preview[idx]);if(block!=previousBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(previousBlock<0?0:18);lp.bottomMargin=dp(6);list.addView(heading,lp);previousBlock=block;}
-     LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(9),0,dp(9));list.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView name=lessonLabel(idx/2+1,16);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(simple(format(preview[idx])+" – "+format(preview[idx+1]),16,fg));if(idx+2<preview.length){View sep=new View(this);sep.setBackgroundColor(separator);list.addView(sep,new LinearLayout.LayoutParams(-1,1));}}
+     LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBaselineAligned(true);row.setPadding(0,dp(9),0,dp(9));list.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView name=lessonLabel(idx/2+1,16);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(previewTimeRange(preview[idx],preview[idx+1]),new LinearLayout.LayoutParams(-2,-2));if(idx+2<preview.length){View sep=new View(this);sep.setBackgroundColor(separator);list.addView(sep,new LinearLayout.LayoutParams(-1,1));}}
     if(different){TextView note=simple("应用后会替换当前课表。",14,muted);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(13);list.addView(note,np);}
     AppSheet confirm=new AppSheet(this,"课表预览",list,"返回修改","应用课表");confirm.primary.setOnClickListener(x->{
       SubjectModel model=SubjectStore.readSafely(this);if(model==null){confirm.error("课程目录不可读，未替换课表");return;}model.remap(old,preview);
@@ -706,6 +706,16 @@ public final class Main extends Activity {
     });confirm.show();
    }catch(NumberFormatException ex){input.error("请输入有效整数");}catch(IllegalArgumentException ex){input.error(ex.getMessage());}
   });input.show();
+ }
+ TextView previewTimeRange(int begin,int end){
+  String value=format(begin)+" – "+format(end);TextView t=simple(value,16,fg);t.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);t.setFontFeatureSettings("'tnum'");
+  android.text.SpannableString aligned=new android.text.SpannableString(value);
+  for(int i=0;i<value.length();i++)if(value.charAt(i)>='0'&&value.charAt(i)<='9')aligned.setSpan(new TabularDigitSpan(),i,i+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  t.setText(aligned);return t;
+ }
+ static final class TabularDigitSpan extends android.text.style.ReplacementSpan{
+  @Override public int getSize(android.graphics.Paint paint,CharSequence text,int start,int end,android.graphics.Paint.FontMetricsInt fm){float width=0;for(char digit='0';digit<='9';digit++)width=Math.max(width,paint.measureText(String.valueOf(digit)));return (int)Math.ceil(width);}
+  @Override public void draw(android.graphics.Canvas c,CharSequence text,int start,int end,float x,int top,int y,int bottom,android.graphics.Paint paint){String glyph=text.subSequence(start,end).toString();float width=getSize(paint,text,start,end,null);c.drawText(glyph,x+(width-paint.measureText(glyph))*.5f,y,paint);}
  }
  void editPlan(int selectedLesson){
   SubjectModel assignments=SubjectStore.readSafely(this);if(assignments==null){sheetInfo("每日课表","暂时无法读取课程目录，未修改原课表。","关闭");return;}java.util.ArrayList<Integer> draft=new java.util.ArrayList<>();for(int m:Daily.plan(this))draft.add(m);
