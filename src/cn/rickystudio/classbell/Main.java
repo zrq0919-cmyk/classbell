@@ -59,7 +59,7 @@ public final class Main extends Activity {
   label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setOnClickListener(v->toggle.performClick());return toggle;
  }
  void refreshSwitchRow(){
-  RefreshSwitch toggle=switchRow("每日刷新",DailyRefresh.enabled(this));
+  RefreshSwitch toggle=switchRow("每日重置",DailyRefresh.enabled(this));
   final boolean[] reverting={false},redrawNeeded={false};final View body=content;
   Runnable redraw=()->{redrawNeeded[0]=false;if(page==0&&content==body)layout();};
   toggle.setOnCheckedChangeListener((button,checked)->{
@@ -68,7 +68,7 @@ public final class Main extends Activity {
    try{
     redrawNeeded[0]=DailyRefresh.setEnabled(this,checked)||redrawNeeded[0];
     if(DailyRefresh.enabled(this)!=checked)throw new IllegalStateException("未保存");
-   }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();return;}
+   }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日重置设置，原选课保留",Toast.LENGTH_SHORT).show();return;}
    // Use the ordinary OS haptic path (no ignore-global-setting flag), once after a real saved change.
    if(SettingsUiFeedback.shouldPulse(before,checked,DailyRefresh.enabled(this),toggle.isHapticFeedbackEnabled()))
     toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
@@ -452,7 +452,7 @@ public final class Main extends Activity {
    usageChart=new UsageChart(this,night,fg,muted,chartBase);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setTypeface(UsageChart.weight(450));usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
    usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
   }else if(page==0){
-   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("课程",null,null);card();infoRow("排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());line();refreshSwitchRow();timetableDay=java.time.LocalDate.now();
+   int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("课程",null,null);card();infoRow("排课",Daily.p(this).contains("plan")?(schedule.length/2)+" 节":"设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.ids().isEmpty()?"编辑课程":subjects.active().size()+" 门",v->showSubjectDirectory());line();refreshSwitchRow();timetableDay=java.time.LocalDate.now();
    for(int block=0;block<3;block++){
     section(Schedule.BLOCK_NAMES[block],null,null);card();
     if(counts[block]==0){TextView empty=text("无课程",17,muted,5);empty.setPadding(dp(1),0,dp(1),dp(5));continue;}
@@ -462,9 +462,9 @@ public final class Main extends Activity {
    section("课铃",null,null);compactCard();
    ToneTitles.Pair names=toneTitles.read(this);
    compactInfoRow("上课铃",names.start,null,v->chooseTone(true));line();compactInfoRow("下课铃",names.end,null,v->chooseTone(false));
-   section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
    section("系统胶囊",null,null);compactCard();prioritySwitchRows();
    line();notificationStatus=compactInfoRow("通知权限",notificationStatusLabel(),null,v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+   section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
    aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
 
   }
@@ -510,7 +510,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.8.5";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.8.6";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));

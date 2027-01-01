@@ -6,6 +6,9 @@ public final class DailyRefreshUiTest{
  public static void main(String[]args)throws Exception{
   String dir="src/cn/rickystudio/classbell/",main=read(dir+"Main.java"),daily=read(dir+"Daily.java"),sw=read(dir+"RefreshSwitch.java");
   c(main.contains("section(\"课程\",null,null);card();infoRow(\"排课\"")&&main.contains("section(\"课铃\",null,null)")&&main.contains("new AppSheet(this,\"排课\",form"),"brief UI labels");
+  c(main.contains("Daily.p(this).contains(\"plan\")?(schedule.length/2)+\" 节\":\"设置时长与节数\"")&&main.contains("subjects.ids().isEmpty()?\"编辑课程\":subjects.active().size()+\" 门\""),"saved schedule and directory counts, virgin hints and archived directory");
+  c(main.contains("switchRow(\"每日重置\",DailyRefresh.enabled(this))")&&!main.contains("switchRow(\"每日刷新\""),"reset label only; same persisted switch");
+  c(main.indexOf("section(\"课铃\"")<main.indexOf("section(\"系统胶囊\"")&&main.indexOf("section(\"系统胶囊\"")<main.indexOf("section(\"外观\"")&&main.indexOf("section(\"外观\"")<main.indexOf("aboutHeader();card();infoRow(\"开源许可证\""),"settings group order");
   c(main.contains("refreshSwitchRow();timetableDay=java.time.LocalDate.now()")&&main.contains("DailyRefresh.enabled(this)")&&main.contains("DailyRefresh.setEnabled(this,checked)"),"real switch storage");
   c(sw.contains("extends CompoundButton")&&sw.contains("getAccessibilityClassName")&&sw.contains("setCheckable(true)")&&sw.contains("setChecked(isChecked())")&&sw.contains("dp(60)")&&sw.contains("dp(48)"),"accessibility and hit area");
   c(sw.contains("SwitchGeometry.ON_COLOR")&&!sw.contains("DockStyle.ACCENT")&&sw.contains("0xffceced3")&&sw.contains("0xff56565e")&&sw.contains("areAnimatorsEnabled()"),"independent green/gray and reduced motion");
