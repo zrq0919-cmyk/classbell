@@ -163,3 +163,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.8.1：实际宿主触摸499项、触感205项、主题13056项；Skia tests/check_glyph_lens.py 验证8位置实际glyph变形15164像素、同一背景、Alpha单源、文字中性、右圆抬升及静态恒等；完整build回归，真机需复验光学与轻震。
 
 0.8.2：手势真实入口506、TabFeedback205、设置开关几何/互斥4763、原日更45、主题集成14、按钮样式427、持久化126；Skia 108组合、54组蓝按钮对照确认首0.8dp及非主按钮不变；Android36编译通过。实体触感及ColorOS光学待用户验证。
+
+0.8.3：开关几何/行为50220项、实际AGSL Skia42组、日更45、主题集成14、按钮427、持久化126、Android36编译通过；全量build和原签名核验，实体帧率需手机复验。
