@@ -14,7 +14,9 @@ final class ClockFace extends View {
  ValueAnimator transition; boolean transitionPending,animating,hasDrawn; float progress,fromMinute,fromSecond,toMinute,toSecond,lastMinute,lastSecond; long fromSeconds,toSeconds,lastSeconds;
  final Runnable nextTick=()->{if(running&&isShown()&&getWindowVisibility()==VISIBLE)invalidate();}; String shown="",description=""; long formattedSecond=Long.MIN_VALUE; DialState formattedState;
  final int darkAccent=DockStyle.ACCENT;
- ClockFace(Context c,boolean night,int fg,int muted){super(c);this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);}
+ final Paint needleMask=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0xf0ffffff,0xf0ffffff,0x00ffffff},new float[]{0,.72f,1},Shader.TileMode.CLAMP);
+ ClockFace(Context c,boolean night,int fg,int muted){super(c);this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);needleMask.setShader(textDepthMask);needleMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w);int size=DialGeometry.dial(width,Math.round(DialGeometry.MAX_DIAL*d));setMeasuredDimension(resolveSize(size,w),resolveSize(size,h));}
  void setState(DialState next){
   DialState previous=state;state=next;long now=System.currentTimeMillis();String desc=next.status+"，"+next.digits(now)+(next.detail.isEmpty()?"":"，"+next.detail);
@@ -48,9 +50,18 @@ final class ClockFace extends View {
    double a=i*Math.PI/2-Math.PI/2;float xx=x+(float)Math.cos(a)*130,yy=y+(float)Math.sin(a)*130;p.setTextAlign(Paint.Align.CENTER);c.drawText(i==0?"60":Integer.toString(i*15),xx,yy-(p.ascent()+p.descent())/2,p);
   }
  }
+ // Attenuate only needles behind the original foreground text; the disk itself
+ // never changes brightness and no text or pointer positions are moved.
+ void fadeNeedleUnderText(Canvas c,String text,float baseline,float size,Typeface font){
+  if(text==null||text.isEmpty())return;
+  p.setTypeface(font);p.setTextSize(size);float rx=p.measureText(text)/2f+12,ry=Math.max(14,size*.68f+7);
+  float center=baseline+(p.ascent()+p.descent())/2f;
+  c.save();c.translate(200,center);c.scale(rx,ry);c.drawCircle(0,0,1,needleMask);c.restore();
+ }
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(face==null)return;float size=Math.min(getWidth(),getHeight()),scale=size/400f;long now=System.currentTimeMillis();
   c.save();c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(scale,scale);p.setShader(null);p.setColor(Color.WHITE);c.drawBitmap(face,null,faceRect,p);
   if(state!=null){
+   int needleLayer=c.saveLayer(30,30,370,360,null);
    // Short neutral minute hand and longer cyan second hand, both from the same actual remaining seconds.
    float minute=animating?ReminderMode.interpolateAngle(fromMinute,toMinute,progress):state.minuteAngle(now);
    c.save();c.rotate(minute,200,195);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(night?0xffbdbdbd:0xff595959);p.setStrokeWidth(6.0f);c.drawLine(200,195,200,112,p);c.restore();
@@ -62,8 +73,13 @@ final class ClockFace extends View {
    long second=animating?ReminderMode.interpolateSeconds(fromSeconds,toSeconds,progress):state.remaining(now);
    lastSeconds=second;lastMinute=minute;lastSecond=angle;hasDrawn=true;
    if(formattedSecond!=second||formattedState==null||formattedState.end!=state.end||!formattedState.idleText.equals(state.idleText)){shown=DialState.formatSeconds(second);formattedSecond=second;formattedState=state;}
+   float digitSize=shown.length()>5?35:47;
+   fadeNeedleUnderText(c,state.status,103,16,labelFont);
+   fadeNeedleUnderText(c,shown,151,digitSize,digitsFont);
+   fadeNeedleUnderText(c,state.detail,256,13,labelFont);
+   c.restoreToCount(needleLayer);
    p.setTypeface(labelFont);p.setTextSize(16);p.setTextAlign(Paint.Align.CENTER);p.setColor(state.active?fg:muted);c.drawText(state.status,200,103,p);
-   p.setTypeface(digitsFont);p.setTextSize(shown.length()>5?35:47);p.setColor(fg);c.drawText(shown,200,151,p);
+   p.setTypeface(digitsFont);p.setTextSize(digitSize);p.setColor(fg);c.drawText(shown,200,151,p);
    p.setTypeface(labelFont);p.setTextSize(13);p.setColor(muted);c.drawText(state.detail,200,256,p);
   }
   c.restore();removeCallbacks(nextTick);if(running&&!animating&&state!=null&&state.moving(now)&&isShown()&&getWindowVisibility()==VISIBLE){postDelayed(nextTick,Math.max(16,1000-now%1000));}

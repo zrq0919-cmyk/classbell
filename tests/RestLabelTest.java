@@ -27,6 +27,7 @@ public final class RestLabelTest{
   String p="src/cn/rickystudio/classbell/",main=read(p+"Main.java"),daily=read(p+"Daily.java"),clock=read(p+"ClockFace.java"),chart=read(p+"UsageChart.java");
   c(main.contains("section(\"课程\",null,null)")&&main.contains("section(Schedule.BLOCK_NAMES[block],null,null)")&&main.contains("if(subject.isEmpty())")&&main.contains("simple(subject,17,fg)"),"minimal timetable labels");
   c(daily.contains(".setContentTitle(st.label()).setContentText(st.countdownText())")&&daily.contains("android.shortCriticalText\",st.label()")&&daily.contains("String title=st.alertTitle()"),"all daily system labels same state");
+  c(clock.contains("PorterDuff.Mode.DST_OUT")&&clock.contains("fadeNeedleUnderText(c,shown,151,digitSize,digitsFont)")&&clock.contains("c.restoreToCount(needleLayer)")&&clock.contains("c.drawText(shown,200,151,p)"),"foreground text positions retained; only needle layer softened");
   String material=read(p+"DialSurface.java");c(clock.contains("DialSurface.draw(")&&chart.contains("DialSurface.draw(")&&material.contains("if(!night){")&&material.contains(".65f*density")&&material.contains("r-outline/2f,p")&&material.contains("p.setStyle(Paint.Style.FILL)"),"both disks share day physical hairline and material");
   c(chart.contains("今日上课时长")&&chart.contains("累计上课时长")&&!chart.contains("学习时长"),"chart title");
   System.out.println("Rest labels, unchanged boundaries and UI/notification contracts: "+checks+" checks passed");
