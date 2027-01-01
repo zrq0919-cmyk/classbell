@@ -266,12 +266,18 @@ final class AppSheet implements DialogInterface{
    if(to==null){
     // Keep the settled page attached to the real bottom even in the
     // frame before WindowManager applies the final smaller WRAP size.
-    current.panel.setTranslationX(0);current.panel.setTranslationY(Math.max(0,getHeight()-current.panel.getMeasuredHeight()));
+    current.panel.setTranslationX(0);current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
     current.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);invalidate();return;
    }
-   float y=Math.max(0,getHeight()-SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
-   current.panel.setTranslationX(SheetGeometry.outgoingX(getWidth(),direction,progress));current.panel.setTranslationY(y);
-   to.panel.setTranslationX(SheetGeometry.incomingX(getWidth(),direction,progress));to.panel.setTranslationY(y);
+   // The shared outline interpolates height separately (clipShape).
+   // Anchoring both *different-sized* pages to that moving top used to
+   // raise the short page's footer or push the tall one's below the screen.
+   // Each page instead keeps its own physical bottom; only its horizontal
+   // position and the common clipping outline are animated.
+   current.panel.setTranslationX(SheetGeometry.outgoingX(getWidth(),direction,progress));
+   current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
+   to.panel.setTranslationX(SheetGeometry.incomingX(getWidth(),direction,progress));
+   to.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),to.panel.getMeasuredHeight()));
    invalidate();
   }
   void freezeForClose(){

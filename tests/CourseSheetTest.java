@@ -42,7 +42,7 @@ public final class CourseSheetTest{
   ok(sheet.contains("if(existing==null)existing=new Host(owner)")&&sheet.contains("deck.post(navigate)")&&sheet.contains("stack.removeThrough(page)")&&sheet.contains("deck.freezeForClose();super.dismiss()"),"one host, synchronous logical close, coalesced visual navigation");
   ok(sheet.contains("removeView(current.panel);current=to")&&sheet.contains("setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)")&&sheet.contains("return host.navPosted||to!=null||super.onInterceptTouchEvent(e)")&&sheet.contains("freezeWheels(current.panel)"),"original page instances, detach hidden, block touches while transitioning");
   String animation=sheet.substring(sheet.indexOf("  void applyMotion()"),sheet.indexOf("  void freezeForClose()"));
-  ok(animation.contains("transitionHeight(fromHeight,toHeight,progress)")&&animation.contains("outgoingX")&&animation.contains("incomingX")&&animation.contains("getHeight()-current.panel.getMeasuredHeight()")&&!animation.contains("requestLayout")&&!animation.contains("setLayout")&&!animation.contains("alpha("),"one bottom-anchored height/side slide, zero per frame layout/fade");
+  ok(animation.contains("outgoingX")&&animation.contains("incomingX")&&animation.contains("bottomAnchor(getHeight(),current.panel.getMeasuredHeight())")&&animation.contains("bottomAnchor(getHeight(),to.panel.getMeasuredHeight())")&&sheet.contains("transitionHeight(fromHeight,toHeight,progress)")&&!animation.contains("transitionHeight")&&!animation.contains("requestLayout")&&!animation.contains("setLayout")&&!animation.contains("alpha("),"independent page bottom anchors, one shared height clip/side slide, zero per frame layout/fade");
   ok(sheet.contains("shape.addRoundRect(bounds,radii")&&sheet.contains("c.clipPath(shape)")&&sheet.contains("transitionSpan(fromHeight,toHeight)")&&sheet.contains("setContentView(deck,new ViewGroup.LayoutParams(-1,-2))"),"one top-only rounded bounded mask, WRAP_CONTENT host");
   SheetGeometry.Stack<String> stack=new SheetGeometry.Stack<>();
   stack.push("directory");stack.push("edit");stack.push("confirm");
@@ -53,6 +53,16 @@ public final class CourseSheetTest{
    int span=SheetGeometry.transitionSpan(from,to);
    for(int f=0;f<=60;f++){float t=f/60f,h=SheetGeometry.transitionHeight(from,to,t),a=SheetGeometry.outgoingX(340,direction,t),b=SheetGeometry.incomingX(340,direction,t);
     ok(h>=Math.min(from,to)&&h<=span&&Math.abs(b-a-direction*340)<.001f,"no seam, continuous bottom anchored height");
+    // Real WindowManager may still have old size in first/last frame.
+    // Both pages must keep their own footers on the physical bottom,
+    // independent of the shared outline or an asynchronously resized Deck.
+    for(int deck:new int[]{from,span,to}){
+     float ay=SheetGeometry.bottomAnchor(deck,from),by=SheetGeometry.bottomAnchor(deck,to);
+     ok(ay+from==deck&&by+to==deck,"both fixed-size page bottoms anchored to actual deck");
+     int screenBottom=1000,footerInset=62;
+     ok(screenBottom-deck+ay+from-footerInset==screenBottom-footerInset
+      &&screenBottom-deck+by+to-footerInset==screenBottom-footerInset,"footer coordinates continuous despite native size change");
+    }
     if(f==0)ok(h==from&&a==0,"first frame exact source");
     if(f==60)ok(h==to&&b==0,"final frame exact destination");count++;
    }

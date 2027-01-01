@@ -19,6 +19,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 
 /**
  * Native bounded wheel picker. The centered item is a live draft; this class never saves it.
@@ -30,6 +31,7 @@ final class WheelPicker extends View {
  private final TextPaint text=new TextPaint(Paint.ANTI_ALIAS_FLAG);
  private final Paint selection=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final Paint gear=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final IntPredicate hapticDriver=this::performHapticFeedback;
  private WheelDetentSound detent;
  private boolean scrollSettle;
  private long scrollFinished=-1;
@@ -133,16 +135,17 @@ final class WheelPicker extends View {
   gear.setColor(dark?0xffd2d3d7:0xff47484d);
   gear.setStrokeWidth(dp(1.2f));
   if(items.size()>1){
-   double extent=WheelMath.rulerExtent(Math.max(cy-top,bottom-cy),rowHeight);
-   int first=(int)Math.ceil((position-extent)*4),last=(int)Math.floor((position+extent)*4);
-   // Quarter rows form one full-height decorative ruler, with the longer minor
-   // graduations on actual item centers. Continue the fine scale at list ends.
-   for(int i=first;i<=last;i++){
+   double halfHeight=Math.min(cy-top,bottom-cy);
+   int first=WheelMath.rulerFirst(position,items.size(),rowHeight,halfHeight);
+   int last=WheelMath.rulerLast(position,items.size(),rowHeight,halfHeight);
+   // Quarter rows follow the actual visible numbers, not the surrounding
+   // viewport or nonexistent choices above 00/below the final option.
+   for(int i=first*4;first>=0&&i<=last*4;i++){
     if(rowHeight<dp(24)&&Math.floorMod(i,2)!=0)continue;
     double d=i*.25-position;
-    float y=cy+(float)WheelMath.rulerProjection(d,rowHeight);
+    float y=cy+(float)WheelMath.projection(d,rowHeight);
     if(y<top||y>bottom||Math.abs(y-cy)<dp(2.3f))continue;
-    boolean major=i%4==0&&i>=0&&i/4<items.size();
+    boolean major=i%4==0;
     float length=Math.min(rulerWidth,Math.max(dp(2.5f),rulerWidth*(major?.56f:.34f)));
     gear.setAlpha(Math.round(255*emphasis*(float)WheelMath.rulerAlpha(d,major)));
     canvas.drawLine(x-length,y,x,y,gear);
@@ -165,7 +168,8 @@ final class WheelPicker extends View {
     int step=target>chosen?1:-1,epoch=dataEpoch;
     while(chosen!=target&&epoch==dataEpoch){
      chosen+=step;
-     if(isHapticFeedbackEnabled())performHapticFeedback(Build.VERSION.SDK_INT>=34?HapticFeedbackConstants.SEGMENT_FREQUENT_TICK:HapticFeedbackConstants.CLOCK_TICK);
+     WheelFeedback.hapticTick(Build.VERSION.SDK_INT,isHapticFeedbackEnabled()&&isEnabled()&&isShown(),true,
+       HapticFeedbackConstants.CLOCK_TICK,HapticFeedbackConstants.SEGMENT_TICK,hapticDriver);
      if(scrolling&&detent!=null)detent.notch(isSoundEffectsEnabled()&&isEnabled()&&isShown()&&hasWindowFocus());
      if(listener!=null)listener.changed(chosen);
     }

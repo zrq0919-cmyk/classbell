@@ -19,6 +19,13 @@ final class SheetGeometry{
  static int transitionSpan(int from,int to){return Math.max(from,to);}
  static float progress(float t){return Math.max(0,Math.min(1,t));}
  static float transitionHeight(int from,int to,float t){return from+(to-from)*progress(t);}
+ // Each page retains its natural laid-out height while the common mask
+ // morphs. Its bottom is always the real window bottom, even on a frame
+ // before WindowManager grows/shrinks the bounded wrap-content surface.
+ // A negative translation is deliberate for a taller page in a smaller
+ // host; the shared clip masks its top instead of pushing its footer down.
+ static float bottomAnchor(int deckHeight,int pageHeight){return deckHeight-pageHeight;}
+
  static float outgoingX(int w,int direction,float t){return -direction*w*progress(t);}
  static float incomingX(int w,int direction,float t){return direction*w*(1-progress(t));}
  static final class Stack<T>{
