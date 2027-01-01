@@ -17,9 +17,8 @@ public final class Main extends Activity {
  // One optional static face for the adjacent statistics tab after a timer launch.
  // Never wait for it. A fast tap, resize or background transition keeps the normal path.
  boolean chartWarmAllowed=true;
- final Runnable warmChart=this::warmTimerNeighbor;
  void warmTimerNeighbor(){
-  if(!chartWarmAllowed||!foreground||page!=2||content==null||content.isLayoutRequested())return;
+  if(!chartWarmAllowed||!foreground||page!=2||content==null||landscape())return;
   android.app.ActivityManager manager=getSystemService(android.app.ActivityManager.class);
   if(manager==null||manager.isLowRamDevice())return;
   final View timer=content;
@@ -43,7 +42,7 @@ public final class Main extends Activity {
    },"ClassBell-chart-base").start();
   }catch(RuntimeException|OutOfMemoryError ignored){}
  }
- @Override protected void onStop(){chartWarmAllowed=false;handler.removeCallbacks(warmChart);clockBase.clear();chartBase.clear();super.onStop();}
+ @Override protected void onStop(){chartWarmAllowed=false;clockBase.clear();chartBase.clear();super.onStop();}
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
@@ -464,7 +463,6 @@ public final class Main extends Activity {
    root=new ScrollView(this);root.setFillViewport(true);root.setClipToPadding(false);root.setVerticalScrollBarEnabled(false);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));
    topShade=makeShade();bottomShade=makeShade();frame.addView(topShade,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));frame.addView(bottomShade,new FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM));
    setContentView(frame);frame.post(this::edgeBars);
-   if(page==2)handler.postDelayed(warmChart,800);
    frame.setOnApplyWindowInsetsListener((v,i)->{applySafeInsets(i);return i;});
    frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();}});frame.requestApplyInsets();
   }else{if(usageChart!=null)usageChart.finishFlip();if(content!=null)content.animate().cancel();if(clockFace!=null)clockFace.setRunning(false);if(timerControls!=null&&timerControls.getParent()==frame)frame.removeView(timerControls);root.removeAllViews();}
@@ -476,6 +474,12 @@ public final class Main extends Activity {
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
    clockFace=new ClockFace(this,night,fg,muted,clockBase);LinearLayout.LayoutParams dial=new LinearLayout.LayoutParams(-1,-2);dial.gravity=Gravity.CENTER_HORIZONTAL;dial.topMargin=dp(DialGeometry.DIAL_TOP);content.addView(clockFace,dial);
+   if(first)content.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+    @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+     v.removeOnLayoutChangeListener(this);
+     if(v==content)warmTimerNeighbor();
+    }
+   });
    View space=new View(this);timerSpace=space;content.addView(space,new LinearLayout.LayoutParams(1,dp(DialGeometry.MIN_SPACE),1));
    LinearLayout controls=new LinearLayout(this);timerControls=controls;controls.setGravity(Gravity.CENTER);controls.setClipChildren(false);controls.setClipToPadding(false);LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-1,dp(DialGeometry.CONTROL+2*PlayControl.SHADOW_PAD));ctl.bottomMargin=dp(DialGeometry.CONTROL_BOTTOM-PlayControl.SHADOW_PAD);content.addView(controls,ctl);
    playControl=new PlayControl(this,night,cardColor,Daily.mode(this));int boxSize=dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
