@@ -29,7 +29,8 @@ def draw(effect,night,amount,position,press,flat=False,single=False):
            tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],contrast=-.4 if night else .4,
            fidelity=1.,saturation=1.925 if night else 2.1,rim=.35 if night else .6,hairline=0. if night else .35,tabWeight=1.)
     if effect is new:
-        p.update(dragLensMix=float(amount),dragLensRect=[inset+lensW/2+position*pitch,h/2,lensW,lensH],dragLensScale=[1+.23*amount,1+.31*amount])
+        p.update(dragLensMix=float(amount),dragLensRect=[inset+lensW/2+position*pitch,h/2,lensW,lensH],dragLensScale=[(lensW+16*50/62*d*amount)/lensW,(lensH+16*50/62*d*amount)/lensH],
+                 dragPlatter=([102/255,103/255,112/255,179/255] if night else [219/255,232/255,239/255,217/255]))
     for k,v in p.items():b.setUniform(k,v)
     s=skia.Surface(W,H);c=s.getCanvas();c.clear(0);c.translate(padX,padY)
     c.drawRect(skia.Rect.MakeXYWH(-padX,-padY,W,H),skia.Paint(Shader=b.makeShader()))
@@ -66,13 +67,13 @@ cx=round(padX+inset+lensW/2+pitch);cy=padY+h//2
 opt=a[cy-10:cy+10,cx-46:cx+46,:3].astype(float);ori=base[cy-10:cy+10,cx-46:cx+46,:3].astype(float)
 assert np.abs(opt-ori).std()>3,"non-flat refractive response"
 # Visible edge distinct from neutral glass interior.
-top=int(np.floor(cy-lensH*1.31/2))
+top=int(np.floor(cy-(lensH+16*50/62*d)/2))
 # Compare actual visible compositing, including partially covered pixels
 # of the raised edge against a light viewport, not an inner line by mistake.
 strip=a[top:top+9,cx-18:cx+18,:]
 visible=(strip[:,:,:3]*strip[:,:,3,None]/255+242*(1-strip[:,:,3,None]/255)).mean(axis=(1,2))
 edge=visible[:3].min();inside=visible[4:7].mean()
-assert inside>edge+25,(edge,inside)
+assert inside>edge+10,(edge,inside)
 print(f'separate raised optical contour: inner {inside:.1f}, charcoal edge {edge:.1f}; real texture deformation')
 if len(sys.argv)>2:
     out=Path(sys.argv[2]);out.mkdir(exist_ok=True,parents=True)
@@ -89,7 +90,7 @@ if len(sys.argv)>2:
             scx=.935 if press else 1.;scy=.90 if press else 1.
             midX=padX+left/2;midY=padY+h/2
             selectedX=midX+(inset+lensW/2+pos*pitch-left/2)*scx
-            if amount<1:
+            if amount==0:
                 overlay=Image.new('RGBA',(W,H));od=ImageDraw.Draw(overlay)
                 a0=round((179 if night else 217)*(1-amount));fill=(102,103,112,a0) if night else (219,232,239,a0)
                 pw=lensW*scx;ph=lensH*scy

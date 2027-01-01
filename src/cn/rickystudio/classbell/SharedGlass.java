@@ -15,7 +15,7 @@ final class SharedGlass extends View{
  Bitmap fallbackEdgeTexture;int fallbackEdgeW=-1,fallbackEdgeH=-1,fallbackEdgePad=-1;
  int fallbackH=-1;boolean fallbackDark;
  final ScrollView source;final Paint paint=new Paint(3),lensPaint=new Paint(3);final RectF rect=new RectF();final Path clip=new Path(),lensPath=new Path();
- float lensMix,lensX,lensY,lensW,lensH;
+ float lensMix,lensX,lensY,lensW,lensH,lensSX=1,lensSY=1;
  GlassDock left,right;View currentBody;boolean night,dirty=true,queued=false,nativeDisabled=false,nativeReady=false,held=false,working=false;long attachedAt;int[] prior;volatile int revision;int requestSerial;Runnable materialListener;java.util.concurrent.ExecutorService blurWorker;
  Bitmap soft,haze;int materialPad;boolean expandedCapture=true;RuntimeShader shader;float lx=1,ly=1,rx=1,ry=1;boolean materialNight;
  final TabBackdrop tab=new TabBackdrop();
@@ -117,11 +117,11 @@ final class SharedGlass extends View{
  void syncTransforms(){
   if(left==null||right==null)return;
   float a=left.surface.getScaleX(),b=left.surface.getScaleY(),c=right.surface.getScaleX(),d=right.surface.getScaleY();
-  View p=left.pill;float mix=left.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f;
+  View p=left.pill;float mix=left.lensAmount,w=p.getWidth(),h=p.getHeight(),x=p.getLeft()+p.getTranslationX()+w*.5f,y=p.getTop()+p.getTranslationY()+h*.5f,sx=p.getScaleX(),sy=p.getScaleY();
   boolean shellChanged=Math.abs(a-lx)+Math.abs(b-ly)+Math.abs(c-rx)+Math.abs(d-ry)>=.001f;
-  boolean lensChanged=Math.abs(mix-lensMix)>=.0001f||mix>0f&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)>=.001f);
+  boolean lensChanged=Math.abs(mix-lensMix)>=.0001f||mix>0f&&(Math.abs(x-lensX)+Math.abs(y-lensY)+Math.abs(w-lensW)+Math.abs(h-lensH)+Math.abs(sx-lensSX)+Math.abs(sy-lensSY)>=.001f);
   if(!shellChanged&&!lensChanged)return;
-  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensX=x;lensY=y;lensW=w;lensH=h;
+  lx=a;ly=b;rx=c;ry=d;lensMix=mix;lensX=x;lensY=y;lensW=w;lensH=h;lensSX=sx;lensSY=sy;
   if(nativeReady&&shader!=null){try{
    if(shellChanged){shader.setFloatUniform("leftScale",lx,ly);shader.setFloatUniform("rightScale",rx,ry);}
    if(lensChanged)setLensUniforms();
@@ -131,7 +131,9 @@ final class SharedGlass extends View{
  void setLensUniforms(){
   shader.setFloatUniform("dragLensMix",lensMix);
   shader.setFloatUniform("dragLensRect",lensX,lensY,lensW,lensH);
-  shader.setFloatUniform("dragLensScale",DragLensMotion.scaleX(lensMix),DragLensMotion.scaleY(lensMix));
+  shader.setFloatUniform("dragLensScale",lensSX,lensSY);
+  int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
+  shader.setFloatUniform("dragPlatter",Color.red(platter)/255f,Color.green(platter)/255f,Color.blue(platter)/255f,Color.alpha(platter)/255f);
  }
  String raw(){try(java.io.InputStream in=getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.prism_split);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException e){throw new IllegalStateException(e);}}
  BitmapShader texture(Bitmap bitmap){
@@ -202,7 +204,7 @@ final class SharedGlass extends View{
     paint.setShader(shader);
     // Existing inactive shadow padding is sufficient for a transient lifted
     // selection. Static size/capture remain fixed; parent never clips children.
-    if(lensMix>0f)c.drawRect(-dp(16f),-dp(8f),getWidth()+dp(16f),getHeight()+dp(8f),paint);
+    if(lensMix>DragLensMotion.ACTIVE)c.drawRect(-dp(36f),-dp(16f),getWidth()+dp(36f),getHeight()+dp(16f),paint);
     else c.drawRect(rect,paint);
     paint.setShader(null);return;
    }
@@ -236,19 +238,21 @@ final class SharedGlass extends View{
    }
    c.drawPath(clip,fallbackEdgeBase);c.drawPath(clip,fallbackOuter);
   }c.restoreToCount(save);
-  if(lensMix>0f&&lensW>0&&lensH>0){
+  if(lensMix>DragLensMotion.ACTIVE&&lensW>0&&lensH>0){
    // Low API fallback: same expansion, fade and reuse of existing haze.
    // It is a translucent optical approximation, not native edge refraction.
    lensPath.rewind();float x=(lensX-left.getWidth()*.5f)*lx+left.getWidth()*.5f,y=(lensY-getHeight()*.5f)*ly+getHeight()*.5f;
-   DockSilhouette.add(lensPath,x-lensW*.5f,y-lensH*.5f,lensW,lensH,lx*DragLensMotion.scaleX(lensMix),ly*DragLensMotion.scaleY(lensMix),false);
+   DockSilhouette.add(lensPath,x-lensW*.5f,y-lensH*.5f,lensW,lensH,lx*lensSX,ly*lensSY,false);
    int ls=c.save();c.clipPath(lensPath);lensPaint.setStyle(Paint.Style.FILL);
+   int platter=materialNight?DockStyle.DARK_PLATTER:DockStyle.LIGHT_PLATTER;
+   lensPaint.setColor(platter);lensPaint.setAlpha(Math.round(Color.alpha(platter)*(1f-lensMix)));c.drawPath(lensPath,lensPaint);
    if(haze!=null){
-    lensPaint.setColor(Color.WHITE);lensPaint.setAlpha(Math.round(120*lensMix));
+    lensPaint.setColor(Color.WHITE);lensPaint.setAlpha(Math.round(60*lensMix));
     c.drawBitmap(haze,null,new RectF(-materialPad,-materialPad,getWidth()+materialPad,getHeight()+materialPad),lensPaint);
    }
-   lensPaint.setColor(materialNight?0xff606269:0xfff6f6f6);lensPaint.setAlpha(Math.round((haze==null?155:65)*lensMix));c.drawPath(lensPath,lensPaint);
+   lensPaint.setColor(materialNight?0xff606269:0xfff6f6f6);lensPaint.setAlpha(Math.round((haze==null?75:30)*lensMix));c.drawPath(lensPath,lensPaint);
    c.restoreToCount(ls);int edgeClip=c.save();c.clipPath(lensPath);lensPaint.setStyle(Paint.Style.STROKE);
-   lensPaint.setStrokeWidth(dp(.95f));lensPaint.setColor(materialNight?0xff050507:0xff18181a);lensPaint.setAlpha(Math.round(205*lensMix));c.drawPath(lensPath,lensPaint);c.restoreToCount(edgeClip);
+   lensPaint.setStrokeWidth(dp(1.34f));lensPaint.setColor(materialNight?0xff050507:0xff18181a);lensPaint.setAlpha(Math.round(107*lensMix));c.drawPath(lensPath,lensPaint);c.restoreToCount(edgeClip);
   }
  }
  // The executor is replaced at reattach. Its predecessor must never share writable arrays.

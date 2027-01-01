@@ -25,6 +25,7 @@ uniform float contrast;
 uniform float dragLensMix;
 uniform float4 dragLensRect;
 uniform float2 dragLensScale;
+uniform float4 dragPlatter;
 // Pixel distance at edge and unit normal. A true circle on the timer and
 // a longer, curvature-continuous shoulder leading into the nav's flat rail.
 float3 shellEdge(float2 p,float2 halfSize,bool circle) {
@@ -47,7 +48,7 @@ float3 shellEdge(float2 p,float2 halfSize,bool circle) {
   if(grad<0.0001)return float3(-b,0.0,1.0);
   return float3((radial-1.0)*b*radial/grad,g/grad);
 }
-half4 main(float2 p) {
+half4 dockMaterial(float2 p) {
   // One shared capture/effect. Choose the local pill before evaluating the unmodified optical formula.
   bool right=single<0.5&&p.x>leftWidth+(size.x-leftWidth-size.y)*0.5;
   float2 localSize=single>0.5?size:(right?float2(size.y,size.y):float2(leftWidth,size.y));
@@ -60,17 +61,7 @@ half4 main(float2 p) {
   float3 edge=shellEdge(centered,halfSize,right);
   float signedDistance=edge.x;
   float mask=clamp(0.5-signedDistance,0.0,1.0);
-  float lensMask=0.0;
-  float2 lensLocal=float2(0.0),lensCenter=dragLensRect.xy;
-  float3 lensEdge=float3(0.0,0.0,1.0);
-  if(single<0.5&&dragLensMix>0.0&&dragLensRect.z>0.0&&dragLensRect.w>0.0){
-    // Do not reclassify it as the timer if it stretches beyond the left shell.
-    float2 leftHalf=float2(leftWidth,size.y)*0.5;
-    lensLocal=(p-leftHalf)/max(leftScale,float2(0.001))+leftHalf;
-    lensEdge=shellEdge((lensLocal-lensCenter)/max(dragLensScale,float2(0.001)),dragLensRect.zw*0.5,false);
-    lensMask=clamp(0.5-lensEdge.x,0.0,1.0);
-  }
-  if(mask<=0.0&&lensMask<=0.0)return half4(0.0);
+  if(mask<=0.0)return half4(0.0);
   float inset=max(-signedDistance,0.0);
   float2 normal=edge.yz;
   // Upstream refraction depth, fitted circular bevel. Units convert dp -> px.
@@ -150,39 +141,84 @@ half4 main(float2 p) {
       glass=mix(glass,min(glass,outerDark),outerBand*(0.86+0.14*facing+0.12*lateralArc*side));
     }
   }
-  if(lensMask<=0.0)return half4(min(glass,float3(coverage)),coverage)*half(mask);
-  float4 dock=float4(half4(min(glass,float3(coverage)),coverage)*half(mask));
-  if(lensMask>0.0){
-    // One native pass; the raised selector reads the already captured
-    // backdrop. No new screenshot, optical texture or independent shader.
-    float lensInset=max(-lensEdge.x,0.0),lensBevel=6.5*density;
-    float lr=1.0-clamp(lensInset/lensBevel,0.0,1.0);
-    float ldepth=5.5*density*(1.0-sqrt(max(0.0,1.0-lr*lr)));
-    float2 samplePos=lensCenter+(lensLocal-lensCenter)*0.88-lensEdge.yz*ldepth;
-    float4 lensBase=mix(float4(source.eval(samplePos)),float4(haze.eval(samplePos)),0.28);
-    if(tabWeight<1.0)lensBase=mix(mix(float4(previousSource.eval(samplePos)),float4(previousHaze.eval(samplePos)),0.28),lensBase,tabWeight);
-    float3 lensColor=lensBase.rgb/max(lensBase.a,0.0001);
-    // Small chromatic separation only at the curved optical bevel, not text.
-    float dispersion=clamp(1.0-lensInset/(2.2*density),0.0,1.0)*0.55*density;
-    if(dispersion>0.0){
-      float4 r=float4(source.eval(samplePos+lensEdge.yz*dispersion));
-      float4 b=float4(source.eval(samplePos-lensEdge.yz*dispersion));
-      if(tabWeight<1.0){
-        r=mix(float4(previousSource.eval(samplePos+lensEdge.yz*dispersion)),r,tabWeight);
-        b=mix(float4(previousSource.eval(samplePos-lensEdge.yz*dispersion)),b,tabWeight);
-      }
-      lensColor=mix(lensColor,float3(r.r/max(r.a,0.0001),lensColor.g,b.b/max(b.a,0.0001)),0.42);
-    }
-    float3 neutral=hairline>0.0?float3(0.96):float3(0.40,0.41,0.44);
-    lensColor=mix(lensColor,neutral,hairline>0.0?0.12:0.26);
-    // Fine charcoal edge; deliberately no added white specular rails.
-    float border=clamp(0.53*density-lensInset+0.5,0.0,1.0);
-    float oa=mix(0.61,0.83,border),ea=0.88*border;
-    float3 optical=lensColor*oa;
-    optical=mix(optical,float3(hairline>0.0?0.075:0.015)*oa,ea);
-    float opacity=clamp(dragLensMix,0.0,1.0)*lensMask;
-    float4 lifted=float4(optical,oa)*opacity;
-    dock=lifted+dock*(1.0-lifted.a);
+  return half4(min(glass,float3(coverage)),coverage)*half(mask);
+}
+
+// Port of prism_ui c661c804 LensGlass and LiquidGlassStyle.lens.
+// Flutter's atlas obtains a composed backdrop. Android reads the same
+// already captured page plus the existing dock formula in this one pass.
+float2 lensLocalAt(float2 p){
+  float2 halfDock=float2(leftWidth,size.y)*0.5;
+  return (p-halfDock)/max(leftScale,float2(0.001))+halfDock;
+}
+float3 lensGeometry(float2 p){
+  return shellEdge((lensLocalAt(p)-dragLensRect.xy)/max(dragLensScale,float2(0.001)),dragLensRect.zw*0.5,false);
+}
+float4 lensScene(float2 p,float amount){
+  float4 behind=float4(source.eval(p));
+  if(tabWeight<1.0)behind=mix(float4(previousSource.eval(p)),behind,tabWeight);
+  float4 under=float4(dockMaterial(p)); // includes original dock reflection
+  under+=behind*(1.0-under.a);
+  // _Lens is the tinted platter BELOW _GlassLens and vanishes as it lifts.
+  float platter=clamp(0.5-lensGeometry(p).x,0.0,1.0)*dragPlatter.a*(1.0-amount);
+  return float4(dragPlatter.rgb*platter,platter)+under*(1.0-platter);
+}
+half4 main(float2 p){
+  half4 rest=dockMaterial(p);
+  if(single>0.5||dragLensMix<=0.003921569||dragLensRect.z<=0.0||dragLensRect.w<=0.0)return rest;
+  float amount=clamp(dragLensMix,0.0,1.0);
+  float3 edge=lensGeometry(p);
+  float mask=clamp(0.5-edge.x,0.0,1.0);
+  if(mask<=0.0)return rest;
+  float inset=max(-edge.x,0.0);
+  float2 normal=edge.yz;
+  float halfMinor=min(dragLensRect.z,dragLensRect.w)*0.5;
+  float bevel=max(min(5.5*density,halfMinor*0.5),0.001);
+  // Negative lens refraction: samples OUTWARD and eases off at both rim
+  // and middle; unlike the original dock's inward circular bevel.
+  float2 shift=normal*(4.3*density*amount)*smoothstep(0.0,bevel,inset)*(1.0-smoothstep(bevel,halfMinor,inset));
+  float2 transformed=shift*max(leftScale,float2(0.001))*dragLensScale;
+  float2 pos=p+transformed;
+  float4 base=lensScene(pos,amount);
+  // Flutter uses a many-tap frost disc. Reuse at most two local samples
+  // here: same 1.5dp * rise² rim width, but no second atlas/capture.
+  float rise=1.0-clamp(inset/bevel,0.0,1.0);
+  float frost=1.5*density*amount*rise*rise;
+  if(frost>0.05){
+    float2 blurStep=normal*frost;
+    base=base*0.5+(lensScene(pos+blurStep,amount)+lensScene(pos-blurStep,amount))*0.25;
   }
-  return half4(dock);
+  // Source's mirror-normal chromatic parting: reach10dp, hold7dp, 6.5dp.
+  if(inset<10.0*density){
+    float2 part=normal.yx*0.5*(6.5*density*amount)*(0.6+0.4*abs(normal.y)*max(1.0-inset/(7.0*density),0.0))
+      *(1.0-smoothstep(7.0*density,10.0*density,inset));
+    part*=max(leftScale,float2(0.001))*dragLensScale;
+    float4 red=lensScene(pos+part,amount),blue=lensScene(pos-part,amount);
+    float widest=max(base.a,max(red.a,blue.a));
+    // Captured page is normally opaque. Match ground for partial alpha.
+    float3 ground=hairline>0.0?float3(242.0/255.0):float3(16.0/255.0);
+    float4 separated=float4(float3(red.r,base.g,blue.b)+(widest-float3(red.a,base.a,blue.a))*ground,widest);
+    // Anti-alias the colour samples with the shared local frost at the rim.
+    base=mix(separated,base,0.5*amount*rise*rise);
+  }
+  float alpha=base.a;
+  float3 color=base.rgb/max(alpha,0.0001);
+  color*=1.0+(hairline>0.0?0.0:0.33)*amount;
+  color*=1.0-0.045*amount*abs(normal.x)*exp(-inset/(3.0*density));
+  float3 glass=color*alpha;
+  float line=clamp((0.67*density-inset)+0.5,0.0,1.0);
+  float facing=smoothstep(0.65,0.95,abs(normal.y));
+  float band=clamp(1.0-max(inset-0.67*density,0.0)/(1.1*density),0.0,1.0);
+  float shine=min((hairline>0.0?0.6:0.3)*amount*facing*band,1.0);
+  glass+=(float3(alpha)-glass)*shine;
+  // Source hairline is evaluated AFTER the rim, against undecorated
+  // underlying scene. This is why the narrow lifted outline reads dark.
+  if(line>0.0){
+    float4 under=lensScene(p,amount);
+    float3 dark=max(under.rgb-0.298*under.a,0.22*under.rgb);
+    glass=mix(glass,mix(under.rgb,dark,0.42*amount),line);
+    alpha=mix(alpha,under.a,line);
+  }
+  float4 pane=float4(min(glass,float3(alpha)),alpha)*mask;
+  return half4(pane+float4(rest)*(1.0-pane.a));
 }
