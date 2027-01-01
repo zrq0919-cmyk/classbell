@@ -5,7 +5,13 @@ import numpy as np
 import skia
 from PIL import Image,ImageDraw
 
-effect=skia.RuntimeEffect.MakeForShader(Path("res/raw/prism_split.agsl").read_text(encoding="utf8"))
+program=Path("res/raw/prism_split.agsl").read_text(encoding="utf8")
+effect=skia.RuntimeEffect.MakeForShader(program)
+sheet=Path("src/cn/rickystudio/classbell/SheetGlass.java").read_text(encoding="utf8")
+entry="half4 main(float2 p){return dockMaterial(p);}"
+assert 'full.indexOf("bool globalLens()")' in sheet and entry in sheet
+assert "half4 rest=dockMaterial(p);" in program and "if(single>0.5||" in program
+buttons=skia.RuntimeEffect.MakeForShader(program[:program.index("bool globalLens()")]+entry)
 old=skia.RuntimeEffect.MakeForShader(Path(sys.argv[2]).read_text(encoding="utf8")) if len(sys.argv)>2 else None
 def render(w,h,d,night,active,circle=False,shader=effect,timer=False):
     panel=(36,36,40) if night else (255,255,255)
@@ -30,6 +36,12 @@ for d in (1.,2.,3.5):
         for night in (False,True):
             for active in (False,True):
                 a,panel,fill=render(n,n,d,night,active,True,timer=True)
+                specialized,_,_=render(n,n,d,night,active,True,buttons,timer=True)
+                assert np.array_equal(a,specialized),"changed timer material"
+                for blue in (False,True):
+                    expected,_,_=render(2*n+1,n,d,night,blue)
+                    actual,_,_=render(2*n+1,n,d,night,blue,False,buttons)
+                    assert np.array_equal(expected,actual),"changed sheet material"
                 twin,_,_=render(n,n,d,night,not active,True,timer=True)
                 assert np.array_equal(a,twin),"both states exactly same blue material"
                 ref,_,_=render(2*n+1,n,d,night,True,timer=True)
@@ -54,7 +66,7 @@ for d in (1.,2.,3.5):
                 assert a[:depth,n//2,:3].mean(axis=1).max()>mid.mean()
                 assert a[n//2,0,:3].mean()<mid.mean()
                 count+=1
-print("Timer glass:",count,"true circle renders; identical center-axis shading to ordinary sheet action; original ordinary capsules unchanged:",unchanged)
+print("Sheet entry:",count*3,"identical rasters. Timer glass:",count,"true circle renders; identical center-axis shading to ordinary sheet action; original ordinary capsules unchanged:",unchanged)
 if len(sys.argv)>1:
     board=Image.new("RGB",(720,430),(232,232,235))
     for j,night in enumerate((False,True)):

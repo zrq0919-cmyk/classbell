@@ -80,7 +80,12 @@ final class SheetGlass extends Drawable {
   private static final java.util.concurrent.ExecutorService worker=new java.util.concurrent.ThreadPoolExecutor(0,1,10,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.LinkedBlockingQueue<>());
   static synchronized String source(Context c)throws java.io.IOException{
    if(program==null)try(java.io.InputStream in=c.getResources().openRawResource(cn.rickystudio.classbell.probe.R.raw.prism_split);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
-    byte[] buf=new byte[4096];for(int n;(n=in.read(buf))>=0;)out.write(buf,0,n);program=out.toString("UTF-8");
+    byte[] buf=new byte[4096];for(int n;(n=in.read(buf))>=0;)out.write(buf,0,n);String full=out.toString("UTF-8");
+    // single is always 1 or 2 here. The full entry returns dockMaterial(p)
+    // immediately for both. Do not link the unreachable moving dock lens
+    // into every rounded clip / sheet transition on the render thread.
+    int lens=full.indexOf("bool globalLens()");
+    program=lens>0?full.substring(0,lens)+"half4 main(float2 p){return dockMaterial(p);}":full;
    }return program;
   }
   static synchronized java.util.List<Runnable> finishPending(String key){return pending.remove(key);}
