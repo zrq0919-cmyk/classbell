@@ -14,12 +14,11 @@ public final class ListDensityTest {
   check(LessonRowGeometry.stacked(184,128,76),"narrow left pane reflows");
   check(LessonRowGeometry.stacked(230,198,110),"large text reflows rather than shrinking the range");
   check(!LessonRowGeometry.stacked(204,128,76)&&LessonRowGeometry.stacked(203,128,76),"exact width boundary");
-  check(main.contains("label.addView(lessonLabel(slot+1,17)") && main.contains("text.setSpan(new LessonNumberSpan()") && main.contains("time.getPaint().measureText(time.getText().toString())"),"one label and font-scaled time column");
-  check(LessonRowGeometry.ordinalWidth(17,19,9)==LessonRowGeometry.ordinalWidth(17,19,19),"single/two digit slots share column");
-  check(LessonRowGeometry.ordinalWidth(34,38,38)>LessonRowGeometry.ordinalWidth(17,19,19),"column follows font scale");
-  float offset=LessonRowGeometry.ordinalOffset(-18,2,-15,1);
-  check(Math.abs((-15+1)/2f+offset-(-18+2)/2f)<.01,"digit ink center matches CJK without scaling");
-  check(LessonRowGeometry.ordinalOffset(-18,2,-18,2)==0f,"already centered glyphs unchanged");
+  check(main.contains("label.addView(lessonLabel(slot+1,17)") && main.contains("simple(LessonRowGeometry.ordinal(number),size,fg)") && main.contains("time.getPaint().measureText(time.getText().toString())"),"one native typography run and font-scaled time column");
+  check("第一节".equals(LessonRowGeometry.ordinal(1))&&"第二节".equals(LessonRowGeometry.ordinal(2))&&"第三节".equals(LessonRowGeometry.ordinal(3)),"first lessons use Chinese");
+  check("第十节".equals(LessonRowGeometry.ordinal(10))&&"第十一节".equals(LessonRowGeometry.ordinal(11))&&"第十九节".equals(LessonRowGeometry.ordinal(19)),"teens use Chinese");
+  check("第二十节".equals(LessonRowGeometry.ordinal(20))&&"第二十四节".equals(LessonRowGeometry.ordinal(24)),"maximum supported plan");
+  check(main.contains("r.setContentDescription(LessonRowGeometry.ordinal(slot+1)")&&main.contains("TextView name=lessonLabel(idx/2+1,16)")&&main.contains("TextView label=lessonLabel(k/2+1,16)"),"accessibility and all timetable labels agree");
   check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
   System.out.println("Compact list typography, responsive time column and labels: 16 checks passed");
  }

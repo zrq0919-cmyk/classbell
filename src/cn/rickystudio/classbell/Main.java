@@ -108,14 +108,8 @@ public final class Main extends Activity {
    super.onMeasure(widthSpec,heightSpec);
   }
  }
- // Keep CJK and digits in one text run; the fixed-width digit span aligns
- // actual glyph ink rather than the unrelated Latin/CJK font boxes.
  TextView lessonLabel(int number,int size){
-  String n=Integer.toString(number);TextView v=simple("",size,fg);
-  v.setSingleLine(true);
-  android.text.SpannableString text=new android.text.SpannableString("第"+n+"节");
-  text.setSpan(new LessonNumberSpan(),1,1+n.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-  v.setText(text);return v;
+  TextView v=simple(LessonRowGeometry.ordinal(number),size,fg);v.setSingleLine(true);return v;
  }
  void lessonRow(int slot,String subject,int begin,int end){
   LessonListRow r=new LessonListRow();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(6),dp(1),dp(6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
@@ -126,7 +120,7 @@ public final class Main extends Activity {
    TextView subjectText=simple(subject,17,fg);subjectText.setSingleLine(true);subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END);label.addView(subjectText,new LinearLayout.LayoutParams(0,-2,1));
   }
   TextView time=simple(format(begin)+" – "+format(end),15,muted);time.setTypeface(Typeface.MONOSPACE);time.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);time.setMaxLines(2);time.setFontFeatureSettings("'tnum'");r.addView(time,new LinearLayout.LayoutParams(dp(128),-2));
-  r.setClickable(true);r.setFocusable(true);r.setContentDescription("第"+(slot+1)+"节"+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
+  r.setClickable(true);r.setFocusable(true);r.setContentDescription(LessonRowGeometry.ordinal(slot+1)+(subject.isEmpty()?"":"，"+subject)+"，"+format(begin)+"至"+format(end)+"，选择课程");r.setOnClickListener(v->selectLesson(slot));
  }
  void styleAction(Button b,boolean prominent){int fill=DockStyle.actionFill(prominent,night);int color=DockStyle.actionText(prominent,night);b.setTextColor(color);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new SheetGlass(this,night,prominent,fill,cardColor),new DockSilhouette.Chip(0xffffffff,false)));b.setBackgroundTintList(null);styleCapsuleText(b);b.setElevation(0);b.setStateListAnimator(null);}
  // Retain readable system-scaled text when space allows; for extreme scales or
