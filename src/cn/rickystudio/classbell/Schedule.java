@@ -25,7 +25,7 @@ final class Schedule {
   int[] result=new int[count*2];int cursor=first;for(int i=0;i<count;i++){result[2*i]=cursor;result[2*i+1]=cursor+lessonMinutes;cursor+=lessonMinutes+breakMinutes;}
   return parse(serialize(result));
  }
- static final String[] BLOCK_NAMES={"上午","下午","晚间"};
+ static final String[] BLOCK_NAMES={"上午","下午","晚上"};
  static final int[] DEFAULT_STARTS={540,840,1140};
  static int block(int minute){return minute<720?0:minute<1080?1:2;}
  static int[] blockCounts(int[] plan){int[] count=new int[3];for(int i=0;i<plan.length;i+=2)count[block(plan[i])]++;return count;}

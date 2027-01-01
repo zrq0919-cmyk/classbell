@@ -5,6 +5,7 @@ public final class RestLabelTest{
  static int checks=0;static void c(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
  static String read(String f)throws Exception{return new String(Files.readAllBytes(Paths.get(f)),java.nio.charset.StandardCharsets.UTF_8);}
  public static void main(String[] args)throws Exception{
+  c(java.util.Arrays.equals(Schedule.BLOCK_NAMES,new String[]{"上午","下午","晚上"}),"timetable section names");
   LocalDate day=LocalDate.of(2026,12,31);ZoneId z=ZoneId.of("Asia/Shanghai");
   int[] plan=Schedule.parse("540,585,600,645,780,825,840,885,1140,1185,1200,1245");
   for(int i=1;i<plan.length/2;i++){
