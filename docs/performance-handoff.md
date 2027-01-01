@@ -1,12 +1,13 @@
 # 课铃｜流畅度深化交接（2027-01-01）
 
-**目标：保留当前确认的视觉和交互，只优化响应、帧稳定性与运行成本。** 本地 `main` 是最新设计基线（0.8.4 内部预览，versionCode 46）；先核对 HEAD。先读项目 `classbell/SKILL.md`，仅按需读 references。正式 Latest 仍为 0.7.2，不自动发布。
+**目标：保留当前确认的视觉和交互，只优化响应、帧稳定性与运行成本。** 已验收的代码基线：`0574bb74534ae05ae5264d6e62f84c658645813a`（0.8.4 内部预览，versionCode 46）；PC 已覆盖安装并可正常启动，继续从 `main` 工作，先核对 HEAD。先读项目 `classbell/SKILL.md`，仅按需读 references。正式 Latest 仍为 0.7.2，不自动发布。
 
 ## 当前确定的视觉/行为
 - 底栏：左三项＋右计时圆形，单一 SharedGlass/AGSL；原折射、色散、线框、反光与形状保持。跨缝选中光学透镜连续移动，整个壳有轻压回弹；拖动跨档震动，直接点击不震。不能换成普通模糊或纯色仿玻璃。
 - 设置开关：扁绿色 iOS 比例，静态无额外玻璃渲染，仅交互局部透镜；蓝色普通按钮不跟着变绿。外观选片先即时移动，到位后从触点开始明暗波纹（既有 1380ms 效果），消除等待，不单纯把动画缩短。
 - 抽屉：首层 220ms 自下滑入、最后一层 160ms 下滑退出；二→三→四级共用一个真实窗，内容横向推入、返回反向，240ms 高度同步插值，底部贴屏且仅上圆角。保持轮选、草稿、返回、键盘、无保存取消。禁止重建全屏透明层或逐帧 WindowManager 改尺寸。
 - 计时：一个圆钮，两态同稍浅蓝 #15AFF1 真实 SheetGlass，白色三角/方块，整钮压缩回弹与图标弹性，命中区不缩。钟面文字层与表针之间保留约48%局部柔化，不改变盘体或针的位置；浅色圆盘外阴影紧凑、细黑边。
+- 滚轮：右侧全高度细刻度随文字圆柱投影渐隐、静止可见，中心长横线无箭头；最轻短系统触感及26ms机械刻度音保持。课表分组上午/下午/晚上，通知仍为晚间休息。
 - 所有功能、实际计时、铃声、通知、课表/选课与历史存储保持；不修改签名、包名、已有数据或系统权限。
 
 ## 优先优化（按顺序）
@@ -17,6 +18,7 @@
 5. **计时与统计**：`PlayControl`、`TimerGlass`、`ClockFace`、`DialSurface`、`UsageChart`。检测帧分配、重复绘制、不可见页动画停用、触摸到压缩首帧、回弹与统计翻盘。仅在确认瓶颈后修改。
 
 ## 验收与交付
+- 已有验证：47组主机回归、单窗嵌套路由13项、滚轮171875项几何/选择及304项反馈检查、Android36构建和独立PC预览安装通过；真实ColorOS设备的帧率/声振、流体云仍需实测。
 - PC 已有官方 Android16 AVD `ClassBellPreview`、独立包 `cn.rickystudio.classbell.preview`；运行桌面「课铃 - PC预览」或读 `tools/preview-windows.md`，监控仅部署干净已提交 HEAD。不要安装到连接中的实体手机，不清数据。
 - 先记录基线再做小范围单项改动；用 Perfetto FrameTimeline 或 `dumpsys gfxinfo ... framestats`，每个场景冷/暖重复（至少 10 次），报告触摸→首帧、p50/p95/p99、实际漏帧率/卡顿、CPU/GPU/RenderThread 及内存分配。现有 `CB.tab.build`、`CB.tab.fadeStart`、`CB.glass.capture/blur/publish` trace；可补窄范围 trace。不把模拟器绝对 FPS 当作手机成绩；按实际刷新率预算（60Hz 16.7ms、90Hz 11.1ms、120Hz 8.3ms）。
 - 跑 `bash build.sh --tests-only`、Android 构建；保留截图对比与真实交互复现。专项 `tests/replay_sheet_stack.py`、`tests/check_timer_glass.py`、`tests/check_needle_mask.py`（后两项需 NumPy/skia-python）。如旧辅助脚本依赖已过期 stub，修测试不削弱用例；明确未通过项。
