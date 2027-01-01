@@ -53,19 +53,19 @@ public final class Main extends Activity {
  }
  void refreshSwitchRow(){
   RefreshSwitch toggle=switchRow("每日刷新",DailyRefresh.enabled(this));
-  final boolean[] reverting={false};final View body=content;
-  Runnable redraw=()->{if(page==0&&content==body)layout();};
+  final boolean[] reverting={false},redrawNeeded={false};final View body=content;
+  Runnable redraw=()->{redrawNeeded[0]=false;if(page==0&&content==body)layout();};
   toggle.setOnCheckedChangeListener((button,checked)->{
    if(reverting[0])return;
    boolean before=DailyRefresh.enabled(this);
    try{
-    DailyRefresh.setEnabled(this,checked);
+    redrawNeeded[0]=DailyRefresh.setEnabled(this,checked)||redrawNeeded[0];
     if(DailyRefresh.enabled(this)!=checked)throw new IllegalStateException("未保存");
    }catch(RuntimeException ex){reverting[0]=true;toggle.setChecked(DailyRefresh.enabled(this));reverting[0]=false;Toast.makeText(this,"未保存每日刷新设置，原选课保留",Toast.LENGTH_SHORT).show();return;}
    // Use the ordinary OS haptic path (no ignore-global-setting flag), once after a real saved change.
    if(SettingsUiFeedback.shouldPulse(before,checked,DailyRefresh.enabled(this),toggle.isHapticFeedbackEnabled()))
     toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-   toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?SwitchGeometry.MOTION_MS+12:0);
+   if(redrawNeeded[0]){toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?SwitchGeometry.MOTION_MS+12:0);}
   });
  }
  void prioritySwitchRows(){
@@ -73,6 +73,7 @@ public final class Main extends Activity {
   RefreshSwitch countdown=switchRow("倒计时优先",!initial);line();
   RefreshSwitch status=switchRow("状态优先",initial);
   countdown.requireSelection();status.requireSelection();final boolean[] syncing={false};
+  final Runnable priorityCardRefresh=()->{if(testing)Cue.refreshCard(this);else Daily.refreshCard(this);};
   CompoundButton.OnCheckedChangeListener chosen=(button,checked)->{
    if(syncing[0]||!checked)return;
    boolean before=Cue.textFirst(this),wanted=SwitchGeometry.nextPriority(before,button==status,checked);
@@ -83,7 +84,7 @@ public final class Main extends Activity {
    if(!saved||actual!=wanted)return;
    if(before!=actual){
     if(button.isHapticFeedbackEnabled())button.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-    if(testing)Cue.refreshCard(this);else Daily.sync(this,0);
+    handler.removeCallbacks(priorityCardRefresh);handler.postDelayed(priorityCardRefresh,32);
    }
   };
   countdown.setOnCheckedChangeListener(chosen);status.setOnCheckedChangeListener(chosen);
@@ -158,29 +159,16 @@ public final class Main extends Activity {
      themeTarget[0]=index;int token=++themeMotion[0];indicator.animate().cancel();
      int width=wrap.getWidth(),start=SegmentGeometry.edge(width,inset,labels.length,chosen),end=SegmentGeometry.edge(width,inset,labels.length,index);
      float current=start+indicator.getTranslationX(),shift=end-start;
-     Runnable impact=()->{
-      if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow())return;
-      indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setScaleX(1f);indicator.setScaleY(1f);
-      if(!foreground){themeTarget[0]=chosen;indicator.setTranslationX(0);return;}
-      if(index==chosen)return;
-      int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);
-      themeTouchX=SwitchGeometry.impact(current,end,labelPos[0]-framePos[0],t.getWidth());
-      themeTouchY=labelPos[1]+t.getHeight()/2f-framePos[1];touch[0]=touch[1]=Float.NaN;
-      for(int j=0;j<options.length;j++)options[j].setSelected(j==index);
-      // The arrival/collision is the reveal origin; keep the old palette until the existing wave takes it.
-      pick.value(index);
-     };
-     if(!ValueAnimator.areAnimatorsEnabled()||width<=2*inset){indicator.setTranslationX(shift);impact.run();}
-     else{
-      // Only the moving selection gets an optical material; the ordinary three-way track is static.
-      SwitchLens.clearActive();indicator.setBackground(new SheetGlass(this,night,false,night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK));
-      ValueAnimator travel=ValueAnimator.ofFloat(0,1);
-      travel.setDuration(190);travel.setInterpolator(new android.view.animation.LinearInterpolator());
-      float from=indicator.getTranslationX();
-      travel.addUpdateListener(a->{if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow()){a.cancel();return;}float p=(Float)a.getAnimatedValue(),lift=SwitchGeometry.lift(p);indicator.setTranslationX(from+(shift-from)*p*p);indicator.setScaleX(1f+.08f*lift);indicator.setScaleY(1f+.10f*lift);});
-      travel.addListener(new android.animation.AnimatorListenerAdapter(){boolean canceled;@Override public void onAnimationCancel(android.animation.Animator a){canceled=true;}@Override public void onAnimationEnd(android.animation.Animator a){if(!canceled)impact.run();}});
-      travel.start();
-     }
+     int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);
+     themeTouchX=SwitchGeometry.impact(current,end,labelPos[0]-framePos[0],t.getWidth());themeTouchY=labelPos[1]+t.getHeight()/2f-framePos[1];touch[0]=touch[1]=Float.NaN;
+     for(int j=0;j<options.length;j++)options[j].setSelected(j==index);
+     if(ValueAnimator.areAnimatorsEnabled()&&width>2*inset){
+      // Do not request a second optical GPU program before the actual theme wave.
+      SwitchLens.clearActive();indicator.setScaleX(1.035f);indicator.setScaleY(1.07f);
+      indicator.animate().translationX(shift).scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+     }else indicator.setTranslationX(shift);
+     // Start source capture and the ordinary reveal in this input callback, not animation end.
+     if(token==themeMotion[0]&&themeBody==content&&foreground)pick.value(index);
      return;
     }
     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pick.value(index);return;}

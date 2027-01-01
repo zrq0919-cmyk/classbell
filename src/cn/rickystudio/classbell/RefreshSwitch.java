@@ -9,7 +9,7 @@ import android.widget.CompoundButton;
 /** Native accessible checkable control with a custom iOS-like track, a real draggable thumb and no write during drag. */
 final class RefreshSwitch extends CompoundButton{
  final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);final boolean night;
- final SwitchLens lens=new SwitchLens();final int off,on=DockStyle.ACCENT,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0);
+ final SwitchLens lens=new SwitchLens();final int off,on=DockStyle.ACCENT,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0),warmLens=SwitchLens::prepareAsync;
  boolean initialized,dragging;float progress,downX,downY,initial;ValueAnimator motion;
  RefreshSwitch(Context context,boolean night,boolean checked){
   super(context);this.night=night;off=night?0xff56565e:0xffceced3;card=night?0xff242428:0xffffffff;
@@ -37,7 +37,7 @@ final class RefreshSwitch extends CompoundButton{
  void liftTo(float end){
   cancelPress();if(end>0&&ValueAnimator.areAnimatorsEnabled())lens.acquire();
   if(!ValueAnimator.areAnimatorsEnabled()||Math.abs(end-glassLift)<.001f){glassLift=ValueAnimator.areAnimatorsEnabled()?end:0;if(glassLift==0)lens.release();invalidate();return;}
-  float from=glassLift;ValueAnimator anim=ValueAnimator.ofFloat(0,1);pressMotion=anim;anim.setDuration(SwitchGeometry.PRESS_MS);anim.setInterpolator(new android.view.animation.LinearInterpolator());
+  if(end>0&&glassLift<.10f)glassLift=.10f;invalidate();float from=glassLift;ValueAnimator anim=ValueAnimator.ofFloat(0,1);pressMotion=anim;anim.setDuration(SwitchGeometry.PRESS_MS);anim.setInterpolator(new android.view.animation.LinearInterpolator());
   anim.addUpdateListener(a->{if(pressMotion==a){glassLift=SwitchGeometry.lerp(from,end,SwitchGeometry.press((float)a.getAnimatedValue()));invalidate();}});
   anim.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(pressMotion==a){pressMotion=null;glassLift=end;if(end==0)lens.release();invalidate();}}});anim.start();
  }
@@ -92,5 +92,6 @@ final class RefreshSwitch extends CompoundButton{
    default:return true;
   }
  }
- @Override protected void onDetachedFromWindow(){cancelMotion();cancelPress();lens.release();dragging=false;glassLift=0;progress=position=isChecked()?1:0;super.onDetachedFromWindow();}
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(ValueAnimator.areAnimatorsEnabled())postDelayed(warmLens,120);}
+ @Override protected void onDetachedFromWindow(){removeCallbacks(warmLens);cancelMotion();cancelPress();lens.release();dragging=false;glassLift=0;progress=position=isChecked()?1:0;super.onDetachedFromWindow();}
 }

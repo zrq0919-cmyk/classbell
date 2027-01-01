@@ -41,10 +41,10 @@ final class DailyRefresh {
   if(!edit.commit())throw new IllegalStateException("每日选课刷新未完成，请重试");
   return true;
  }
- static void setEnabled(Context c,boolean on){
-  UsageStats.Sample s=new UsageStats.Sample(c);ensure(c,s);
+ static boolean setEnabled(Context c,boolean on){
+  UsageStats.Sample s=new UsageStats.Sample(c);boolean changedVisible=ensure(c,s);
   SharedPreferences p=Daily.p(c);
-  if(enabled(p)==on)return;
+  if(enabled(p)==on)return changedVisible;
   int[] plan=Daily.plan(c);SubjectModel model=SubjectStore.readRaw(c);
   SharedPreferences.Editor edit=p.edit().putBoolean(ENABLED,on);
   if(on){
@@ -54,7 +54,7 @@ final class DailyRefresh {
   }else{
    if(!hasSelection(model,plan.length/2)){
     if(!p.contains(TEMPLATE)||!p.contains(TEMPLATE_PLAN))throw new IllegalStateException("常驻选课模板不可读，原记录保留");
-    restore(model,p.getString(TEMPLATE,""),Schedule.parse(p.getString(TEMPLATE_PLAN,"")),plan);
+    restore(model,p.getString(TEMPLATE,""),Schedule.parse(p.getString(TEMPLATE_PLAN,"")),plan);changedVisible=true;
    }
    // Retain the old template backup until next successful enable.
    edit.remove(DAY);
@@ -63,5 +63,6 @@ final class DailyRefresh {
   // A toggle is never an explicit historical subject selection.
   UsageStats.stageRefresh(c,edit,Daily.enabled(c),plan,model,s);
   if(!edit.commit())throw new IllegalStateException("选课设置未保存，请重试");
+  return changedVisible;
  }
 }

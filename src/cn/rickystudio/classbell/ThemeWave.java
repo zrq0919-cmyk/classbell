@@ -3,6 +3,8 @@ package cn.rickystudio.classbell;
 /** Pixel geometry shared by the circular fallback and the host checks for theme_wave.agsl. */
 final class ThemeWave {
  static final int DURATION_MS=1380;
+ static final float PRELUDE_MAX=.10f;
+ static int remaining(float start){return Math.max(1,Math.round(DURATION_MS*(1-Math.max(0,Math.min(PRELUDE_MAX,start)))));}
  static final double START_RADIUS=-.08, END_RADIUS=1.18, EDGE=.013;
  // Five rotated octaves of signed value noise. The detail field is warped, not amplified.
  static final double FIELD_BOUND=.5*.58*(1-Math.pow(.54,5))/(1-.54);

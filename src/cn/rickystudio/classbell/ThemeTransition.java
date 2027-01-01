@@ -12,7 +12,7 @@ final class ThemeTransition {
  final Main owner;final Handler handler=new Handler(Looper.getMainLooper());
  int epoch,stage;boolean active,applied,oldNight,switchedBars;
  int queuedSegment=-1;
- String pending;Dialog cover;ThemeRevealView view;ValueAnimator animator;
+ String pending;Dialog cover;ThemeRevealView view;ValueAnimator animator,prelude;
  ThemeTransition(Main owner){this.owner=owner;}
  boolean barNight(boolean current){return active&&!switchedBars?oldNight:current;}
  interface Result{void value(Bitmap bitmap);}
@@ -30,7 +30,7 @@ final class ThemeTransition {
   timeout(token,1,450);
   Result begin=source->{if(!current(token)||stage!=1)return;if(source==null){finishNow(true);return;}
    stage=2;
-   try{showCover(source,x,y);timeout(token,2,450);
+   try{showCover(source,x,y);startPrelude(token);timeout(token,2,450);
     afterFrame(view,()->{if(!current(token)||stage!=2)return;stage=3;apply();owner.dock.setCapturePaused(false);
      Runnable ready=()->{if(!current(token)||stage!=3)return;stage=4;owner.dock.clearMaterialListener();owner.dock.setCapturePaused(true);timeout(token,4,500);
       afterFrame(owner.frame,()->{if(!current(token)||stage!=4)return;copyFrame(token,target->{if(!current(token)||stage!=4)return;if(target==null){finishNow(true);return;}stage=5;view.setTarget(target);owner.dock.showOptics(false);animate(token);
@@ -107,18 +107,28 @@ final class ThemeTransition {
   if(Build.VERSION.SDK_INT>=30)w.setDecorFitsSystemWindows(false);else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
   cover.show();w.setLayout(-1,-1);w.setGravity(Gravity.TOP|Gravity.LEFT);
  }
+ // While the real target is being captured, move only the first 10% of the
+ // original wave with the immutable old frame in both samplers. No predicted colors.
+ void startPrelude(int token){
+  if(!ValueAnimator.areAnimatorsEnabled())return;
+  prelude=ValueAnimator.ofFloat(0,ThemeWave.PRELUDE_MAX);prelude.setDuration(Math.round(ThemeWave.DURATION_MS*ThemeWave.PRELUDE_MAX));
+  prelude.setInterpolator(new android.view.animation.LinearInterpolator());
+  prelude.addUpdateListener(a->{if(current(token)&&stage<5)view.setProgress((float)a.getAnimatedValue());});prelude.start();
+ }
+ void stopPrelude(){if(prelude!=null){prelude.cancel();prelude=null;}}
  void animate(int token){
   if(!ValueAnimator.areAnimatorsEnabled()){finishNow(true);return;}
-  animator=ValueAnimator.ofFloat(0,1);animator.setDuration(ThemeWave.DURATION_MS);animator.setInterpolator(new android.view.animation.LinearInterpolator());animator.addUpdateListener(a->{if(!current(token))return;float progress=(float)a.getAnimatedValue();view.setProgress(progress);
+  stopPrelude();float start=Math.max(0,Math.min(ThemeWave.PRELUDE_MAX,view.progress));int remaining=ThemeWave.remaining(start);
+  animator=ValueAnimator.ofFloat(start,1);animator.setDuration(remaining);animator.setInterpolator(new android.view.animation.LinearInterpolator());animator.addUpdateListener(a->{if(!current(token))return;float progress=(float)a.getAnimatedValue();view.setProgress(progress);
    if(!switchedBars&&progress>=.46f){switchedBars=true;owner.edgeBars();}
   });
   animator.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(!current(token))return;stage=6;timeout(token,6,400);view.setProgress(1);owner.dock.showOptics(true);owner.edgeBars();afterFrame(owner.frame,()->{if(current(token)&&stage==6)finishNow(true);});}});
   float scale=Build.VERSION.SDK_INT>=33?ValueAnimator.getDurationScale():1f;
   animator.start();
-  timeout(token,5,Math.round(ThemeWave.DURATION_MS*Math.max(1f,scale))+450L);
+  timeout(token,5,Math.round(remaining*Math.max(1f,scale))+450L);
  }
  void finishNow(boolean applyPending){
-  if(!active)return;epoch++;active=false;stage=0;
+  if(!active)return;epoch++;active=false;stage=0;stopPrelude();
   if(applyPending&&queuedSegment>=0){
    // On timeout/rotation the last accepted choice still wins, without starting another reveal.
    String last=new String[]{"system","light","dark"}[queuedSegment];

@@ -45,16 +45,10 @@ public final class Daily extends BroadcastReceiver {
   DailyRefresh.ensure(c);Cue.stop(c);long now=System.currentTimeMillis();
   SharedPreferences.Editor edit=p(c).edit().putBoolean("enabled",true).putBoolean("paused",false).putLong("runGeneration",generation(c)+1).putLong("activeSince",now).remove("pauseSeconds").remove("pausePhase").remove("lastRing").remove("hiddenEdge").remove("scheduled");UsageStats.stage(c,edit,true,plan(c));edit.commit();sync(c,0);
  }
- static boolean sync(Context c,long expected){
-  DailyRefresh.ensure(c);
-  if(!enabled(c)){UsageStats.checkpoint(c);return false;}
-  if(!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled()){stop(c);return false;}
-  UsageStats.checkpoint(c);Schedule.State st=state(c);long now=System.currentTimeMillis();
-  long candidate=expected>0?expected:p(c).getLong("scheduled",0);
-  try{
-   Cue.alarm(c).setAlarmClock(new AlarmManager.AlarmClockInfo(st.next,Cue.main(c)),pi(c,EVENT,st.next));
-   p(c).edit().putLong("scheduled",st.next).commit();
-   if(CardScope.showDaily(p(c).getLong("hiddenEdge",Long.MIN_VALUE),st)){
+ // Priority only changes the format of the current notification. Reuse the same
+ // card builder without touching alarm scheduling, the usage ledger or bell alerts.
+ static void presentCard(Context c,Schedule.State st){
+  if(CardScope.showDaily(p(c).getLong("hiddenEdge",Long.MIN_VALUE),st)){
     Notification.Builder b=new Notification.Builder(c,Cue.LIVE).setSmallIcon(phaseIcon(st)).setColor(PhaseVisual.color(st))
     .setContentTitle(st.label()).setContentText(st.countdownText())
     .setContentIntent(Cue.main(c)).setDeleteIntent(pi(c,HIDE,st.edge)).setOngoing(true).setOnlyAlertOnce(true)
@@ -64,6 +58,21 @@ public final class Daily extends BroadcastReceiver {
     if(Build.VERSION.SDK_INT>=36){Bundle request=new Bundle();request.putBoolean("android.requestPromotedOngoing",true);if(Cue.textFirst(c))request.putCharSequence("android.shortCriticalText",st.label());b.addExtras(request);}
     Cue.nm(c).notify(CARD,b.build());
    }else Cue.nm(c).cancel(CARD);
+ }
+ static void refreshCard(Context c){
+  if(!enabled(c)||!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled())return;
+  try{presentCard(c,state(c));}catch(SecurityException ignored){}
+ }
+ static boolean sync(Context c,long expected){
+  DailyRefresh.ensure(c);
+  if(!enabled(c)){UsageStats.checkpoint(c);return false;}
+  if(!Cue.exact(c)||!Cue.nm(c).areNotificationsEnabled()){stop(c);return false;}
+  UsageStats.checkpoint(c);Schedule.State st=state(c);long now=System.currentTimeMillis();
+  long candidate=expected>0?expected:p(c).getLong("scheduled",0);
+  try{
+   Cue.alarm(c).setAlarmClock(new AlarmManager.AlarmClockInfo(st.next,Cue.main(c)),pi(c,EVENT,st.next));
+   p(c).edit().putLong("scheduled",st.next).commit();
+   presentCard(c,st);
    // Recompute after reboot or edit; never replay a missed boundary or ring twice.
    if(ReminderMode.mayRing(mode(c),p(c).getLong("activeSince",0),candidate,st.edge,now,p(c).getLong("lastRing",0),st.ring)){
     p(c).edit().putLong("lastRing",candidate).commit();

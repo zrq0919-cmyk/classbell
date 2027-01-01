@@ -9,7 +9,7 @@ public final class SettingsSwitchTest{
   check(SwitchGeometry.thumbWidth(0,0)==24&&SwitchGeometry.thumbHeight(1,0)==24&&SwitchGeometry.thumbWidth(.5f,0)==34&&SwitchGeometry.thumbHeight(.5f,0)==22,"round resting thumb and native intermediate compression");
   check(SwitchGeometry.thumbWidth(0,1)==40&&SwitchGeometry.thumbWidth(.5f,1)==50&&SwitchGeometry.thumbHeight(.5f,1)==38,"exact lifted lens dimensions");
   check(!SwitchGeometry.optical(true,0)&&!SwitchGeometry.optical(false,1)&&SwitchGeometry.optical(true,.1f),"zero resting / reduced-motion shader");
-  check(SwitchGeometry.TOGGLE_MS==300&&SwitchGeometry.PRESS_MS==150&&SwitchGeometry.TAP_LIFT_MS==200&&SwitchGeometry.travel(0)==0&&SwitchGeometry.travel(1)==1,"source motion duration and endpoints");
+  check(SwitchGeometry.TOGGLE_MS==220&&SwitchGeometry.PRESS_MS==100&&SwitchGeometry.TAP_LIFT_MS==120&&SwitchGeometry.MOTION_MS==220&&SwitchGeometry.travel(0)==0&&SwitchGeometry.travel(1)==1,"source motion duration and endpoints");
   for(int i=0;i<=300;i++)for(int j=0;j<=150;j++){
    float p=i/300f,l=j/150f,w=SwitchGeometry.thumbWidth(p,l),h=SwitchGeometry.thumbHeight(p,l);
    float x=30+(SwitchGeometry.travel(p)-.5f)*SwitchGeometry.TRAVEL;
@@ -29,8 +29,15 @@ public final class SettingsSwitchTest{
   check(m.contains("if(syncing[0]||!checked)return")&&m.contains("putBoolean(\"textFirst\",wanted).commit()")&&m.contains("if(!saved||actual!=wanted)return;")&&m.contains("button.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)"),"one haptic after persistent mode change");
   check(s.contains("if(exclusive&&isChecked()){settle();return;}")&&!s.contains("new SheetGlass")&&s.contains("lens.owns()&&SwitchGeometry.optical")&&s.contains("lens.draw(c,")&&s.contains("lens.release()")&&!s.contains("performHapticFeedback"),"transient-only optics and no extra gesture pulse");
   String optics=read("SwitchLens");
-  check(optics.contains("if(shader==null)")&&optics.contains("new RuntimeShader(PROGRAM)")&&optics.contains("active.get()==this")&&optics.contains("density*4.3")&&optics.contains("density*5.5")&&optics.contains("density*3.25")&&!optics.contains("PixelCopy"),"bounded local optical refraction from pinned lens parameters");
-  check(m.contains("new SheetGlass(this,night,false,night?DockStyle.DARK_SEGMENT_SELECTED")&&m.contains("token!=themeMotion[0]")&&m.contains("if(!canceled)impact.run()")&&m.contains("SwitchLens.clearActive()")&&m.contains("indicator.setBackground(GlassDock.shape(")&&m.contains("themeTouchX=SwitchGeometry.impact")&&m.contains("pick.value(index)"),"theme indicator travels before initiating existing wave");
+  check(optics.contains("volatile RuntimeShader prepared")&&optics.contains("prepared=new RuntimeShader(PROGRAM)")&&optics.contains("new Thread(")&&optics.contains("if(owns())return")&&optics.contains("readyForGesture")&&s.contains("postDelayed(warmLens,120)")&&optics.contains("active.get()==this")&&optics.contains("density*4.3")&&optics.contains("density*5.5")&&optics.contains("density*3.25")&&!optics.contains("PixelCopy"),"bounded local optical refraction from pinned lens parameters");
+  String selector=m.substring(m.indexOf("    if(themeControl){",m.indexOf("t.setOnClickListener")),m.indexOf("    if(!android.animation.ValueAnimator.areAnimatorsEnabled()",m.indexOf("t.setOnClickListener")));
+  check(selector.contains("themeTouchX=SwitchGeometry.impact")&&selector.contains("indicator.animate().translationX(shift)")&&selector.contains("if(token==themeMotion[0]&&themeBody==content&&foreground)pick.value(index)")&&!selector.contains("withEndAction")&&!selector.contains("new SheetGlass"),"theme selection initiates wave in the input callback, never waits for travel");
+  String draw=optics.substring(optics.indexOf("static boolean draw(Canvas c,float cx"));
+  check(!draw.contains("new RuntimeShader")&&draw.contains("RuntimeShader shader=prepared")&&draw.contains("shader==null||unavailable"),"cold draws never compile on UI");
+  String daily=read("Daily"),refresh=daily.substring(daily.indexOf(" static void presentCard("),daily.indexOf(" static boolean sync("));
+  check(refresh.contains("CardScope.showDaily")&&refresh.contains("setOnlyAlertOnce(true)")&&refresh.contains("PAUSE_ACTION")&&refresh.contains("STOP_ACTION")&&refresh.contains("android.shortCriticalText")&&refresh.contains("if(!enabled(c)")&&!refresh.contains("setAlarmClock")&&!refresh.contains("UsageStats")&&!refresh.contains("lastRing")&&!refresh.contains("Sound.play")&&!refresh.contains("notify(ALERT"),"priority redraw uses identical live card but cannot reschedule, checkpoint or ring");
+  check(daily.contains("presentCard(c,st);")&&m.contains("else Daily.refreshCard(this)")&&m.contains("handler.removeCallbacks(priorityCardRefresh)"),"shared/coalesced priority card refresh");
+  check(m.contains("if(redrawNeeded[0])")&&m.contains("DailyRefresh.setEnabled(this,checked)||redrawNeeded[0]"),"daily refresh avoids rebuilding unchanged timetable");
   check(m.contains("requested.equals(themeTransition.pending)||requested.equals(current)")&&m.split("themeLabels.performHapticFeedback",-1).length==2&&m.contains("themeLabels.isHapticFeedbackEnabled()"),"one OS preference haptic and repeated choices ignored");
   System.out.println("Settings switch exclusivity, geometry and collision feedback: "+n+" checks passed");
  }

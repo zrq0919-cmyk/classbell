@@ -2,7 +2,7 @@ package cn.rickystudio.classbell;
 /** Geometry/motion port: chen08209/prism_ui (GPL-3.0), c661c8040033daac613f12e8bedae0f4d061e69f, lib/switch.dart lines 28-65,116-184. */
 final class SwitchGeometry {
  static final int TRACK_W=52,TRACK_H=32,THUMB_W=24,THUMB_H=24,INSET=4,TRAVEL=TRACK_W-TRACK_H;
- static final int TOGGLE_MS=300,PRESS_MS=150,TAP_LIFT_MS=200,MOTION_MS=TAP_LIFT_MS+PRESS_MS;
+ static final int TOGGLE_MS=220,PRESS_MS=100,TAP_LIFT_MS=120,MOTION_MS=Math.max(TOGGLE_MS,TAP_LIFT_MS+PRESS_MS);
  static boolean nextPriority(boolean current,boolean candidate,boolean checked){return checked?candidate:current;}
  static float impact(float start,float end,float left,float width){return end>start?left+width-2:left+2;}
  static float clamp(float t){return Math.max(0,Math.min(1,t));}

@@ -20,6 +20,9 @@ public final class ThemeIntegrationTest{
   check(main.contains("themeTransition.takeTarget()")&&main.contains("requested.equals(themeTransition.pending)")&&controller.contains("down==segmentAt(e)")&&controller.contains("begin.value(previousTarget)")&&controller.contains("selectSegment(down)")&&controller.contains("owner.requestTheme(index)")&&controller.contains("current(token)&&stage==5&&queuedSegment>=0"),"only repeat taps on the theme selector can interrupt, reuse complete target");
   check(controller.contains("stage=6;timeout(token,6,400)")&&controller.contains("ValueAnimator.getDurationScale()")&&reveal.contains("onSizeChanged(")&&reveal.contains("shader=null;tried=false;"),"end-of-animation watchdog, system speed and window resize");
   check(main.contains("content!=body||frame.getWidth()!=width||frame.getHeight()!=height")&&main.contains("themeTransition.request(requested,x,y,null)")&&reveal.contains("theme wave fallback"),"deferred follow-system request avoids stale frames, diagnostic fallback");
-  System.out.println("Theme/Tab integration: 14 source contracts passed (real device rendering/frametime still pending)");
+  check(controller.contains("showCover(source,x,y);startPrelude(token)")&&controller.contains("stage<5)view.setProgress")&&reveal.contains("texture(after!=null?after:before)")&&reveal.contains("if(after==null){canvas.drawBitmap(before"),"source-only optical onset cannot show predicted target colours");
+  check(controller.contains("stopPrelude();float start=")&&controller.contains("ThemeWave.remaining(start)")&&controller.contains("ValueAnimator.ofFloat(start,1)")&&reveal.contains("shader.setInputShader(\"targetScene\",texture(after))"),"target arrival continues same optical front without restarting");
+  check(controller.contains("epoch++;active=false;stage=0;stopPrelude()")&&controller.contains("current(token)&&stage<5")&&controller.contains("if(stage==3||stage==4){queuedSegment=index;return;}"),"rapid reverse, rotation and lifecycle cancel stale prelude");
+  System.out.println("Theme/Tab integration: 17 source contracts passed (real device rendering/frametime still pending)");
  }
 }

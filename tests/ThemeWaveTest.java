@@ -6,6 +6,8 @@ public final class ThemeWaveTest {
  static void near(double actual,double expected){check(Math.abs(actual-expected)<1e-9);}
  public static void main(String[] args){
   check(ThemeWave.DURATION_MS==1380);
+  check(ThemeWave.radius(ThemeWave.PRELUDE_MAX)<0);
+  for(int i=0;i<=100;i++){float start=ThemeWave.PRELUDE_MAX*i/100f;check(Math.abs(Math.round(start*ThemeWave.DURATION_MS)+ThemeWave.remaining(start)-ThemeWave.DURATION_MS)<=1);}
   near(ThemeWave.FIELD_BOUND,.6014874224);near(ThemeWave.NOISE_BOUND,.28570652564);
   near(ThemeWave.envelope(.08),.5);near(ThemeWave.envelope(.16),1);
   near(ThemeWave.envelope(.79),1);near(ThemeWave.envelope(.895),.5);

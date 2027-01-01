@@ -44,11 +44,11 @@ public final class DailyRefreshTest {
   SubjectModel today=SubjectStore.read(c);today.assign(0,english);SubjectStore.save(c,today);
   eq(v(p,UsageStats.subjectPrefix(day)+english),1200000L);eq(v(p,UsageStats.subjectPrefix(day)),1200000L);
   eq(v(p,UsageStats.subjectPrefix(yesterday)),2400000L);
-  DailyRefresh.setEnabled(c,false);slots(SubjectStore.read(c),english,"");eq(DailyRefresh.enabled(c),false);
+  eq(DailyRefresh.setEnabled(c,false),false);slots(SubjectStore.read(c),english,"");eq(DailyRefresh.enabled(c),false);
   // Empty-day disable restores the current template, and never rewrites historical attribution.
   SubjectModel fixed=SubjectStore.read(c);fixed.assign(1,math);SubjectStore.save(c,fixed);DailyRefresh.setEnabled(c,true);
   p.edit().putString(DailyRefresh.DAY,yesterday.toString()).commit();DailyRefresh.ensure(c);
-  slots(SubjectStore.read(c),"","");DailyRefresh.setEnabled(c,false);slots(SubjectStore.read(c),english,math);
+  slots(SubjectStore.read(c),"","");eq(DailyRefresh.setEnabled(c,false),true);slots(SubjectStore.read(c),english,math);
   eq(v(p,UsageStats.subjectPrefix(before)+math),1200000L);
   // Archived subjects remain in history, but never restored into active selections.
   DailyRefresh.setEnabled(c,true);p.edit().putString(DailyRefresh.DAY,yesterday.toString()).commit();DailyRefresh.ensure(c);
