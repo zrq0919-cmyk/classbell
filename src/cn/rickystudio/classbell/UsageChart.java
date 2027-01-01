@@ -19,7 +19,8 @@ final class UsageChart extends View {
  static Typeface weight(int value){if(android.os.Build.VERSION.SDK_INT>=28)return Typeface.create(Typeface.DEFAULT,value,false);return Typeface.create(value>=700?"sans-serif":value>=450?"sans-serif-medium":"sans-serif",value>=700?Typeface.BOLD:Typeface.NORMAL);}
  final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface headingFont=weight(600),totalFont=weight(750);
  final Camera camera=new Camera();final Matrix matrix=new Matrix();Bitmap base,diskBitmap,preparedBitmap;Data shown,prepared,rasterData;Delegate delegate;boolean requested,displayed,swapped;ValueAnimator flip;ChartFlip.Frame motion;
- UsageChart(Context c,boolean dark,int fg,int muted){super(c);night=dark;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);setFocusable(true);setOnClickListener(v->toggle());}
+ final DialSurface.Base background;
+ UsageChart(Context c,boolean dark,int fg,int muted,DialSurface.Base background){super(c);this.background=background;night=dark;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);setFocusable(true);setOnClickListener(v->toggle());}
  void bind(boolean cumulative,Delegate d){delegate=d;requested=displayed=cumulative;refresh();}
  void refresh(){if(delegate==null||flip!=null)return;publish(delegate.load(displayed));}
  void publish(Data next){publish(next,null);}
@@ -44,8 +45,17 @@ final class UsageChart extends View {
  void finishFlip(){ValueAnimator a=flip;flip=null;if(a!=null)a.cancel();motion=null;prepared=null;preparedBitmap=null;if(delegate!=null&&requested!=displayed)publish(delegate.load(requested));invalidate();}
  @Override protected void onDetachedFromWindow(){ValueAnimator a=flip;flip=null;if(a!=null)a.cancel();prepared=null;preparedBitmap=null;motion=null;requested=displayed;super.onDetachedFromWindow();}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w),size=Math.min(width,Math.round(420*d));setMeasuredDimension(resolveSize(width,w),resolveSize(Math.round(size*1.20f),h));}
- @Override protected void onSizeChanged(int w,int h,int ow,int oh){int size=Math.max(1,Math.min(840,Math.min(w,Math.round(h/1.2f))));base=Bitmap.createBitmap(size,Math.round(size*1.2f),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(base);c.scale(size/400f,size/400f);
-  float drawnSize=Math.max(1,Math.min(w,Math.round(h/1.2f)));DialSurface.draw(c,brush,night,200,194,170,DialSurface.outline(getResources().getDisplayMetrics().density,drawnSize/400f));diskBitmap=renderDisk(shown);rasterData=shown;if(prepared!=null)preparedBitmap=renderDisk(prepared);
+ @Override protected void onSizeChanged(int w,int h,int ow,int oh){int size=Math.max(1,Math.min(840,Math.min(w,Math.round(h/1.2f))));
+  float drawnSize=Math.max(1,Math.min(w,Math.round(h/1.2f)));
+  float edge=DialSurface.outline(getResources().getDisplayMetrics().density,drawnSize/400f);
+  base=background.get(size,night,edge);
+  if(base==null){
+   base=Bitmap.createBitmap(size,Math.round(size*1.2f),Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(base);c.scale(size/400f,size/400f);
+   DialSurface.draw(c,brush,night,200,194,170,edge);
+   background.put(base,night,edge);
+  }
+  diskBitmap=renderDisk(shown);rasterData=shown;if(prepared!=null)preparedBitmap=renderDisk(prepared);
  }
  static int mix(int a,int b,float t){return Color.rgb(Math.round(Color.red(a)*(1-t)+Color.red(b)*t),Math.round(Color.green(a)*(1-t)+Color.green(b)*t),Math.round(Color.blue(a)*(1-t)+Color.blue(b)*t));}
  private Bitmap renderDisk(Data data){

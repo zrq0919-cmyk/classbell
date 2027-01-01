@@ -5,6 +5,21 @@ import android.graphics.*;
 /** Shared physical disk material; clock and statistics use the same light, bevel and outline. */
 final class DialSurface {
  static final float CENTER_X=200,CENTER_Y=195,RADIUS=174;
+ // UI thread only. One immutable-after-draw background per kind and Activity.
+ // Never store hands, labels that depend on time, sectors, or the View itself.
+ static final class Base {
+  private Bitmap bitmap;
+  private boolean night;
+  private float outline;
+  Bitmap get(int size,boolean dark,float edge){
+   return bitmap!=null&&bitmap.getWidth()==size&&night==dark&&outline==edge?bitmap:null;
+  }
+  void put(Bitmap value,boolean dark,float edge){
+   bitmap=value.getAllocationByteCount()<=4*1024*1024?value:null;
+   night=dark;outline=edge;
+  }
+  void clear(){bitmap=null;} // A retained fading page may still be drawing the bitmap.
+ }
  static float outline(float density,float displayedScale){return .65f*density/Math.max(.001f,displayedScale);}
  static void draw(Canvas c,Paint p,boolean night,float x,float y,float r,float outline){
   p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);c.save();c.translate(x,y);float scale=r/RADIUS;c.scale(scale,scale);c.translate(-CENTER_X,-CENTER_Y);

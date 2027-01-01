@@ -16,7 +16,8 @@ final class ClockFace extends View {
  final int darkAccent=DockStyle.ACCENT;
  final Paint needleMask=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0x7affffff,0x7affffff,0x3dffffff,0x00ffffff},new float[]{0,.50f,.76f,1},Shader.TileMode.CLAMP);
- ClockFace(Context c,boolean night,int fg,int muted){super(c);this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);needleMask.setShader(textDepthMask);needleMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));}
+ final DialSurface.Base background;
+ ClockFace(Context c,boolean night,int fg,int muted,DialSurface.Base background){super(c);this.background=background;this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);needleMask.setShader(textDepthMask);needleMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w);int size=DialGeometry.dial(width,Math.round(DialGeometry.MAX_DIAL*d));setMeasuredDimension(resolveSize(size,w),resolveSize(size,h));}
  void setState(DialState next){
   DialState previous=state;state=next;long now=System.currentTimeMillis();String desc=next.status+"，"+next.digits(now)+(next.detail.isEmpty()?"":"，"+next.detail);
@@ -39,8 +40,11 @@ final class ClockFace extends View {
  @Override protected void onDetachedFromWindow(){removeCallbacks(nextTick);cancelTransition();super.onDetachedFromWindow();}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(w>0&&h>0)makeFace(Math.min(w,h));}
  void makeFace(int size){
+  float edge=DialSurface.outline(getResources().getDisplayMetrics().density,size/400f);
+  face=background.get(size,night,edge);
+  if(face!=null)return;
   face=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(face);c.scale(size/400f,size/400f);float x=200,y=195,r=174;
-  DialSurface.draw(c,p,night,x,y,r,DialSurface.outline(getResources().getDisplayMetrics().density,size/400f));
+  DialSurface.draw(c,p,night,x,y,r,edge);
   p.setStrokeCap(Paint.Cap.ROUND);
   for(int i=0;i<60;i++){
    double a=i*Math.PI/30-Math.PI/2;float sx=(float)Math.cos(a),sy=(float)Math.sin(a);boolean major=i%5==0,quarter=i%15==0;
@@ -49,6 +53,7 @@ final class ClockFace extends View {
   p.setTypeface(labelFont);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(16);p.setColor(night?0xffb0b0b0:0xff636363);for(int i=0;i<4;i++){
    double a=i*Math.PI/2-Math.PI/2;float xx=x+(float)Math.cos(a)*130,yy=y+(float)Math.sin(a)*130;p.setTextAlign(Paint.Align.CENTER);c.drawText(i==0?"60":Integer.toString(i*15),xx,yy-(p.ascent()+p.descent())/2,p);
   }
+  background.put(face,night,edge);
  }
  // Attenuate only needles behind the original foreground text; the disk itself
  // never changes brightness and no text or pointer positions are moved.
