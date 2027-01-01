@@ -132,7 +132,7 @@ half4 dockMaterial(float2 p) {
     float ridge=distanceDp-1.68;
     float ridgeBand=(1.0-smoothstep(0.32,ridge<0.0?0.87:1.55,abs(ridge)))
       *smoothstep(0.80,1.18,distanceDp);
-    float brighter=(hairline>0.0?0.58:0.42)*facing*ridgeBand;
+    float brighter=(hairline>0.0?0.43:0.42)*facing*ridgeBand;
     shine=max(shine,brighter);
   }
   glass+=(float3(coverage)-glass)*shine;

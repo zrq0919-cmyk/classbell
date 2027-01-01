@@ -24,11 +24,12 @@ def render(w,h,d,night,primary,shader=effect):
     return a,card,fill
 
 baseline=skia.RuntimeEffect.MakeForShader(Path(sys.argv[2]).read_text(encoding='utf8')) if len(sys.argv)>2 else None
+soften="--soften" in sys.argv
 changes=[]
 count=0
 for d in (1.,2.,3.5):
     for wdp in (76,112,250):
-        for hdp in (48,52,53):
+        for hdp in ((48,) if soften else (48,52,53)):
             w,h=round(wdp*d),round(hdp*d)
             for night in (False,True):
                 for primary in (False,True):
@@ -46,8 +47,8 @@ for d in (1.,2.,3.5):
                     assert side.mean()<mid.mean(),(w,h,d,night,primary,side,mid)
                     if baseline is not None:
                         prior,_,_=render(w,h,d,night,primary,baseline)
-                        if not primary:
-                            assert np.array_equal(prior,a), "secondary neutral button changed"
+                        if not primary or (soften and night):
+                            assert np.array_equal(prior,a), "neutral/dark button changed"
                         else:
                             assert np.array_equal(prior[:,:,3],a[:,:,3]),"outline alpha changed"
                             new=a[:h//2,w//2,:3].astype(float)
@@ -56,14 +57,18 @@ for d in (1.,2.,3.5):
                             assert np.array_equal(new[edge_rows],old[edge_rows]),"outer rim altered"
                             assert np.array_equal(a[h//2],prior[h//2]),"center/side changed"
                             bright=new.mean(axis=1)-old.mean(axis=1)
+                            if soften:
+                                assert np.all(bright<=0.1), "light highlight unexpectedly brightened"
+                                bright=-bright
                             peak=(np.argmax(bright)+.5)/d
                             assert 1.0<=peak<=2.7 and max(bright)>12,(w,h,d,night,peak,max(bright))
+                            if soften: assert max(bright)<30, "highlight over-corrected"
                             assert np.array_equal(a[:,:,3],a[::-1,:,3]),"mask symmetry"
                             assert np.abs(a[:h//2,w//2,:3].astype(int)-a[-1:-(h//2)-1:-1,w//2,:3].astype(int)).max()<=1
                             changes.append((peak,max(bright)))
                     count+=1
 print(f'Sheet AGSL: {count} actual material/size/density renders; continuous symmetric outline, blue center, visible interior edge')
-if changes: print(f'Primary before/after {len(changes)} cases: unchanged outer contour and non-primary pixels; shine peak inset {min(x for x,y in changes):.2f}–{max(x for x,y in changes):.2f}dp, +{min(y for x,y in changes):.1f}–{max(y for x,y in changes):.1f} mean RGB')
+if changes: print(f'Primary before/after {len(changes)} cases: unchanged outer contour and non-primary'+('/dark' if soften else '')+f' pixels; shine peak inset {min(x for x,y in changes):.2f}–{max(x for x,y in changes):.2f}dp, '+('reduced ' if soften else 'increased ')+f'{min(y for x,y in changes):.1f}–{max(y for x,y in changes):.1f} mean RGB')
 
 if len(sys.argv)>1:
     out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
@@ -93,6 +98,6 @@ if len(sys.argv)>1:
                 box.paste(im,(43,26),im)
                 dr=ImageDraw.Draw(box)
                 dr.text((193,76),'Save',anchor='mm',fill='white')
-                dr.text((12,9),'0.8.1 / before' if col==0 else '0.8.2 / inside gloss',fill='white' if night else 'black')
+                dr.text((12,9),('Before' if col==0 else 'Softened / new' if soften else 'Inside gloss / new'),fill='white' if night else 'black')
                 compare.paste(box,(12+col*396,22+row*160))
         compare.save(out/'sheet-primary-ab.png')

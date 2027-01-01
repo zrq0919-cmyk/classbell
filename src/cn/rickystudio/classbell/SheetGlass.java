@@ -33,7 +33,7 @@ final class SheetGlass extends Drawable {
    float inset=1.68f*density;
    if(b.width()>inset*2&&h>inset*2){
     DockSilhouette.add(primaryRidge,inset,inset,b.width()-2*inset,h-2*inset,1,1,false);
-    int bright=night?0x6bffffff:0x94ffffff;
+    int bright=night?0x6bffffff:0x6effffff;
     float reach=Math.min(.45f,6*density/h);
     primaryGlint.setShader(new LinearGradient(0,0,0,h,new int[]{bright,0x00ffffff,0x00ffffff,bright},new float[]{0,reach,1-reach,1},Shader.TileMode.CLAMP));
    }
