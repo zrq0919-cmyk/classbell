@@ -15,7 +15,7 @@ final class ClockFace extends View {
  final Runnable nextTick=()->{if(running&&isShown()&&getWindowVisibility()==VISIBLE)invalidate();}; String shown="",description=""; long formattedSecond=Long.MIN_VALUE; DialState formattedState;
  final int darkAccent=DockStyle.ACCENT;
  final Paint needleMask=new Paint(Paint.ANTI_ALIAS_FLAG);
- final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0x40ffffff,0x40ffffff,0x00ffffff},new float[]{0,.60f,1},Shader.TileMode.CLAMP);
+ final Shader textDepthMask=new RadialGradient(0,0,1,new int[]{0x7affffff,0x7affffff,0x3dffffff,0x00ffffff},new float[]{0,.50f,.76f,1},Shader.TileMode.CLAMP);
  ClockFace(Context c,boolean night,int fg,int muted){super(c);this.night=night;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);needleMask.setShader(textDepthMask);needleMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w);int size=DialGeometry.dial(width,Math.round(DialGeometry.MAX_DIAL*d));setMeasuredDimension(resolveSize(size,w),resolveSize(size,h));}
  void setState(DialState next){

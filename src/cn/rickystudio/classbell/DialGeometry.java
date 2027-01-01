@@ -2,8 +2,8 @@ package cn.rickystudio.classbell;
 /** Shared dimensions in dp (scaled by the native view density). */
 final class DialGeometry {
  static final int PADDING_HORIZONTAL=20,PADDING_TOP=15,PADDING_BOTTOM=105,DIAL_TOP=36,MAX_DIAL=420,MIN_SPACE=24,CONTROL=90,CONTROL_BOTTOM=8,DOCK_HEIGHT=50,DOCK_BOTTOM=7;
- // Collapse the old glyph, then smoothly rebound the replacement; material
- // color changes immediately, and rapid reversals start at the displayed pose.
+ // Collapse the old glyph, then smoothly rebound the replacement; the blue
+ // glass stays constant and rapid reversals start at the displayed pose.
  static final int ICON_MOTION_MS=190;
  static final float ICON_SWAP=.22f;
  static float clamp(float f){return Math.max(0,Math.min(1,f));}

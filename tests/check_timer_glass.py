@@ -7,9 +7,10 @@ from PIL import Image,ImageDraw
 
 effect=skia.RuntimeEffect.MakeForShader(Path("res/raw/prism_split.agsl").read_text(encoding="utf8"))
 old=skia.RuntimeEffect.MakeForShader(Path(sys.argv[2]).read_text(encoding="utf8")) if len(sys.argv)>2 else None
-def render(w,h,d,night,active,circle=False,shader=effect):
+def render(w,h,d,night,active,circle=False,shader=effect,timer=False):
     panel=(36,36,40) if night else (255,255,255)
-    fill=(0,166,240) if active else (52,52,56) if night else (232,233,238)
+    fill=(21,175,241) if timer else (0,166,240) if active else (52,52,56) if night else (232,233,238)
+    if timer:active=True
     builder=skia.RuntimeShaderBuilder(shader)
     solid=skia.Shaders.Color(skia.Color(*panel))
     for k in ("source","haze","previousSource","previousHaze"):builder.setChild(k,solid)
@@ -28,14 +29,17 @@ for d in (1.,2.,3.5):
         n=round(dp*.86*d)|1
         for night in (False,True):
             for active in (False,True):
-                a,panel,fill=render(n,n,d,night,active,True)
-                ref,_,_=render(2*n+1,n,d,night,active)
+                a,panel,fill=render(n,n,d,night,active,True,timer=True)
+                twin,_,_=render(n,n,d,night,not active,True,timer=True)
+                assert np.array_equal(a,twin),"both states exactly same blue material"
+                ref,_,_=render(2*n+1,n,d,night,True,timer=True)
                 # Both the ordinary Confirm/Cancel and circle use identical
                 # vertical center-line shading, normal, color and ridge.
                 assert np.array_equal(a[:,n//2],ref[:,n]),(n,d,night,active,np.abs(a[:,n//2].astype(int)-ref[:,n].astype(int)).max())
                 if old is not None:
                     prev,_,_=render(2*n+1,n,d,night,active,False,old)
-                    assert np.array_equal(ref,prev),"regression in ordinary capsule"
+                    normal,_,_=render(2*n+1,n,d,night,active)
+                    assert np.array_equal(normal,prev),"regression in ordinary capsule"
                     unchanged+=1
                 alpha=a[:,:,3];assert alpha[0,0]==alpha[-1,-1]==0
                 assert alpha[n//2,n//2]==255
@@ -44,7 +48,7 @@ for d in (1.,2.,3.5):
                 expected=np.rint(np.clip(.5-signed,0,1)*255)
                 assert np.abs(alpha.astype(float)-expected).max()<=1,"true circular mask"
                 mid=a[n//2,n//2,:3].astype(float)
-                expected=np.array(fill) if active else .84*np.array(fill)+.16*np.array(panel)
+                expected=np.array(fill)
                 assert np.abs(mid-expected).max()<=1
                 depth=max(1,round(3*d))
                 assert a[:depth,n//2,:3].mean(axis=1).max()>mid.mean()
@@ -56,12 +60,12 @@ if len(sys.argv)>1:
     for j,night in enumerate((False,True)):
         n=155
         for i,active in enumerate((False,True)):
-            a,_,_=render(n,n,2.,night,active,True)
+            a,_,_=render(n,n,2.,night,active,True,timer=True)
             bg=(16,16,19) if night else (242,242,247)
             tile=Image.new("RGBA",(360,215),bg+(255,))
             tile.alpha_composite(Image.fromarray(a,"RGBA"),((360-n)//2,(215-n)//2))
             draw=ImageDraw.Draw(tile);x,y=180,215/2;s=n/.86/100
-            ink=(255,255,255) if active else (245,245,245) if night else (19,19,19)
+            ink=(255,255,255)
             if active:draw.rounded_rectangle((x-13*s,y-13*s,x+13*s,y+13*s),3*s,fill=ink)
             else:draw.polygon(((x-10*s,y-16*s),(x+17*s,y),(x-10*s,y+16*s)),fill=ink)
             board.paste(tile.convert("RGB"),(i*360,j*215))
