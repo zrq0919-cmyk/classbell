@@ -44,12 +44,12 @@ public final class Main extends Activity {
  }
  @Override protected void onStop(){chartWarmAllowed=false;clockBase.clear();chartBase.clear();super.onStop();}
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
- LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
+ LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String s,int size,int color,int margin){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);box.addView(t,p);return t;}
  Button button(String s,int margin,View.OnClickListener action){Button b=controlButton(s,true);b.setOnClickListener(action);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));p.topMargin=dp(margin);box.addView(b,p);return b;}
- public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=saved!=null&&saved.getBoolean("cumulativeUsage",false);previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
+ public void onCreate(Bundle saved){super.onCreate(saved);lastConfig=new Configuration(getResources().getConfiguration());paintLaunchWindow(themeNight(ThemeMode.choice(this)));android.util.Log.i("ClassBellStartup","activity create");Cue.setup(this);Daily.setup(this);android.util.Log.i("ClassBellStartup","notification channels ready");if(Cue.p(this).getLong("start",0)>0)Cue.stop(this);testing=false;page=saved==null?(Daily.mode(this)!=ReminderMode.STOPPED?2:0):saved.getInt("page",0);if(page<0||page>3)page=0;boolean reopenDirectory=saved!=null&&page==0&&saved.getBoolean("directory");restoredScroll=saved==null?-1:saved.getInt("scroll",-1);cumulativeUsage=Daily.p(this).getBoolean("usageCumulative",saved!=null&&saved.getBoolean("cumulativeUsage",false));previousPage=page;route=new DockMotion.Route(page);layout();android.util.Log.i("ClassBellStartup","content and dock initialized");if(frame!=null)frame.post(()->{android.util.Log.i("ClassBellStartup","window posted first frame");queueLaunchThemeSync();if(reopenDirectory&&page==0)showSubjectDirectory();});}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("cumulativeUsage",cumulativeUsage);out.putBoolean("directory",directorySheet!=null&&directorySheet.isShowing());out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
@@ -418,7 +418,7 @@ public final class Main extends Activity {
   if(clockFace!=null&&timerControls!=null&&playControl!=null){
    boolean right=wide&&g.rightControls;
    int boxSize=wide?dp(g.button+2*PlayControl.SHADOW_PAD):dp(DialGeometry.controlSize(Math.round((getResources().getDisplayMetrics().widthPixels-safeLeft-safeRight)/getResources().getDisplayMetrics().density)-2*PlayControl.SHADOW_PAD)+2*PlayControl.SHADOW_PAD);
-   setLinearParams(clockFace,wide?dp(g.dial):-1,wide?dp(g.dial):-2,Gravity.CENTER_HORIZONTAL,dp(wide?(right?0:LandscapeGeometry.DIAL_TOP):DialGeometry.DIAL_TOP),0,0,0);
+   setLinearParams(clockFace,wide?dp(g.dial):-1,wide?dp(DialGeometry.faceHeight(g.dial)):-2,Gravity.CENTER_HORIZONTAL,dp(wide?(right?0:LandscapeGeometry.DIAL_TOP):DialGeometry.DIAL_TOP),0,0,0);
    content.setGravity(right?Gravity.CENTER_VERTICAL:Gravity.TOP);
    setLinearParams(timerSpace,1,dp(wide?g.gap:DialGeometry.MIN_SPACE),-1,0,0,0,right?0:1);
    if(right){
@@ -469,7 +469,7 @@ public final class Main extends Activity {
   frame.setBackgroundColor(bg);root.setBackgroundColor(bg);
   content=new LinearLayout(this);box=content;content.setOrientation(1);setContentInsets();root.addView(content);
   if(restore==0)root.scrollTo(0,0);
-  themeLabels=null;notificationStatus=null;themeSelection=null;themeSelectionRequest=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=null;usageChart=null;usageSecond=-1;usageLegend=null;usageTotal=null;legendKey="";timerSpace=null;timerControls=null;
+  themeLabels=null;notificationStatus=null;themeSelection=null;themeSelectionRequest=null;title=digits=details=hint=null;start=null;clockFace=null;playControl=null;usageChart=null;usageSecond=-1;usageLegend=null;legendKey="";timerSpace=null;timerControls=null;
   if(page==2){
    // A dedicated, quiet dial screen. Fill the usable viewport, but allow
    // scrolling instead of overlapping the dock on short windows.
@@ -486,8 +486,8 @@ public final class Main extends Activity {
    controls.addView(playControl,new LinearLayout.LayoutParams(boxSize,boxSize));playControl.setOnClickListener(v->toggleDaily());
 
   }else if(page==3){
-   usageChart=new UsageChart(this,night,fg,muted,chartBase);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageTotal=text("",14,muted,18);usageTotal.setTypeface(UsageChart.weight(450));usageTotal.setGravity(Gravity.CENTER);usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
-   usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}});
+   usageChart=new UsageChart(this,night,fg,muted,chartBase);LinearLayout.LayoutParams chart=new LinearLayout.LayoutParams(-1,-2);chart.gravity=Gravity.CENTER_HORIZONTAL;chart.topMargin=dp(38);content.addView(usageChart,chart);usageLegend=new LinearLayout(this);usageLegend.setOrientation(1);usageLegend.setPadding(dp(12),0,dp(12),0);content.addView(usageLegend,new LinearLayout.LayoutParams(-1,-2));box=content;usageSecond=System.currentTimeMillis()/1000; // bind already refreshes this second
+   usageChart.bind(cumulativeUsage,new UsageChart.Delegate(){public UsageChart.Data load(boolean cumulative){return loadUsage(cumulative);}public void changed(UsageChart.Data data){applyUsage(data);}public void selected(boolean cumulative){cumulativeUsage=cumulative;Daily.p(Main.this).edit().putBoolean("usageCumulative",cumulative).apply();}});
   }else if(page==0){
    int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("课程",null,null);card();infoRow("排课",Daily.p(this).contains("plan")?(schedule.length/2)+" 节":"设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.ids().isEmpty()?"编辑课程":subjects.active().size()+" 门",v->showSubjectDirectory());line();refreshSwitchRow();timetableDay=java.time.LocalDate.now();
    for(int block=0;block<3;block++){
@@ -550,7 +550,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.11";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.12";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -642,11 +642,11 @@ public final class Main extends Activity {
    if(picker[0]!=null&&picker[0].getSelectedIndex()>=0&&picker[0].getSelectedIndex()<ids.size())selectedId[0]=ids.get(picker[0].getSelectedIndex());
    list.removeAllViews();ids.clear();picker[0]=null;
    SubjectModel subjects=SubjectStore.readSafely(Main.this);
-   if(subjects==null){sheet.primary.setEnabled(false);add.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
+   if(subjects==null){sheet.directoryActions(false,false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
    Runnable changed=()->{layout();run();};java.util.Map<String,String> active=subjects.active();ids.addAll(active.keySet());
-   add.setEnabled(true);add.setOnClickListener(v->subjectEditor(null,changed));
+   add.setOnClickListener(v->subjectEditor(null,changed));
    java.util.List<String> labels=new java.util.ArrayList<>(active.values());if(labels.isEmpty())labels.add("暂无课程");
-   WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.primary.setEnabled(!ids.isEmpty());
+   WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.directoryActions(!ids.isEmpty(),true);
    sheet.primary.setOnClickListener(v->{int index=wheel.finishSelection();if(index<0||index>=ids.size())return;String id=ids.get(index);selectedId[0]=id;subjectEditor(id,changed);});
   }};
   refresh.run();sheet.show();
@@ -709,7 +709,7 @@ public final class Main extends Activity {
  }
  void editPlan(int selectedLesson){
   SubjectModel assignments=SubjectStore.readSafely(this);if(assignments==null){sheetInfo("每日课表","暂时无法读取课程目录，未修改原课表。","关闭");return;}java.util.ArrayList<Integer> draft=new java.util.ArrayList<>();for(int m:Daily.plan(this))draft.add(m);
-  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};
+  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};final boolean[] removeWasAvailable={draft.size()>2};
   Runnable update=new Runnable(){public void run(){
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
    for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=lessonLabel(k/2+1,16);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
@@ -721,9 +721,9 @@ public final class Main extends Activity {
     LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));sp.topMargin=dp(6);rows.addView(subject,sp);subject.setOnClickListener(v->pickSubject(assignments,slot,this));
    }
    LinearLayout changes=new LinearLayout(Main.this);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(16);rows.addView(changes,cp);
-   Button add=controlButton("增加一节",false);changes.addView(add,new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1));
+   Button add=controlButton("增加一节",false);((ElasticButton)add).setAvailable(draft.size()<48&&draft.get(draft.size()-1)+2<1440);changes.addView(add,new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1));
    add.setOnClickListener(v->{if(draft.size()>=48){dialog.error("最多 24 节课");return;}int last=draft.get(draft.size()-1);if(last+2>=1440){dialog.error("请先调整最后一节时间");return;}int start=Math.min(1438,last+10);assignments.assign(draft.size()/2,SubjectModel.NONE);draft.add(start);draft.add(Math.min(1439,start+40));dialog.error("");run();dialog.scroll.post(()->dialog.scroll.fullScroll(View.FOCUS_DOWN));});
-   Button remove=controlButton("减少一节",false);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1);rp.leftMargin=dp(8);changes.addView(remove,rp);remove.setEnabled(draft.size()>2);remove.setAlpha(draft.size()>2?1f:.45f);remove.setOnClickListener(v->{assignments.assign(draft.size()/2-1,SubjectModel.NONE);draft.remove(draft.size()-1);draft.remove(draft.size()-1);dialog.error("");run();});
+   Button remove=controlButton("减少一节",false);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1);rp.leftMargin=dp(8);changes.addView(remove,rp);((ElasticButton)remove).setAvailable(draft.size()>2);if(draft.size()>2&&!removeWasAvailable[0])((ElasticButton)remove).revealOnAttach();removeWasAvailable[0]=draft.size()>2;remove.setOnClickListener(v->{assignments.assign(draft.size()/2-1,SubjectModel.NONE);draft.remove(draft.size()-1);draft.remove(draft.size()-1);dialog.error("");run();});
    dialog.scroll.post(()->dialog.scroll.scrollTo(0,scrollY));
   }};
   update.run();dialog.primary.setOnClickListener(x->{try{int[] edited=new int[draft.size()];for(int k=0;k<edited.length;k++)edited[k]=draft.get(k);String serialized=Schedule.serialize(edited);Schedule.parse(serialized);SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",serialized).remove("lastRing").remove("hiddenEdge").remove("scheduled");SubjectStore.stage(this,save,assignments);UsageStats.stage(this,save,Daily.enabled(this),edited,assignments);if(!save.commit()){dialog.error("保存未完成");return;}Daily.sync(this,0);dialog.dismiss();layout();}catch(IllegalArgumentException ex){dialog.error("时间需按顺序，每节结束晚于开始，且不重叠（00:01–23:59）");}catch(RuntimeException ex){dialog.error("无法保存，原记录未修改");}});dialog.show();
@@ -796,8 +796,6 @@ public final class Main extends Activity {
   return new UsageChart.Data(cumulative,data,palette,names,total);
  }
  void applyUsage(UsageChart.Data data){
-  cumulativeUsage=data.cumulative;
-  if(usageTotal!=null)usageTotal.setText((data.cumulative?"累计计时使用 ":"计时使用 ")+duration(data.total));
   java.util.List<String> ids=new java.util.ArrayList<>(data.subjects.keySet());java.util.Collections.sort(ids);StringBuilder key=new StringBuilder().append(data.cumulative).append('|');
   for(String id:ids)key.append(id).append(':').append(data.subjects.get(id)/60000).append(':').append(data.names.get(id)).append(':').append(data.palette.get(id)).append('|');
   if(usageLegend==null||key.toString().equals(legendKey))return;legendKey=key.toString();usageLegend.removeAllViews();

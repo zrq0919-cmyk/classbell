@@ -19,6 +19,7 @@ public final class CourseSheetTest{
    ok(gutter==CapsuleGeometry.sheetOuter(inner)+CapsuleGeometry.sheetPanel(inner)&&gutter*2+2*48+12<=Math.max(inner,108),"keep body/action sizing, margins inside panel");
    count+=2;
   }
+  for(int screen=300;screen<=1800;screen+=3)for(int available:new int[]{screen,screen/2,screen-60}){int cap=SheetGeometry.sheetMax(screen,available,false),floor=SheetGeometry.sheetMin(screen,cap,false);ok(cap<=screen*2/3&&cap<=available&&floor==Math.min(cap,(screen+2)/3)&&SheetGeometry.sheetMin(screen,cap,true)==1,"bounded portrait contour and IME fallback");count++;}
   for(int h=240;h<=1200;h+=12)for(int top:new int[]{7,24,42})for(int nav:new int[]{0,24,36}){
    ok(SheetGeometry.bottomContentInset(0,0)==0&&SheetGeometry.bottomContentInset(nav,0)==nav,"fitted IME vs hardware keyboard with visible navigation");
    ok(SheetGeometry.imeMargin(h,h,0)==0&&SheetGeometry.bottomContentInset(nav,0)==nav,"bottom background reaches system gesture edge");
@@ -68,6 +69,7 @@ public final class CourseSheetTest{
     if(f==60)ok(h==to&&b==0,"final frame exact destination");count++;
    }
   }
+  ok(sheet.contains("SheetGeometry.sheetMax(host.owner.viewportHeight()")&&sheet.contains("SheetGeometry.sheetMin(host.owner.viewportHeight()")&&sheet.contains("panel.addView(new Space(c),new LinearLayout.LayoutParams(1,0,1))"),"real panel bounded with bottom-anchored spare space");
   ok(sheet.contains("TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24)"),"same primary section title font/weight/color, larger sheet size");
   ok(sheet.contains("setCanceledOnTouchOutside(true)")&&sheet.contains("owner.openSheets.remove(this)")&&sheet.contains("if(lastAvailable!=available)")&&sheet.contains("MeasureSpec.getMode(h)==MeasureSpec.AT_MOST)measureCap=MeasureSpec.getSize(h)"),"native cancellation, immediate lifecycle, guarded measure cap (no shrinking wrap feedback)");
   String surface=read("src/cn/rickystudio/classbell/SheetScrollSurface.java");
@@ -82,15 +84,15 @@ public final class CourseSheetTest{
    &&sheet.contains("scroll.setVerticalFadingEdgeEnabled(false);scroll.setHorizontalFadingEdgeEnabled(false)")
    &&sheet.contains("scroll.setClipChildren(true);scroll.setClipToPadding(true)"),"no native overscroll edge flash/stretch; viewport stays clipped");
   ok(main.contains("dialog.scrollToContent(target[0])")&&sheet.contains("scroll.offsetDescendantRectToMyCoords(target,location)")&&sheet.contains("scroll.scrollTo(0,SheetGeometry.focusBelowHeader(location.top,safeScroll.bandHeight()))"),"selected lesson aligned below the fixed heading");
-  for(int y=0;y<=12;y++){float f=SheetGeometry.edgeReveal(y,12);ok(f>=0&&f<=1&&(y==0||f>=SheetGeometry.edgeReveal(y-1,12)),"scroll reveal monotonic");}
-  ok(SheetGeometry.edgeReveal(0,12)==0&&SheetGeometry.edgeReveal(12,12)==1,"edge starts hidden and reveals gradually");
+  for(int y=0;y<=24;y++){float f=SheetGeometry.edgeReveal(y,SheetGeometry.EDGE_REVEAL);ok(f>=0&&f<=1&&(y==0||f>=SheetGeometry.edgeReveal(y-1,SheetGeometry.EDGE_REVEAL)),"scroll reveal monotonic");}
+  ok(SheetGeometry.EDGE_REVEAL==24&&SheetGeometry.edgeReveal(0,24)==0&&SheetGeometry.edgeReveal(12,24)==.5f&&SheetGeometry.edgeReveal(24,24)==1,"edge starts hidden and reveals gradually");
   for(int viewport=20;viewport<=600;viewport+=7)for(int extra=-10;extra<28;extra++){
    int e=SheetGeometry.footerExtension(viewport,viewport+extra,12,12);
    ok(e>=0&&e<=12&&viewport+e+20-e==viewport+20&&e<=Math.max(0,extra),"borrow only unused footer gap, fixed actions unchanged");
   }
   ok(sheet.contains("topMargin=c.dp(20)-scrollExtension")&&sheet.contains("+(wheelBody?0:scrollExtension)"),"same footer anchoring during nested transition");
   ok(SheetGeometry.HEADER_GAP==20&&surface.contains("gap=c.dp(SheetGeometry.HEADER_GAP)")&&sheet.contains("panel.getPaddingTop()+c.dp(SheetGeometry.HEADER_GAP)")&&sheet.contains("scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16))"),"header edge moves down 4dp without extending long page contour");
-  ok(surface.contains("headerBevel=new LinearGradient")&&surface.contains("0xbaffffff")&&surface.contains("0x60ffffff")&&surface.contains("c.translate(0,band-depth)")&&surface.contains("if(scroll.getScrollY()>0){\n  int depth=")&&surface.contains("fadeDepth=c.dp(8)")&&surface.contains("0x26000000|rgb,0x5e000000|rgb,0xa1000000|rgb,0xd9000000|rgb,card")&&surface.contains("edgeReveal(scroll.getScrollY(),owner.dp(12))")&&!surface.contains("Two static, hairline-thin edges"),"static glass edge has both light and dark profile, not a black divider");
+  ok(surface.contains("headerBevel=new LinearGradient")&&surface.contains("0xbaffffff")&&surface.contains("0x60ffffff")&&surface.contains("c.translate(0,band-depth)")&&surface.contains("if(scroll.getScrollY()>0){\n  int depth=")&&surface.contains("fadeDepth=c.dp(8)")&&surface.contains("0x26000000|rgb,0x5e000000|rgb,0xa1000000|rgb,0xd9000000|rgb,card")&&surface.contains("edgeReveal(scroll.getScrollY(),owner.dp(SheetGeometry.EDGE_REVEAL))")&&!surface.contains("Two static, hairline-thin edges"),"static glass edge has both light and dark profile, not a black divider");
   ok(surface.contains("c.clipRect(0,0,w,band)")&&surface.contains("canvas.drawRenderNode(strip)")&&surface.contains("s.recordRows(rec,time)")&&surface.contains("super.drawChild(canvas,scroll,time)")&&surface.contains("if(child==title){paintEdges(c,drawingTime);}")&&!surface.contains("postInvalidateOnAnimation("),"actual scroll display list blurred inside header only, before crisp title, no continuous callbacks");
   ok(surface.contains("c.translate(0,h-span)")&&surface.contains("TileMode.CLAMP")&&surface.contains("if(a==MotionEvent.ACTION_DOWN)headerGesture=e.getY()<bandHeight()")&&!surface.contains("PixelCopy"),"only bottom fade overlays body; header drag never clicks obscured rows; no window capture");
   for(int h:new int[]{64,186,280,570})for(int band:new int[]{40,88,200})for(int rows:new int[]{40,540,1500}){

@@ -10,8 +10,8 @@ public final class LandscapeGeometryTest {
    check(g.pane<=avail/2&&g.pane>0,"left half");
    check(g.dock==ImmersiveGeometry.dockWidth(w,side,side)&&g.dockLeft+g.dock<=avail,"preserve dock exterior");
    check(g.dial>=1&&g.dial<=Math.max(1,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"square diameter remains in left column");
-   if(g.rightControls){check(g.button>=48&&g.button+2*LandscapeGeometry.SHADOW_PAD+2*LandscapeGeometry.SIDE_MARGIN<=avail-g.pane,"right control fit");check(g.dial+2*LandscapeGeometry.VERTICAL_PAD+g.extraBottom<=vertical,"full enlarged dial safe");}else check(g.button>=1&&g.button+2*LandscapeGeometry.SHADOW_PAD<=Math.max(2*LandscapeGeometry.SHADOW_PAD+1,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"button widths");
-   if(!g.rightControls&&g.extraBottom==0&&vertical>=220)check(g.dial+g.button+2*LandscapeGeometry.SHADOW_PAD+g.gap+LandscapeGeometry.DIAL_TOP+2*LandscapeGeometry.VERTICAL_PAD<=vertical,"all controls inside safe height");
+   if(g.rightControls){check(g.button>=48&&g.button+2*LandscapeGeometry.SHADOW_PAD+2*LandscapeGeometry.SIDE_MARGIN<=avail-g.pane,"right control fit");check(DialGeometry.faceHeight(g.dial)+2*LandscapeGeometry.VERTICAL_PAD+g.extraBottom<=vertical,"full enlarged dial safe");}else check(g.button>=1&&g.button+2*LandscapeGeometry.SHADOW_PAD<=Math.max(2*LandscapeGeometry.SHADOW_PAD+1,g.pane-2*DialGeometry.PADDING_HORIZONTAL),"button widths");
+   if(!g.rightControls&&g.extraBottom==0&&vertical>=220)check(DialGeometry.faceHeight(g.dial)+g.button+2*LandscapeGeometry.SHADOW_PAD+g.gap+LandscapeGeometry.DIAL_TOP+2*LandscapeGeometry.VERTICAL_PAD<=vertical,"all controls inside safe height");
    check(g.chart<=g.pane&&g.chart*1.2f<=Math.max(1,vertical-2*LandscapeGeometry.VERTICAL_PAD-g.extraBottom-48)+1.2f,"scaled chart");
    if(g.extraBottom==0)check(g.pane<=g.dockLeft-8,"no collision at bottom");
    cases++;

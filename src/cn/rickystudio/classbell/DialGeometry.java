@@ -5,6 +5,8 @@ final class DialGeometry {
  // Collapse the old glyph, then smoothly rebound the replacement; the blue
  // glass stays constant and rapid reversals start at the displayed pose.
  static final int ICON_MOTION_MS=190;
+ static final float CAPTION_HEIGHT_RATIO=1.25f,HEADING_SIZE=18f,VALUE_SIZE=36f,CHART_HEADING_Y=403f,CHART_VALUE_Y=449f,CLOCK_CAPTION_OFFSET=5f;
+ static int faceHeight(int diameter){return Math.round(diameter*CAPTION_HEIGHT_RATIO);}
  static final float ICON_SWAP=.22f;
  static float clamp(float f){return Math.max(0,Math.min(1,f));}
  static float ease(float f){float t=clamp(f);return t*t*(3-2*t);}
@@ -21,6 +23,6 @@ final class DialGeometry {
  }
  static int dial(int available,int maximum){return Math.max(1,Math.min(available,maximum));}
  static int controlSize(int viewportWidth){return Math.max(1,Math.min(CONTROL,viewportWidth-2*PADDING_HORIZONTAL));}
- static int minimumHeight(int width){return PADDING_TOP+DIAL_TOP+dial(width-2*PADDING_HORIZONTAL,MAX_DIAL)+MIN_SPACE+CONTROL+CONTROL_BOTTOM+PADDING_BOTTOM;}
+ static int minimumHeight(int width){return PADDING_TOP+DIAL_TOP+faceHeight(dial(width-2*PADDING_HORIZONTAL,MAX_DIAL))+MIN_SPACE+CONTROL+CONTROL_BOTTOM+PADDING_BOTTOM;}
  static int controlBottomAtScrollEnd(int viewport,int width){int h=Math.max(viewport,minimumHeight(width));return h-PADDING_BOTTOM-CONTROL_BOTTOM-Math.max(0,h-viewport);}
 }

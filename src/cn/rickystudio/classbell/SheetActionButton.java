@@ -10,6 +10,7 @@ final class SheetActionButton extends ElasticButton {
  int icon;
  SheetActionButton(Main c){super(c);owner=c;iconPaint.setStyle(Paint.Style.STROKE);iconPaint.setStrokeCap(Paint.Cap.ROUND);iconPaint.setStrokeJoin(Paint.Join.ROUND);}
  void setIcon(int icon,String label){this.icon=icon;setText("");setContentDescription(label);setPadding(0,0,0,0);invalidate();}
+ void setLabel(String label){icon=0;setText(label);setContentDescription(label);owner.styleCapsuleText(this);invalidate();}
  void neutralGlass(boolean circle){
   SheetGlass glass=new SheetGlass(owner,owner.night,false,DockStyle.actionFill(false,owner.night),owner.cardColor,circle);
   // The directory's neutral center keeps the same optical density even when empty.

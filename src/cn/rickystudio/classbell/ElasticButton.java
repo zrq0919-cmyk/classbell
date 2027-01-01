@@ -11,7 +11,17 @@ import android.widget.Button;
  * action. No backdrop sampling, new optical material, or changed hit bounds. */
 class ElasticButton extends Button {
  final DockMotion.ShellFeedback feedback=new DockMotion.ShellFeedback();
- boolean touchGesture,framePosted;long lastFrame;
+ boolean touchGesture,framePosted,revealPending;long lastFrame;
+ void setAvailable(boolean available){
+  if(!available){revealPending=false;animate().cancel();setEnabled(false);setVisibility(GONE);setAlpha(1);setScaleX(1);setScaleY(1);return;}
+  if(getVisibility()!=VISIBLE){setVisibility(VISIBLE);setEnabled(true);revealOnAttach();}else setEnabled(true);
+ }
+ void revealOnAttach(){
+  if(!ValueAnimator.areAnimatorsEnabled()){revealPending=false;setAlpha(1);setScaleX(1);setScaleY(1);return;}
+  revealPending=true;setAlpha(0);setScaleX(.88f);setScaleY(.88f);if(isAttachedToWindow())reveal();
+ }
+ void reveal(){if(!revealPending||getVisibility()!=VISIBLE)return;revealPending=false;animate().cancel();animate().alpha(1).scaleX(1).scaleY(1).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(revealPending)reveal();}
  final Runnable frame=this::tick;
  ElasticButton(Context c){super(c);}
  void schedule(){
@@ -47,5 +57,5 @@ class ElasticButton extends Button {
   if(feedback==null||!feedback.busy()){super.draw(c);return;}
   int save=c.save();c.scale(feedback.x,feedback.y,getWidth()*.5f,getHeight()*.5f);super.draw(c);c.restoreToCount(save);
  }
- @Override protected void onDetachedFromWindow(){touchGesture=false;resetFeedback();super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){touchGesture=false;resetFeedback();animate().cancel();if(!revealPending){setAlpha(1);setScaleX(1);setScaleY(1);}super.onDetachedFromWindow();}
 }

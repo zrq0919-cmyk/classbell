@@ -10,6 +10,7 @@ final class DockStyle{
  static final int DARK_SEGMENT_TRACK=0xff39393f, LIGHT_SEGMENT_TRACK=0xffe9e9ee;
  static final int DARK_SEGMENT_SELECTED=0xff54555d, LIGHT_SEGMENT_SELECTED=0xffffffff;
  static final int DARK_SEGMENT_TEXT=DARK_TEXT, LIGHT_SEGMENT_TEXT=LIGHT_TEXT;
+ static boolean isCommitAction(String label){return "确定".equals(label)||"确认".equals(label)||"保存".equals(label)||"应用课表".equals(label)||"提交".equals(label);}
  static int actionFill(boolean primary,boolean night){return primary?ACCENT:night?0xff343438:0xffe8e9ee;}
  static int actionText(boolean primary,boolean night){return primary?ON_ACCENT:night?DARK_TEXT:LIGHT_TEXT;}
  static int layer(int foreground,int background){

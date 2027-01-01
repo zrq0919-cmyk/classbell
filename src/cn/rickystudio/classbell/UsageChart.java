@@ -21,7 +21,7 @@ final class UsageChart extends View {
   }
   String title(){return cumulative?"累计上课时长":"今日上课时长";}
  }
- interface Delegate {Data load(boolean cumulative);void changed(Data data);}
+ interface Delegate {Data load(boolean cumulative);void changed(Data data);default void selected(boolean cumulative){}}
  static Typeface weight(int value){if(android.os.Build.VERSION.SDK_INT>=28)return Typeface.create(Typeface.DEFAULT,value,false);return Typeface.create(value>=700?"sans-serif":value>=450?"sans-serif-medium":"sans-serif",value>=700?Typeface.BOLD:Typeface.NORMAL);}
  final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface headingFont=weight(600),totalFont=weight(750);
  final RectF diskBounds=new RectF(0,0,400,480);
@@ -46,10 +46,10 @@ final class UsageChart extends View {
   if(redraw||labels)invalidate();
  }
  static boolean needsRaster(Data old,Data next){if(old==null||!old.palette.equals(next.palette)||!old.subjects.keySet().equals(next.subjects.keySet())||((old.elapsed==0)!=(next.elapsed==0)))return true;if(old.elapsed==0)return false;for(String id:next.subjects.keySet()){double delta=next.subjects.get(id)/(double)next.elapsed-old.subjects.get(id)/(double)old.elapsed;if(Math.abs(delta)>.00025)return true;}return false;}
- void toggle(){if(delegate==null)return;requested=!requested;if(flip==null)begin();}
+ void toggle(){if(delegate==null)return;requested=!requested;delegate.selected(requested);if(flip==null)begin();}
  void begin(){
   if(requested==displayed||delegate==null)return;
-  prepared=delegate.load(requested);if(prepared==null){requested=displayed;return;}
+  prepared=delegate.load(requested);if(prepared==null){requested=displayed;delegate.selected(displayed);return;}
   if(!ValueAnimator.areAnimatorsEnabled()){publish(prepared);prepared=null;return;}
   preparedBitmap=renderDisk(prepared);
   if(preparedBitmap!=null)preparedBitmap.prepareToDraw();
@@ -111,7 +111,7 @@ final class UsageChart extends View {
   brush.setShader(null);brush.setColor(Color.WHITE);if(f==null||Math.abs(f.yaw)<88.5f)c.drawBitmap(diskBitmap==null?base:diskBitmap,null,diskBounds,brush);
   if(f!=null&&Math.abs(f.yaw)<88.5f&&f.shine>.005){brush.setShader(new LinearGradient(42,10,350,388,new int[]{0x00ffffff,((int)(255*f.shine))<<24|0xffffff,0x00ffffff},new float[]{0,.38f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);}
   c.restore();
-  brush.setTypeface(headingFont);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,403,brush);
-  brush.setTypeface(totalFont);brush.setTextSize(36);brush.setColor(fg);String text=durationText;float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
+  brush.setTypeface(headingFont);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(DialGeometry.HEADING_SIZE);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,DialGeometry.CHART_HEADING_Y,brush);
+  brush.setTypeface(totalFont);brush.setTextSize(DialGeometry.VALUE_SIZE);brush.setColor(fg);String text=durationText;float span=brush.measureText(text);if(span>366)brush.setTextSize(DialGeometry.VALUE_SIZE*366/span);c.drawText(text,200,DialGeometry.CHART_VALUE_Y,brush);c.restore();
  }
 }

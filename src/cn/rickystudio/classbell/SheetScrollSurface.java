@@ -92,7 +92,7 @@ final class SheetScrollSurface extends FrameLayout {
    headerBevel=new LinearGradient(0,0,0,depth,stops,new float[]{0f,.25f,.48f,.65f,.84f,1f},Shader.TileMode.CLAMP);
   }
   int edgeSave=c.save();c.translate(0,band-depth);paint.setColor(Color.WHITE);
-  float reveal=SheetGeometry.edgeReveal(scroll.getScrollY(),owner.dp(12));paint.setAlpha(Math.round(255*reveal));paint.setShader(headerBevel);
+  float reveal=SheetGeometry.edgeReveal(scroll.getScrollY(),owner.dp(SheetGeometry.EDGE_REVEAL));paint.setAlpha(Math.round(255*reveal));paint.setShader(headerBevel);
   c.drawRect(0,0,w,depth,paint);paint.setShader(null);paint.setAlpha(255);c.restoreToCount(edgeSave);
   }
   // Only the lower scroll boundary fades; release the fade at the last item.

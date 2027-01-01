@@ -30,6 +30,7 @@ final class AppSheet implements DialogInterface{
  final SheetScrollSurface safeScroll;
  final Rect bodyClip=new Rect();
  int measureCap=Integer.MAX_VALUE,lastAvailable=-1,wheelReduction=0,scrollExtension=0;
+ SheetActionButton rightAction;String rightLabel;int rightGlyph;
  boolean threeActions,backPair;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
@@ -100,23 +101,25 @@ final class AppSheet implements DialogInterface{
   }
   bodyView=wheelBody?wheelFrame:safeScroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
+  panel.addView(new Space(c),new LinearLayout.LayoutParams(1,0,1));
   footer=new LinearLayout(c){@Override protected void onMeasure(int w,int h){
    if((threeActions||backPair)&&primary!=null&&primary.getLayoutParams()!=null){
     int width=Math.round(MeasureSpec.getSize(w)/owner.getResources().getDisplayMetrics().density);
     primary.getLayoutParams().width=owner.dp(threeActions?CapsuleGeometry.centerActionWidth(width):CapsuleGeometry.pairedActionWidth(width));
+    if(threeActions&&rightAction!=null)rightAction.getLayoutParams().width=owner.dp(primary.getVisibility()==View.GONE?CapsuleGeometry.pairedActionWidth(width):CapsuleGeometry.HEIGHT);
    }
    super.onMeasure(w,h);
   }};footer.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
-  secondary=cancel==null?null:button(cancel,false);
+  secondary=cancel==null&&confirm==null?button("返回",false):cancel==null?null:button(cancel,false);
   if(secondary!=null){
-   ((SheetActionButton)secondary).setIcon(SheetActionButton.BACK,cancel);
+   ((SheetActionButton)secondary).setIcon(SheetActionButton.BACK,cancel==null?"返回":cancel);
    ((SheetActionButton)secondary).neutralGlass(true);
    footer.addView(secondary,new LinearLayout.LayoutParams(c.dp(CapsuleGeometry.HEIGHT),c.dp(CapsuleGeometry.HEIGHT)));
    secondary.setOnClickListener(v->dismiss());
   }
-  primary=confirm==null?null:button(confirm,true);
+  primary=confirm==null?null:button(confirm,DockStyle.isCommitAction(confirm));
   if(primary!=null){
-   boolean onlyBack=secondary==null&&(confirm.startsWith("返回")||confirm.equals("关闭"));
+   boolean onlyBack=secondary==null;
    if(onlyBack){((SheetActionButton)primary).setIcon(SheetActionButton.BACK,confirm);((SheetActionButton)primary).neutralGlass(true);}
    backPair=secondary!=null;
    if(backPair)footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
@@ -136,7 +139,7 @@ final class AppSheet implements DialogInterface{
   threeActions=true;backPair=false;if(compactWheel)wheelReduction=54;
   SheetActionButton back=(SheetActionButton)secondary;back.setIcon(SheetActionButton.BACK,secondary.getContentDescription()!=null?secondary.getContentDescription().toString():secondary.getText().toString());back.neutralGlass(true);
   if(neutralCenter)((SheetActionButton)primary).neutralGlass(false);
-  SheetActionButton side=(SheetActionButton)button(sideLabel,false);side.setIcon(glyph,sideLabel);side.neutralGlass(true);
+  SheetActionButton side=(SheetActionButton)button(sideLabel,false);rightAction=side;rightLabel=sideLabel;rightGlyph=glyph;side.setIcon(glyph,sideLabel);side.neutralGlass(true);
   footer.removeAllViews();
   int size=owner.dp(CapsuleGeometry.HEIGHT);
   footer.addView(back,new LinearLayout.LayoutParams(size,size));
@@ -145,6 +148,16 @@ final class AppSheet implements DialogInterface{
   footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
   footer.addView(side,new LinearLayout.LayoutParams(size,size));
   panel.requestLayout();return side;
+ }
+ void directoryActions(boolean editable,boolean addable){
+  if(rightAction==null)return;boolean was=primary.getVisibility()==View.VISIBLE;
+  if(was!=editable&&footer.isShown()&&host!=null&&host.deck.current==this&&host.deck.to==null&&ValueAnimator.areAnimatorsEnabled()){
+   android.transition.ChangeBounds change=new android.transition.ChangeBounds();change.setDuration(180);android.transition.TransitionManager.beginDelayedTransition(footer,change);
+  }
+  ((ElasticButton)primary).setAvailable(editable);rightAction.setAvailable(addable);
+  if(editable){rightAction.setIcon(rightGlyph,rightLabel);rightAction.neutralGlass(true);}
+  else{rightAction.setLabel(rightLabel);rightAction.neutralGlass(false);}
+  footer.requestLayout();
  }
  void error(String message){error.setText(message);error.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);}
  void setOnDismissListener(DialogInterface.OnDismissListener listener){dismissListener=listener;}
@@ -216,7 +229,8 @@ final class AppSheet implements DialogInterface{
  static final class Host extends Dialog{
   final Main owner;final Deck deck;final SheetGeometry.Stack<AppSheet> stack=new SheetGeometry.Stack<>();
   int insetLeft,insetTop,insetRight,insetBottom,imeBottom,lastWidth=-1,lastAvailable=-1,lastIme=-1;
-  boolean insetsReady,imeVisible,accepting=true,navPosted,deferredReflow;
+  boolean insetsReady,imeVisible,accepting=true,navPosted,deferredReflow,imeAnimating;
+  WindowInsets deferredImeInsets;
   final Runnable navigate=this::navigateNow;
   Host(Main c){
    super(c,c.night?R.style.ClassBellSheetDark:R.style.ClassBellSheetLight);owner=c;requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -227,6 +241,7 @@ final class AppSheet implements DialogInterface{
     w.setWindowAnimations(ValueAnimator.areAnimatorsEnabled()?R.style.ClassBellSheetAnimation:0);edgeBars(w);
    }
    deck.setOnApplyWindowInsetsListener((v,i)->{readInsets(i);return i;});
+   if(Build.VERSION.SDK_INT>=30)ImeMotion.install(this);
   }
   void push(AppSheet page){
    if(!accepting)return;
@@ -265,6 +280,7 @@ final class AppSheet implements DialogInterface{
    }else{w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|(owner.night?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
   }
   void readInsets(WindowInsets i){
+   if(imeAnimating){deferredImeInsets=i;return;}
    int l=i.getSystemWindowInsetLeft(),t=i.getSystemWindowInsetTop(),r=i.getSystemWindowInsetRight(),b=i.getStableInsetBottom(),ime=0;boolean visible=false;
    if(Build.VERSION.SDK_INT>=30){
     android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
@@ -292,6 +308,7 @@ final class AppSheet implements DialogInterface{
   // Most windows are already fitted by WindowManager. Offset only the
   // unhandled overlap after inset dispatch, never during the page animator.
   void fitKeyboard(){
+   if(imeAnimating)return;
    Window w=getWindow();
    if(!accepting||!isShowing()||w==null||owner.frame==null)return;
    WindowManager.LayoutParams lp=w.getAttributes();
@@ -303,6 +320,17 @@ final class AppSheet implements DialogInterface{
     offset=SheetGeometry.imeMargin(owner.frame.getHeight(),unshifted,imeBottom);
    }
    if(lp.y!=offset){lp.y=offset;w.setAttributes(lp);}
+  }
+  static final class ImeMotion {
+   static void install(Host h){
+    h.deck.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE){
+     final java.util.Set<WindowInsetsAnimation> active=new java.util.HashSet<>();
+     boolean ime(WindowInsetsAnimation a){return (a.getTypeMask()&WindowInsets.Type.ime())!=0;}
+     @Override public void onPrepare(WindowInsetsAnimation a){if(ime(a)&&ValueAnimator.areAnimatorsEnabled()){active.add(a);h.imeAnimating=true;h.deferredImeInsets=null;}}
+     @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<WindowInsetsAnimation> running){if(h.imeAnimating)h.deferredImeInsets=insets;return insets;}
+     @Override public void onEnd(WindowInsetsAnimation a){if(!active.remove(a)||!active.isEmpty())return;h.imeAnimating=false;WindowInsets end=h.deck.getRootWindowInsets();if(end==null)end=h.deferredImeInsets;h.deferredImeInsets=null;if(h.accepting&&end!=null)h.readInsets(end);}
+    });
+   }
   }
   int safeLeft(){return Math.max(owner.safeLeft,insetsReady?insetLeft:0);}
   int safeRight(){return Math.max(owner.safeRight,insetsReady?insetRight:0);}
@@ -364,7 +392,11 @@ final class AppSheet implements DialogInterface{
   void reset(AppSheet p){p.resetMorphContent();p.panel.setTranslationX(0);p.panel.setTranslationY(0);p.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
   void initial(AppSheet p,int depth){current=p;currentDepth=depth;attach(p);reset(p);p.panel.requestFocus();requestLayout();}
   int natural(AppSheet p,int w,int cap){
-   p.panel.measure(MeasureSpec.makeMeasureSpec(Math.max(1,w),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(1,cap),MeasureSpec.AT_MOST));return Math.max(1,p.panel.getMeasuredHeight());
+   int widthSpec=MeasureSpec.makeMeasureSpec(Math.max(1,w),MeasureSpec.EXACTLY);
+   p.panel.measure(widthSpec,MeasureSpec.makeMeasureSpec(Math.max(1,cap),MeasureSpec.AT_MOST));
+   int floor=SheetGeometry.sheetMin(host.owner.viewportHeight(),cap,host.owner.landscape());
+   if(p.panel.getMeasuredHeight()<floor)p.panel.measure(widthSpec,MeasureSpec.makeMeasureSpec(floor,MeasureSpec.EXACTLY));
+   return Math.max(1,p.panel.getMeasuredHeight());
   }
   void freezeWheels(View view){
    if(view instanceof WheelPicker)((WheelPicker)view).freezeForPageTransition();
@@ -416,7 +448,7 @@ final class AppSheet implements DialogInterface{
   void dispose(){freezeForClose();removeAllViews();to=current=null;}
   @Override protected void onMeasure(int ws,int hs){
    int w=MeasureSpec.getMode(ws)==MeasureSpec.UNSPECIFIED?host.panelWidth():MeasureSpec.getSize(ws);
-   int cap=host.maxWindowHeight();if(MeasureSpec.getMode(hs)!=MeasureSpec.UNSPECIFIED)cap=Math.min(cap,MeasureSpec.getSize(hs));
+   int cap=SheetGeometry.sheetMax(host.owner.viewportHeight(),host.maxWindowHeight(),host.owner.landscape());if(MeasureSpec.getMode(hs)!=MeasureSpec.UNSPECIFIED)cap=Math.min(cap,MeasureSpec.getSize(hs));
    int height=Math.max(1,cap);
    if(current!=null){
     if(to==null)natural(current,w,cap);

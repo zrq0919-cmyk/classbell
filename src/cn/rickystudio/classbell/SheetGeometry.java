@@ -1,6 +1,8 @@
 package cn.rickystudio.classbell;
 /** Course sheets show roughly four choices, not an ever-growing panel. All units are dp. */
 final class SheetGeometry{
+ static int sheetMax(int screen,int available,boolean landscape){return Math.max(1,Math.min(available,landscape?available:Math.max(1,(int)((long)screen*2/3))));}
+ static int sheetMin(int screen,int cap,boolean constrained){return constrained?1:Math.max(1,Math.min(cap,(screen+2)/3));}
  static int bottomFadeSpan(int viewport,int band,int content,int scrollY,int maxDepth){
   return Math.max(0,Math.min(maxDepth,Math.min(viewport-band,content-viewport-scrollY)));
  }
@@ -8,7 +10,7 @@ final class SheetGeometry{
  static int footerExtension(int viewport,int content,int room,int requested){return Math.max(0,Math.min(requested,Math.min(room,content-viewport)));}
  static int focusBelowHeader(int rowTop,int band){return Math.max(0,rowTop-band);}
 
- static final int ENTER_MS=220,STACK_MS=240,HEADER_GAP=20;
+ static final int ENTER_MS=220,STACK_MS=240,HEADER_GAP=20,EDGE_REVEAL=24;
  static final int ROW=49,GAP=7,MAX_LIST=220,CHROME=168,MIN_LIST=48;
  static final int WHEEL_CHROME=143, WHEEL_MAX=268;
  // Pixel units for window-safe placement and dp units for existing body cap.
