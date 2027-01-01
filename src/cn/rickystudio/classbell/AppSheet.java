@@ -105,10 +105,15 @@ final class AppSheet implements DialogInterface{
   footer=new LinearLayout(c){@Override protected void onMeasure(int w,int h){
    if((threeActions||backPair)&&primary!=null&&primary.getLayoutParams()!=null){
     int width=Math.round(MeasureSpec.getSize(w)/owner.getResources().getDisplayMetrics().density);
-    primary.getLayoutParams().width=owner.dp(threeActions?CapsuleGeometry.centerActionWidth(width):CapsuleGeometry.pairedActionWidth(width));
-    if(threeActions&&rightAction!=null)rightAction.getLayoutParams().width=owner.dp(primary.getVisibility()==View.GONE?CapsuleGeometry.pairedActionWidth(width):CapsuleGeometry.HEIGHT);
+    primary.getLayoutParams().width=owner.dp(CapsuleGeometry.centerActionWidth(width));
+    if(threeActions&&rightAction!=null)rightAction.getLayoutParams().width=owner.dp(primary.getVisibility()==View.GONE?CapsuleGeometry.centerActionWidth(width):CapsuleGeometry.HEIGHT);
    }
    super.onMeasure(w,h);
+  }
+  @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+   super.onLayout(changed,l,t,r,b);
+   View action=backPair?primary:threeActions&&primary.getVisibility()==View.GONE?rightAction:null;
+   if(action!=null&&action.getVisibility()==View.VISIBLE){int width=action.getMeasuredWidth(),left=CapsuleGeometry.centeredActionLeft(getWidth(),width,secondary.getRight(),owner.dp(6));action.layout(left,action.getTop(),left+width,action.getBottom());}
   }};footer.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
   secondary=cancel==null&&confirm==null?button("返回",false):cancel==null?null:button(cancel,false);
   if(secondary!=null){
@@ -117,7 +122,8 @@ final class AppSheet implements DialogInterface{
    footer.addView(secondary,new LinearLayout.LayoutParams(c.dp(CapsuleGeometry.HEIGHT),c.dp(CapsuleGeometry.HEIGHT)));
    secondary.setOnClickListener(v->dismiss());
   }
-  primary=confirm==null?null:button(confirm,DockStyle.isCommitAction(confirm));
+  primary=confirm==null?null:button(confirm,false);
+  if(primary!=null&&secondary!=null&&DockStyle.isCommitAction(confirm))((SheetActionButton)primary).enableCommitColor();
   if(primary!=null){
    boolean onlyBack=secondary==null;
    if(onlyBack){((SheetActionButton)primary).setIcon(SheetActionButton.BACK,confirm);((SheetActionButton)primary).neutralGlass(true);}
@@ -159,6 +165,7 @@ final class AppSheet implements DialogInterface{
   else{rightAction.setLabel(rightLabel);rightAction.neutralGlass(false);}
   footer.requestLayout();
  }
+ void dirty(boolean changed){if(primary instanceof SheetActionButton)((SheetActionButton)primary).setDirty(changed);}
  void error(String message){error.setText(message);error.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);}
  void setOnDismissListener(DialogInterface.OnDismissListener listener){dismissListener=listener;}
  void setOnCancelListener(DialogInterface.OnCancelListener listener){cancelListener=listener;}

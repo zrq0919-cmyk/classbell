@@ -8,5 +8,6 @@ final class CapsuleGeometry {
  static int threeActionGutter(int width){return Math.min(34,Math.max(0,(width-3*HEIGHT-12)/2));}
  static int pairedActionWidth(int content){return Math.min(150,Math.max(MIN_TOUCH,content-HEIGHT-12));}
  static int centerActionWidth(int content){return Math.min(150,Math.max(MIN_TOUCH,content-2*HEIGHT-12));}
+ static int centeredActionLeft(int content,int width,int backRight,int gap){return Math.min(content-width,Math.max(backRight+gap,(content-width)/2));}
  private CapsuleGeometry(){}
 }

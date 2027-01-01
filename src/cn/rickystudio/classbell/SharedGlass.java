@@ -80,7 +80,7 @@ final class SharedGlass extends View{
   }catch(RuntimeException|LinkageError ex){nativeDisabled=true;nativeReady=false;}
   invalidate();
  }
- void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!held&&!working)postInvalidateOnAnimation();}
+ void requestBackdrop(){dirty=true;requestSerial++;if(isAttachedToWindow()&&!windowSuspended&&!held&&!working)postInvalidateOnAnimation();}
  void setCapturePaused(boolean value){if(held==value)return;held=value;if(value){
    dirty|=working||queued||tabCapture!=null||tab.pending()||tab.weight!=1f;
    tab.reset();revision++;requestSerial++;cancelTabCapture();removeCallbacks(capture);queued=false;
@@ -110,8 +110,43 @@ final class SharedGlass extends View{
   dirty=false;invalidate();notifyMaterial();
  }
 
- @Override protected void onAttachedToWindow(){super.onAttachedToWindow();revision++;blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;}
- @Override protected void onDetachedFromWindow(){if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;revision++;tab.reset();held=false;materialListener=null;if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;source.removeOnLayoutChangeListener(changed);watch(null);cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;setNativeGlyphs(false);glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=Integer.MIN_VALUE;transparentGlyph=null;fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);super.onDetachedFromWindow();}
+ // A stopped Activity can retain attached Views. Do not keep a capture executor,
+ // stale native shader inputs, or delayed capture jobs alive against its old surface.
+ boolean windowSuspended=true;
+ void resumeWindow(){
+  if(!windowSuspended)return;
+  windowSuspended=false;revision++;requestSerial++;
+  blurWorker=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"ClassBellGlassBlur");t.setDaemon(true);return t;});
+  dirty=true;prior=null;postInvalidateOnAnimation();
+ }
+ void suspendWindow(){
+  if(windowSuspended)return;
+  windowSuspended=true;revision++;requestSerial++;tab.reset();
+  cancelTabCapture();removeCallbacks(capture);queued=false;dirty=true;prior=null;
+  if(blurWorker!=null){blurWorker.shutdownNow();blurWorker=null;}working=false;
+  // Cancelled workers are checked by executor identity before publication.
+  // Drop shader ownership; never recycle a bitmap still referenced by HWUI.
+  nativeReady=false;paint.setShader(null);lensPaint.setShader(null);
+  shader=null;sharpInput=hazeInput=null;materialGeometry=null;soft=haze=null;
+  materialNight=night;materialPad=0;setNativeGlyphs(false);
+  glyphAtlas=null;glyphShader=null;glyphKey=0;glyphFailedKey=Integer.MIN_VALUE;transparentGlyph=null;
+  fallbackEdgeTexture=null;fallbackEdgeW=-1;fallbackEdgeBase.setShader(null);
+ }
+ @Override protected void onAttachedToWindow(){
+  super.onAttachedToWindow();attachedAt=SystemClock.uptimeMillis();observer=getViewTreeObserver();observer.addOnPreDrawListener(pre);observer.addOnScrollChangedListener(scroll);
+  source.addOnLayoutChangeListener(changed);if(source.getChildCount()>0)watch(source.getChildAt(0));dirty=true;prior=null;
+  if(getWindowVisibility()==VISIBLE)resumeWindow();
+ }
+ @Override protected void onWindowVisibilityChanged(int visibility){
+  super.onWindowVisibilityChanged(visibility);
+  if(!isAttachedToWindow())return;
+  if(visibility==VISIBLE)resumeWindow();else suspendWindow();
+ }
+ @Override protected void onDetachedFromWindow(){
+  if(observer!=null&&observer.isAlive()){observer.removeOnPreDrawListener(pre);observer.removeOnScrollChangedListener(scroll);}observer=null;
+  suspendWindow();held=false;materialListener=null;source.removeOnLayoutChangeListener(changed);watch(null);
+  super.onDetachedFromWindow();
+ }
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){if(w!=ow||h!=oh)revision++;requestBackdrop();}
  // UI-only scratch. Never publish these arrays to the blur worker or retain them as prior.
  final int[] location=new int[2],probe=new int[13];
@@ -122,7 +157,7 @@ final class SharedGlass extends View{
   probe[6]=source.getWidth();probe[7]=source.getHeight();probe[8]=body.getWidth();probe[9]=body.getHeight();
   probe[10]=getWidth();probe[11]=getHeight();probe[12]=source.getScrollY();return probe;
  }
- boolean stable(){return isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
+ boolean stable(){return !windowSuspended&&isAttachedToWindow()&&left!=null&&right!=null&&getWidth()>getHeight()&&getHeight()>0&&left.getWidth()>0&&right.getWidth()>0&&source.getWidth()>0&&source.getChildCount()>0;}
  void inspect(){
   if(held||!stable())return;
   View body=source.getChildAt(0);if(!body.isLaidOut()||body.isLayoutRequested()||body!=currentBody||!tab.canSample(body.getAlpha()))return;

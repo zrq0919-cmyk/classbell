@@ -534,6 +534,7 @@ public final class Main extends Activity {
   TonePreview audition=new TonePreview(this,null);
   final String[] auditionError={""};
   wheel.setOnChange(i->{
+   dialog.dirty(i>=0&&i<keys.size()&&!current.equals(keys.get(i)));
    if(!auditionError[0].isEmpty()){auditionError[0]="";dialog.error("");}
    if(i>=0&&i<keys.size())audition.schedule(keys.get(i),()->dialog.isShowing()&&wheel.isShown()&&wheel.hasWindowFocus(),
     error->{String message=error==null?"":error;if(!auditionError[0].equals(message)){auditionError[0]=message;dialog.error(message);}});
@@ -550,7 +551,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.15";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.16";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -618,6 +619,7 @@ public final class Main extends Activity {
  void chooseNumber(String name,int value,int min,int max,Pick selected){
   WheelPicker picker=wheel(numbers(min,max,false,""),Math.max(0,Math.min(max-min,value-min)),name);
   AppSheet dialog=new AppSheet(this,name,picker,"取消","确定",false,true);
+  picker.setOnChange(i->dialog.dirty(i+min!=value));
   dialog.primary.setOnClickListener(v->{int i=picker.finishSelection();if(i<0)return;selected.value(i+min);dialog.dismiss();});dialog.show();
  }
  void chooseTime(String name,int value,Pick selected){chooseHourMinute(name,value,false,true,selected);}
@@ -628,6 +630,7 @@ public final class Main extends Activity {
   WheelPicker minutes=wheel(numbers(0,59,true,duration?" 分钟":""),Math.floorMod(value,60),duration?"时长分钟":"分钟");
   columns.addView(hours,new LinearLayout.LayoutParams(0,-1,1));TextView divider=simple(duration?" ":":",26,fg);divider.setGravity(Gravity.CENTER);columns.addView(divider,new LinearLayout.LayoutParams(dp(16),-1));columns.addView(minutes,new LinearLayout.LayoutParams(0,-1,1));
   AppSheet dialog=new AppSheet(this,name,columns,"取消","确定",false,true);
+  WheelPicker.OnChange updateDirty=i->{int draft=hours.getSelectedIndex()*60+minutes.getSelectedIndex();dialog.dirty((allowZero||draft!=0)&&draft!=value);};hours.setOnChange(updateDirty);minutes.setOnChange(updateDirty);
   dialog.primary.setOnClickListener(v->{int h=hours.finishSelection(),m=minutes.finishSelection();if(h<0||m<0)return;int chosen=h*60+m;if(!allowZero&&chosen==0){dialog.error("上课时长须大于 0 分钟");return;}selected.value(chosen);dialog.dismiss();});dialog.show();
  }
  @Override public void onBackPressed(){if(themeTransition!=null&&themeTransition.active){themeTransition.finishNow(true);return;}if(tabLayer!=null)cancelTabFade();if(directorySheet!=null&&directorySheet.isShowing())directorySheet.dismiss();else super.onBackPressed();}
@@ -658,6 +661,7 @@ public final class Main extends Activity {
   if(id!=null){Button archive=sheet.threeActionFooter("移除课程",SheetActionButton.MINUS,false,false);
    archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的上课时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}try{latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();changed.run();}catch(RuntimeException ex){confirm.error("无法保存，原记录未修改");}});confirm.show();});
   }
+  final String original=input.getText().toString().trim();input.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){String value=s.toString().trim();sheet.dirty(!value.isEmpty()&&!value.equals(original));}public void afterTextChanged(android.text.Editable s){}});
   sheet.primary.setOnClickListener(v->{try{SubjectModel latest=SubjectStore.read(this);if(id==null)latest.add(input.getText().toString());else latest.rename(id,input.getText().toString());SubjectStore.save(this,latest);sheet.dismiss();changed.run();}catch(RuntimeException e){sheet.error(e.getMessage()==null?"无法保存":e.getMessage());}});sheet.show();
  }
  void selectLesson(int slot){
@@ -670,6 +674,7 @@ public final class Main extends Activity {
   java.util.Map<String,String> choices=new java.util.LinkedHashMap<>();choices.put(SubjectModel.NONE,"未选课");choices.putAll(subjects.active());String current=subjects.slots(slot+1)[slot];
   java.util.List<String> ids=new java.util.ArrayList<>(choices.keySet());WheelPicker picker=wheel(new java.util.ArrayList<>(choices.values()),Math.max(0,ids.indexOf(current)),"选择课程");
   AppSheet sheet=new AppSheet(this,"选课",picker,"取消","确定",false,true);
+  picker.setOnChange(i->sheet.dirty(i>=0&&i<ids.size()&&!current.equals(ids.get(i))));
   sheet.primary.setOnClickListener(v->{try{int index=picker.finishSelection();if(index<0||index>=ids.size())return;subjects.assign(slot,ids.get(index));done.run();sheet.dismiss();}catch(RuntimeException ex){String why=ex.getMessage();sheet.error("日期已变化，请重新打开选课".equals(why)||"选课模式已变化，请重新打开选课".equals(why)?why:"无法保存，原记录未修改");}});
   sheet.show();
  }
@@ -699,7 +704,7 @@ public final class Main extends Activity {
      int block=Schedule.block(preview[idx]);if(block!=previousBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(previousBlock<0?0:18);lp.bottomMargin=dp(6);list.addView(heading,lp);previousBlock=block;}
      LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBaselineAligned(true);row.setPadding(0,dp(9),0,dp(9));list.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView name=lessonLabel(idx/2+1,16);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(previewTimeRange(preview[idx],preview[idx+1]),new LinearLayout.LayoutParams(-2,-2));if(idx+2<preview.length){View sep=new View(this);sep.setBackgroundColor(separator);list.addView(sep,new LinearLayout.LayoutParams(-1,1));}}
     if(different){TextView note=simple("应用后会替换当前课表。",14,muted);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(13);list.addView(note,np);}
-    AppSheet confirm=new AppSheet(this,"课表预览",list,"返回修改","应用课表");confirm.primary.setOnClickListener(x->{
+    AppSheet confirm=new AppSheet(this,"课表预览",list,"返回修改","应用课表");confirm.dirty(different||l!=prefs.getInt("genLesson",old[1]-old[0])||r!=prefs.getInt("genRest",defaultRest));confirm.primary.setOnClickListener(x->{
       SubjectModel model=SubjectStore.readSafely(this);if(model==null){confirm.error("课程目录不可读，未替换课表");return;}model.remap(old,preview);
       SharedPreferences.Editor save=Daily.p(this).edit().putString("plan",Schedule.serialize(preview)).putInt("genLesson",l).putInt("genRest",r).remove("scheduled").remove("lastRing").remove("hiddenEdge");try{SubjectStore.stage(this,save,model);UsageStats.stage(this,save,Daily.enabled(this),preview,model);if(!save.commit()){confirm.error("保存未完成");return;}}catch(RuntimeException ex){confirm.error("课程目录校验失败，原课表未修改");return;}
       Daily.sync(this,0);confirm.dismiss();input.dismiss();layout();
@@ -719,8 +724,9 @@ public final class Main extends Activity {
  }
  void editPlan(int selectedLesson){
   SubjectModel assignments=SubjectStore.readSafely(this);if(assignments==null){sheetInfo("每日课表","暂时无法读取课程目录，未修改原课表。","关闭");return;}java.util.ArrayList<Integer> draft=new java.util.ArrayList<>();for(int m:Daily.plan(this))draft.add(m);
-  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};final boolean[] removeWasAvailable={draft.size()>2};
+  LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};final boolean[] removeWasAvailable={draft.size()>2};final java.util.ArrayList<Integer> originalDraft=new java.util.ArrayList<>(draft);final String[] originalSlots=assignments.slots(draft.size()/2);
   Runnable update=new Runnable(){public void run(){
+   dialog.dirty(!originalDraft.equals(draft)||!java.util.Arrays.equals(originalSlots,assignments.slots(draft.size()/2)));
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
    for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=lessonLabel(k/2+1,16);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
     LinearLayout row=new LinearLayout(Main.this);row.setGravity(Gravity.CENTER_VERTICAL);
@@ -775,6 +781,7 @@ public final class Main extends Activity {
   int[] styles={ProbeTemplate.NO_ACTION,ProbeTemplate.WITH_ACTION};
   WheelPicker picker=wheel(java.util.Arrays.asList(ProbeTemplate.label(styles[0]),ProbeTemplate.label(styles[1])),0,"胶囊样式");
   AppSheet choose=new AppSheet(this,"胶囊样式对比",picker,"取消","确定",false,true);
+  picker.setOnChange(i->choose.dirty(i!=0));
   choose.primary.setOnClickListener(v->{int i=picker.finishSelection();if(i<0)return;choose.dismiss();if(Daily.mode(this)!=ReminderMode.STOPPED)return;testing=true;Cue.start(this,styles[i]);layout();});
   choose.show();
  }
