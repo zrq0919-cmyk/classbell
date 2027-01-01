@@ -618,14 +618,14 @@ public final class Main extends Activity {
  }
  void selectLesson(int slot){
   SubjectModel model=SubjectStore.readSafely(this);int count=Daily.plan(this).length/2;
-  if(model==null){sheetInfo("选择课程","课程目录不可读，原记录已保留。","关闭");return;}
+  if(model==null){sheetInfo("选课","课程目录不可读，原记录已保留。","关闭");return;}
   if(slot<0||slot>=count)return;
   pickSubject(model,slot,()->{SubjectStore.save(this,model);layout();});
  }
  void pickSubject(SubjectModel subjects,int slot,Runnable done){
   java.util.Map<String,String> choices=new java.util.LinkedHashMap<>();choices.put(SubjectModel.NONE,"未选课");choices.putAll(subjects.active());String current=subjects.slots(slot+1)[slot];
   java.util.List<String> ids=new java.util.ArrayList<>(choices.keySet());WheelPicker picker=wheel(new java.util.ArrayList<>(choices.values()),Math.max(0,ids.indexOf(current)),"选择课程");
-  AppSheet sheet=new AppSheet(this,"选择课程",picker,"取消","确定",false,true);
+  AppSheet sheet=new AppSheet(this,"选课",picker,"取消","确定",false,true);
   sheet.primary.setOnClickListener(v->{try{int index=picker.finishSelection();if(index<0||index>=ids.size())return;subjects.assign(slot,ids.get(index));done.run();sheet.dismiss();}catch(RuntimeException ex){String why=ex.getMessage();sheet.error("日期已变化，请重新打开选课".equals(why)||"选课模式已变化，请重新打开选课".equals(why)?why:"无法保存，原记录未修改");}});
   sheet.show();
  }
