@@ -11,7 +11,21 @@ sheet=Path("src/cn/rickystudio/classbell/SheetGlass.java").read_text(encoding="u
 entry="half4 main(float2 p){return dockMaterial(p);}"
 assert 'full.indexOf("bool globalLens()")' in sheet and entry in sheet
 assert "half4 rest=dockMaterial(p);" in program and "if(single>0.5||" in program
-buttons=skia.RuntimeEffect.MakeForShader(program[:program.index("bool globalLens()")]+entry)
+# Execute the shipping source specialization rather than reimplement it in Python.
+import subprocess
+folder=Path("out/action-source")
+folder.mkdir(parents=True,exist_ok=True)
+method=sheet[sheet.index("  static String actionSource("):sheet.index("  static synchronized java.util.List<Runnable> finishPending")]
+fixture=folder/"ActionSource.java"
+fixture.write_text("""class ActionSource {
+ public static void main(String[] args)throws Exception{
+  String full=java.nio.file.Files.readString(java.nio.file.Path.of(args[0]));
+  System.out.print(actionSource(full,full.indexOf("bool globalLens()")));
+ }
+"""+method+"}",encoding="utf8")
+actual=subprocess.check_output(["java","-Dfile.encoding=UTF-8",str(fixture),"res/raw/prism_split.agsl"]).decode("utf8")
+assert "bool globalLens()" not in actual and "tabWeight<1.0" not in actual
+buttons=skia.RuntimeEffect.MakeForShader(actual)
 old=skia.RuntimeEffect.MakeForShader(Path(sys.argv[2]).read_text(encoding="utf8")) if len(sys.argv)>2 else None
 def render(w,h,d,night,active,circle=False,shader=effect,timer=False):
     panel=(36,36,40) if night else (255,255,255)

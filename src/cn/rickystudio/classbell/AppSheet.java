@@ -273,6 +273,8 @@ final class AppSheet implements DialogInterface{
   }
   void clipShape(){
    float height=to==null?Math.min(getHeight(),current==null?0:current.panel.getMeasuredHeight()):Math.min(getHeight(),SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
+   // Background and child clip share the same contour, including fractional slide heights.
+   if(!shape.isEmpty()&&bounds.top==getHeight()-height&&bounds.right==getWidth()&&bounds.bottom==getHeight())return;
    bounds.set(0,getHeight()-height,getWidth(),getHeight());shape.rewind();shape.addRoundRect(bounds,radii,Path.Direction.CW);
   }
   @Override protected void onDraw(Canvas c){super.onDraw(c);clipShape();fill.setColor(host.owner.cardColor);c.drawPath(shape,fill);}

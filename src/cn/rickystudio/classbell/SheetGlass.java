@@ -85,8 +85,17 @@ final class SheetGlass extends Drawable {
     // immediately for both. Do not link the unreachable moving dock lens
     // into every rounded clip / sheet transition on the render thread.
     int lens=full.indexOf("bool globalLens()");
-    program=lens>0?full.substring(0,lens)+"half4 main(float2 p){return dockMaterial(p);}":full;
+    program=actionSource(full,lens);
    }return program;
+  }
+  // A single shell has no tab crossfade, second shell or contrast adjustment.
+  // Keep the original uniforms and bindings for compatibility with the full entry.
+  static String actionSource(String full,int lens){
+   if(lens<=0)return full;
+   String material=full.substring(0,lens)
+      .replace("single<0.5","false").replace("single>0.5","true")
+      .replace("tabWeight<1.0","false").replace("abs(contrast)>0.0","false");
+   return material+"half4 main(float2 p){return dockMaterial(p);}";
   }
   static synchronized java.util.List<Runnable> finishPending(String key){return pending.remove(key);}
   static synchronized void prepareAsync(SheetGlass d,Runnable ready){
