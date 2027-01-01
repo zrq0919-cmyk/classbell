@@ -4,17 +4,29 @@ public final class SettingsSwitchTest{
  static int n;static void check(boolean ok,String why){n++;if(!ok)throw new AssertionError(why);}
  static String read(String name)throws Exception{return new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/"+name+".java")),java.nio.charset.StandardCharsets.UTF_8);}
  public static void main(String[]args)throws Exception{
-  check(SwitchGeometry.TRACK_H==32&&SwitchGeometry.TRACK_W==52&&SwitchGeometry.THUMB_H==24&&SwitchGeometry.THUMB_W==24&&SwitchGeometry.TRAVEL==20,"flatter shared iOS dimensions");
+  check(SwitchGeometry.TRACK_H==24&&SwitchGeometry.TRACK_W==54&&SwitchGeometry.THUMB_H==20&&SwitchGeometry.THUMB_W==32&&SwitchGeometry.INSET==2&&SwitchGeometry.TRAVEL==18&&SwitchGeometry.ON_COLOR==0xff34c759,"flatter reference green switch dimensions");
   check(SwitchGeometry.THUMB_H+2*SwitchGeometry.INSET==SwitchGeometry.TRACK_H,"thumb fits inside track");
-  check(SwitchGeometry.thumbWidth(0,0)==24&&SwitchGeometry.thumbHeight(1,0)==24&&SwitchGeometry.thumbWidth(.5f,0)==34&&SwitchGeometry.thumbHeight(.5f,0)==22,"round resting thumb and native intermediate compression");
+  check(SwitchGeometry.thumbWidth(0,0)==32&&SwitchGeometry.thumbHeight(1,0)==20&&SwitchGeometry.thumbWidth(.5f,0)==42&&SwitchGeometry.thumbHeight(.5f,0)==18,"horizontal capsule and native intermediate compression");
   check(SwitchGeometry.thumbWidth(0,1)==40&&SwitchGeometry.thumbWidth(.5f,1)==50&&SwitchGeometry.thumbHeight(.5f,1)==38,"exact lifted lens dimensions");
   check(!SwitchGeometry.optical(true,0)&&!SwitchGeometry.optical(false,1)&&SwitchGeometry.optical(true,.1f),"zero resting / reduced-motion shader");
   check(SwitchGeometry.TOGGLE_MS==220&&SwitchGeometry.PRESS_MS==100&&SwitchGeometry.TAP_LIFT_MS==120&&SwitchGeometry.MOTION_MS==220&&SwitchGeometry.travel(0)==0&&SwitchGeometry.travel(1)==1,"source motion duration and endpoints");
   for(int i=0;i<=300;i++)for(int j=0;j<=150;j++){
    float p=i/300f,l=j/150f,w=SwitchGeometry.thumbWidth(p,l),h=SwitchGeometry.thumbHeight(p,l);
    float x=30+(SwitchGeometry.travel(p)-.5f)*SwitchGeometry.TRAVEL;
-   float clamped=Math.max(w/2+1,Math.min(60-w/2-1,x));
-   check(w>=24&&w<=50.001f&&h>=21.99f&&h<=40.001f&&clamped-w/2>=.999f&&clamped+w/2<=59.001f,"local transient lens never extends beyond safe touch bounds");
+   float restingWidth=SwitchGeometry.thumbWidth(p,0),rest=SwitchGeometry.restingCenter(x,3,54,restingWidth,2);
+   float mirrored=SwitchGeometry.restingCenter(60-x,3,54,restingWidth,2);
+   check(rest-restingWidth/2>=4.999f&&rest+restingWidth/2<=55.001f&&Math.abs(rest+mirrored-60)<.001f,"white pill inside track under both directions and spring overshoot");
+   float clamped=SwitchGeometry.liftedCenter(x,3,54,w,2,60,l);
+   check(SwitchGeometry.liftedCenter(x,3,54,restingWidth,2,60,0)==rest,"lifted lens settles continuously onto native track");
+   check(w>=32&&w<=50.001f&&h>=17.99f&&h<=40.001f&&clamped-w/2>=.999f&&clamped+w/2<=59.001f,"local transient lens never extends beyond safe touch bounds");
+  }
+  for(float d:new float[]{.75f,1,1.25f,1.5f,2,2.625f,3,3.5f,4}){
+   float left=(Math.round(60*d)-54*d)/2f;
+   for(int sign:new int[]{-1,1}){
+    float x=left+27*d+sign*9*d;float w=SwitchGeometry.thumbWidth(sign<0?0:1,0)*d;
+    float center=SwitchGeometry.restingCenter(x,left,54*d,w,2*d);
+    check(Math.abs((sign<0?center-w/2-left:left+54*d-center-w/2)-2*d)<.001f,"physical resting inset at every density and layout direction");
+   }
   }
   check(SwitchGeometry.travel(.6f)>1f&&SwitchGeometry.press(0)==0&&SwitchGeometry.press(1)==1,"spring overshoot, independent smooth lift");
   boolean state=false;int pulses=0;boolean[] actions={true,true,false,false,true,false};

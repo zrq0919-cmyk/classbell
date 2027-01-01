@@ -9,7 +9,7 @@ import android.widget.CompoundButton;
 /** Native accessible checkable control with a custom iOS-like track, a real draggable thumb and no write during drag. */
 final class RefreshSwitch extends CompoundButton{
  final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);final boolean night;
- final SwitchLens lens=new SwitchLens();final int off,on=DockStyle.ACCENT,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0),warmLens=SwitchLens::prepareAsync;
+ final SwitchLens lens=new SwitchLens();final int off,on=SwitchGeometry.ON_COLOR,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0),warmLens=SwitchLens::prepareAsync;
  boolean initialized,dragging;float progress,downX,downY,initial;ValueAnimator motion;
  RefreshSwitch(Context context,boolean night,boolean checked){
   super(context);this.night=night;off=night?0xff56565e:0xffceced3;card=night?0xff242428:0xffffffff;
@@ -52,21 +52,23 @@ final class RefreshSwitch extends CompoundButton{
   anim.start();
  }
  @Override protected void onDraw(Canvas c){
-  float w=dp(SwitchGeometry.TRACK_W),h=dp(SwitchGeometry.TRACK_H),x=(getWidth()-w)/2f,y=(getHeight()-h)/2f,r=h/2;
-  int kw=dp(SwitchGeometry.THUMB_W),kh=dp(SwitchGeometry.THUMB_H),travel=Math.max(1,(int)w-2*dp(SwitchGeometry.INSET)-kw);
+  float density=getResources().getDisplayMetrics().density;
+  float w=SwitchGeometry.TRACK_W*density,h=SwitchGeometry.TRACK_H*density,x=(getWidth()-w)/2f,y=(getHeight()-h)/2f,r=h/2;
+  float travel=SwitchGeometry.TRAVEL*density;
   brush.setShader(null);brush.setColor(Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress)));
   if(!isEnabled())brush.setAlpha(115);c.drawRoundRect(x,y,x+w,y+h,r,r,brush);
   float center=x+w/2f+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?.5f-position:position-.5f)*travel,cy=y+h/2f;
   float lift=ValueAnimator.areAnimatorsEnabled()?glassLift:0;
   boolean active=lens.owns()&&SwitchGeometry.optical(ValueAnimator.areAnimatorsEnabled(),lift);if(!active)lift=0;
-  float lw=dp(SwitchGeometry.thumbWidth(progress,lift)),lh=dp(SwitchGeometry.thumbHeight(progress,lift));
+  float lw=SwitchGeometry.thumbWidth(progress,lift)*density,lh=SwitchGeometry.thumbHeight(progress,lift)*density;
   if(active){
    // The raised thumb can cover the track ends, but Canvas stays inside the 60x48dp touch area.
-   float cx=Math.max(lw/2+1,Math.min(getWidth()-lw/2-1,center));
+   float cx=SwitchGeometry.liftedCenter(center,x,w,lw,SwitchGeometry.INSET*density,getWidth(),lift);
    int track=Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress));
    lens.draw(c,cx,cy,lw,lh,x+w/2,cy,w,h,card,track,getResources().getDisplayMetrics().density,lift);return;
   }
-  // No optical material at rest. The white circle may briefly squash only while the position settles.
+  // No optical material at rest. The white capsule briefly squashes only while the position settles.
+  center=SwitchGeometry.restingCenter(center,x,w,lw,SwitchGeometry.INSET*density);
   brush.setColor(0x18000000);c.drawRoundRect(center-lw/2,cy-lh/2+dp(.6f),center+lw/2,cy+lh/2+dp(.6f),lh/2,lh/2,brush);
   brush.setColor(isEnabled()?Color.WHITE:0xffeeeeee);c.drawRoundRect(center-lw/2,cy-lh/2,center+lw/2,cy+lh/2,lh/2,lh/2,brush);
  }
@@ -80,7 +82,7 @@ final class RefreshSwitch extends CompoundButton{
     if(!isPressed())return true;
     float dx=e.getX()-downX,dy=e.getY()-downY;int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
     if(!dragging&&Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy)){dragging=true;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);}
-    if(dragging){progress=Math.max(0f,Math.min(1f,initial+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-dx:dx)/Math.max(1,dp(SwitchGeometry.TRAVEL))));position=progress;invalidate();}
+    if(dragging){progress=Math.max(0f,Math.min(1f,initial+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-dx:dx)/Math.max(1,SwitchGeometry.TRAVEL*getResources().getDisplayMetrics().density)));position=progress;invalidate();}
     return true;
    case MotionEvent.ACTION_UP:
     if(!isPressed())return true;setPressed(false);

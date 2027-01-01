@@ -8,7 +8,7 @@ public final class DailyRefreshUiTest{
   c(main.contains("section(\"课程\",null,null);card();infoRow(\"排课\"")&&main.contains("section(\"课铃\",null,null)")&&main.contains("new AppSheet(this,\"排课\",form"),"brief UI labels");
   c(main.contains("refreshSwitchRow();timetableDay=java.time.LocalDate.now()")&&main.contains("DailyRefresh.enabled(this)")&&main.contains("DailyRefresh.setEnabled(this,checked)"),"real switch storage");
   c(sw.contains("extends CompoundButton")&&sw.contains("getAccessibilityClassName")&&sw.contains("setCheckable(true)")&&sw.contains("setChecked(isChecked())")&&sw.contains("dp(60)")&&sw.contains("dp(48)"),"accessibility and hit area");
-  c(sw.contains("DockStyle.ACCENT")&&sw.contains("0xffceced3")&&sw.contains("0xff56565e")&&sw.contains("areAnimatorsEnabled()"),"blue/gray and reduced motion");
+  c(sw.contains("SwitchGeometry.ON_COLOR")&&!sw.contains("DockStyle.ACCENT")&&sw.contains("0xffceced3")&&sw.contains("0xff56565e")&&sw.contains("areAnimatorsEnabled()"),"independent green/gray and reduced motion");
   c(sw.contains("Math.abs(dx)>Math.abs(dy)")&&sw.contains("initial+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-dx:dx)/")&&sw.contains("if((progress>=.5f)!=isChecked()){performClick();}")&&sw.contains("ACTION_CANCEL"),"drag only commits at release");
   c(main.contains("openSheets.isEmpty()")&&main.contains("timetableDay.equals(java.time.LocalDate.now())")&&main.contains("refreshVisibleDay();tick("),"deferred sheet-safe day refresh");
   c(daily.split("DailyRefresh.ensure\\(c\\)",-1).length==5,"all daily state/sync entries ensure date");
