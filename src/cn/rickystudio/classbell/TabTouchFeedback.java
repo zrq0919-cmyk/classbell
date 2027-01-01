@@ -6,7 +6,7 @@ import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 
-/** User entry-point haptic. Do not override disabled system touch feedback.
+/** User drag-crossing haptic. Do not override disabled system touch feedback.
  * One system pulse, or when Android declines it, a supported touch vibration. */
 final class TabTouchFeedback{
  static void pulse(View owner,int before,int requested,boolean drag){
@@ -16,8 +16,8 @@ final class TabTouchFeedback{
   try{enabled=Settings.System.getInt(c.getContentResolver(),Settings.System.HAPTIC_FEEDBACK_ENABLED,1)!=0;}
   catch(RuntimeException ex){return;}
   if(!TabFeedback.accepted(before,requested,drag,owner.isHapticFeedbackEnabled(),enabled))return;
-  // VIRTUAL_KEY is the standard button feel and is supported on devices
-  // where CONTEXT_CLICK is optional/unmapped. It runs before layout/commit.
+  // VIRTUAL_KEY gives a light crossing tick and is supported on devices
+  // where CONTEXT_CLICK is optional/unmapped. No commit-time pulse.
   if(owner.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY))return;
   try{
    Vibrator v;

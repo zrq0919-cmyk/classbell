@@ -11,13 +11,14 @@ import android.util.LruCache;
 final class SheetGlass extends Drawable {
  final Context context;final boolean night,primary;final int fill,panel;
  final float density;
- final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG);
- final Path silhouette=new Path();final RectF rect=new RectF();
+ final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG),primaryGlint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Path silhouette=new Path(),primaryRidge=new Path();final RectF rect=new RectF();
  boolean enabled=true;int alpha=255;String materialKey;
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel){
   context=c.getApplicationContext();this.night=night;this.primary=primary;this.fill=fill;this.panel=panel;
   density=c.getResources().getDisplayMetrics().density;
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(1.5f*density);
+  primaryGlint.setStyle(Paint.Style.STROKE);primaryGlint.setStrokeWidth(1.6f*density);
  }
  @Override protected void onBoundsChange(Rect b){
   rect.set(0,0,b.width(),b.height());materialKey=b.width()+":"+b.height()+":"+density+":"+night+":"+primary+":"+fill+":"+panel;silhouette.rewind();DockSilhouette.add(silhouette,0,0,b.width(),b.height(),1,1,false);
@@ -27,6 +28,16 @@ final class SheetGlass extends Drawable {
   int glint=night?0x32ffffff:0xa0ffffff,end=night?0x20000000:0x40000000;
   if(primary)glint=night?0x20ffffff:0x48ffffff;
   rim.setShader(new LinearGradient(0,0,0,h,new int[]{glint,end,glint},null,Shader.TileMode.CLAMP));
+  primaryRidge.rewind();
+  if(primary){
+   float inset=1.68f*density;
+   if(b.width()>inset*2&&h>inset*2){
+    DockSilhouette.add(primaryRidge,inset,inset,b.width()-2*inset,h-2*inset,1,1,false);
+    int bright=night?0x6bffffff:0x94ffffff;
+    float reach=Math.min(.45f,6*density/h);
+    primaryGlint.setShader(new LinearGradient(0,0,0,h,new int[]{bright,0x00ffffff,0x00ffffff,bright},new float[]{0,reach,1-reach,1},Shader.TileMode.CLAMP));
+   }
+  }
  }
  static int blend(int a,int b,float k){return Color.rgb(Math.round(Color.red(a)*(1-k)+Color.red(b)*k),Math.round(Color.green(a)*(1-k)+Color.green(b)*k),Math.round(Color.blue(a)*(1-k)+Color.blue(b)*k));}
  @Override public void draw(Canvas canvas){
@@ -37,7 +48,9 @@ final class SheetGlass extends Drawable {
   if(!drawn){
    paint.setAlpha(a);canvas.drawPath(silhouette,paint);
    int clip=canvas.save();canvas.clipPath(silhouette);
-   rim.setAlpha(a);canvas.drawPath(silhouette,rim);canvas.restoreToCount(clip);
+   rim.setAlpha(a);canvas.drawPath(silhouette,rim);
+   if(primary&&!primaryRidge.isEmpty()){primaryGlint.setAlpha(a);canvas.drawPath(primaryRidge,primaryGlint);}
+   canvas.restoreToCount(clip);
   }
   canvas.restoreToCount(save);
  }
@@ -47,7 +60,7 @@ final class SheetGlass extends Drawable {
   if(next==enabled)return false;enabled=next;invalidateSelf();return true;
  }
  @Override public void setAlpha(int a){alpha=a;invalidateSelf();}
- @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);rim.setColorFilter(f);invalidateSelf();}
+ @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);rim.setColorFilter(f);primaryGlint.setColorFilter(f);invalidateSelf();}
  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 
  // API isolation: the fallback never resolves or creates a RuntimeShader.

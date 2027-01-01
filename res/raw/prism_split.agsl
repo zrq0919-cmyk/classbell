@@ -125,6 +125,16 @@ half4 dockMaterial(float2 p) {
     float shiftedShine=min((rim+0.34)*facing*lightBand,1.0);
     shine=mix(shine,shiftedShine,smoothstep(0.62,0.96,facing));
   }
+  if(single>0.5&&tint.a>0.99){
+    // Primary sheet actions only: a broader reflection inside the original
+    // edge, leaving the first 0.80dp of the contour exactly as before.
+    float distanceDp=inset/density;
+    float ridge=distanceDp-1.68;
+    float ridgeBand=(1.0-smoothstep(0.32,ridge<0.0?0.87:1.55,abs(ridge)))
+      *smoothstep(0.80,1.18,distanceDp);
+    float brighter=(hairline>0.0?0.58:0.42)*facing*ridgeBand;
+    shine=max(shine,brighter);
+  }
   glass+=(float3(coverage)-glass)*shine;
   // Light: one quiet, continuous edge (not a second drawn outline).
   // The extra ink is confined to the existing narrow edge after its glint.

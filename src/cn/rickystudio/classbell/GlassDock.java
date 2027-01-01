@@ -203,9 +203,7 @@ final class GlassDock extends FrameLayout{
   if(surface.getScaleX()>.96f)surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(45).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();else reboundShell(token);
  }
  void tapShell(){if(!ValueAnimator.areAnimatorsEnabled())return;final int token=++shellEpoch;surface.animate().cancel();surface.animate().setUpdateListener(a->invalidateShadow()).scaleX(DockMotion.SHELL_PRESS_X).scaleY(DockMotion.SHELL_PRESS_Y).setDuration(DockMotion.PRESS_MS).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->reboundShell(token)).start();}
- void selectTab(int next){selectTab(next,false);}
- void selectTab(int next,boolean drag){
-  TabTouchFeedback.pulse(this,selected,next,drag);
+ void selectTab(int next){
   if(next==selected){travel(next);return;}
   selectIndex(next);action.select(next);
  }
@@ -222,7 +220,12 @@ final class GlassDock extends FrameLayout{
    float slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();if(count>1&&!dragging&&Math.abs(e.getX()-downX)>slop)dragging=true;
    if(dragging){double requested=(e.getX()-dp(ImmersiveGeometry.INSET)-lensWidth/2f)/cellPitch;
     double target=DragLensMotion.position(requested,count-1);lensMotion.slide(target);
-    activeTarget=DragLensMotion.nearest(target,count-1);showDragPreview(activeTarget);
+    int crossed=DragLensMotion.nearest(target,count-1);
+    // Each discrete crossed cell, including multiple cells in a sampled MOVE.
+    // The previous target is the touch-down cell, not the committed page.
+    int step=Integer.compare(crossed,activeTarget);
+    for(int i=activeTarget;i!=crossed;i+=step)TabTouchFeedback.pulse(this,i,i+step,true);
+    activeTarget=crossed;showDragPreview(activeTarget);
     if(!ValueAnimator.areAnimatorsEnabled()){lensMotion.position.jump(target);applyLensPose();}else scheduleLens();
    }
    return true;
@@ -234,8 +237,8 @@ final class GlassDock extends FrameLayout{
     if(dragging)next=DragLensMotion.fling(lensMotion.position.target,lensVelocity.getXVelocity()/Math.max(1,cellPitch),activeTarget,count-1);
     lensVelocity.recycle();lensVelocity=null;
    }
-   boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);boolean dragged=dragging;dragging=false;releaseCell();performClick();
-   finishLens(inside?next:selected>=0?selected:previous);if(inside)selectTab(next,dragged);else travel(selected);return true;
+   boolean inside=e.getY()>=-dp(16)&&e.getY()<=getHeight()+dp(16)&&e.getX()>=-dp(12)&&e.getX()<=getWidth()+dp(12);dragging=false;releaseCell();performClick();
+   finishLens(inside?next:selected>=0?selected:previous);if(inside)selectTab(next);else travel(selected);return true;
   }return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}

@@ -1,9 +1,9 @@
 package cn.rickystudio.classbell;
 
-/** A single accepted tap or changed drag release, never a preview frame. */
+/** A single actual drag crossing, never direct taps or release/cancel. */
 final class TabFeedback {
  static boolean accepted(int before,int requested,boolean drag,boolean viewEnabled,boolean systemEnabled){
-  return viewEnabled&&systemEnabled&&requested>=0&&(!drag||before!=requested);
+  return viewEnabled&&systemEnabled&&drag&&before>=0&&requested>=0&&before!=requested;
  }
  private TabFeedback(){}
 }

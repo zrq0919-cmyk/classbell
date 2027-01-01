@@ -10,6 +10,7 @@ body=body.replace('@Override ','').replace('android.view.MotionEvent','MotionEve
 header="""package cn.rickystudio.classbell;
 class Motion extends DragLensPlatform {
  int count=3,selected=0,previous=0,activeTarget,pressedCell=-1,previewIndex=-1,commits,committed=-1,visual,updates,pulses;
+ final java.util.List<Integer> crossings=new java.util.ArrayList<>();
  float lensAmount,cellPitch=69,lensWidth=76,downX,downY;
  boolean touching,dragging,lensFramePosted;long lensFrameAt;
  final DragLensMotion lensMotion=new DragLensMotion();VelocityTracker lensVelocity;

@@ -32,7 +32,7 @@ class DragLensPlatform {
  boolean onTouchEvent(MotionEvent e){return false;}
 }
 final class TabTouchFeedback{
- static void pulse(Motion owner,int before,int requested,boolean drag){if(TabFeedback.accepted(before,requested,drag,true,true))owner.pulses++;}
+ static void pulse(Motion owner,int before,int requested,boolean drag){if(TabFeedback.accepted(before,requested,drag,true,true)){owner.pulses++;owner.crossings.add(requested);}}
 }
 public final class DragLensReplay extends DragLensPlatform {
  static int checks=0;static void ok(boolean b,String m){checks++;if(!b)throw new AssertionError(m);}
@@ -53,19 +53,21 @@ public final class DragLensReplay extends DragLensPlatform {
   ok(m.lensAmount>.65&&m.lensAmount<.8&&m.pill.alpha==0&&!m.settledForTheme(),"source critical lift and composed platter");
   run(m,250);ok(m.lensAmount>.99&&m.commits==0,"held clear selection");
   event(m,MotionEvent.ACTION_MOVE,110);run(m,90);
-  ok(m.activeTarget==1&&m.selected==0&&m.commits==0,"preview only");
+  ok(m.activeTarget==1&&m.selected==0&&m.commits==0&&m.pulses==1,"one crossing with preview only");
+  event(m,MotionEvent.ACTION_MOVE,110);ok(m.pulses==1,"repeated same index stays silent");
   event(m,MotionEvent.ACTION_MOVE,184);run(m,70);
-  ok(m.activeTarget==2&&m.commits==0,"continuous drag");
-  event(m,MotionEvent.ACTION_UP,184);ok(m.selected==2&&m.commits==1&&m.committed==2&&m.pulses==1,"single commit and pulse after release");
+  ok(m.activeTarget==2&&m.commits==0&&m.pulses==2,"second drag crossing");
+  event(m,MotionEvent.ACTION_UP,184);ok(m.selected==2&&m.commits==1&&m.committed==2&&m.pulses==2,"single commit, no added pulse after release");
   ok(m.lensAmount>.9,"lift stays at release");settled(m);
   ok(m.lensAmount==0&&m.pill.alpha==1&&m.settledForTheme(),"restored material");
   event(m,MotionEvent.ACTION_DOWN,184);run(m,200);event(m,MotionEvent.ACTION_MOVE,35);
+  ok(m.pulses==4&&m.crossings.equals(java.util.Arrays.asList(1,2,1,0)),"fast reverse swipe crosses both discrete tabs in order");
   event(m,MotionEvent.ACTION_CANCEL,35);settled(m);
-  ok(m.selected==2&&m.commits==1&&m.pulses==1&&m.pill.alpha==1,"cancel restores selection, no feedback");
+  ok(m.selected==2&&m.commits==1&&m.pulses==4&&m.pill.alpha==1,"cancel restores selection, no additional feedback");
   event(m,MotionEvent.ACTION_DOWN,110);run(m,300);
   ok(m.lensAmount>.99&&Math.abs(m.lensMotion.position.value-1)<.03&&m.selected==2,"source press travels immediately to touched target");
-  event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.selected==1&&m.commits==2&&m.pulses==2,"release commits once");
-  event(m,MotionEvent.ACTION_DOWN,110);event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.commits==2&&m.pulses==3,"direct current tab pulse, no extra commit");
+  event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.selected==1&&m.commits==2&&m.pulses==4,"direct tap commits once, silent");
+  event(m,MotionEvent.ACTION_DOWN,110);event(m,MotionEvent.ACTION_UP,110);settled(m);ok(m.commits==2&&m.pulses==4,"direct current tab silent, no extra commit");
   Motion timer=new Motion();timer.selected=-1;timer.pill.alpha=0;
   event(timer,MotionEvent.ACTION_DOWN,110);event(timer,MotionEvent.ACTION_UP,110);settled(timer);
   ok(timer.selected==1&&timer.pill.alpha==1,"tap from timer remains visible");
@@ -77,7 +79,8 @@ public final class DragLensReplay extends DragLensPlatform {
   event(reduced,MotionEvent.ACTION_MOVE,184);event(reduced,MotionEvent.ACTION_UP,184);
   ok(reduced.commits==1&&reduced.lensAmount==0&&reduced.pill.alpha==1,"reduced motion settles immediately");
   ValueAnimator.enabled=true;Motion right=new Motion();right.count=1;
-  event(right,MotionEvent.ACTION_DOWN,20);run(right,140);ok(right.lensAmount>.7&&right.pill.sx==right.pill.sy&&right.lensMotion.position.value==0,"separate timer round lift, no movement");event(right,MotionEvent.ACTION_UP,20);settled(right);ok(right.lensAmount==0&&right.pulses==1,"timer rests and one direct pulse");
+  event(right,MotionEvent.ACTION_DOWN,20);run(right,140);ok(right.lensAmount>.7&&right.pill.sx==right.pill.sy&&right.lensMotion.position.value==0,"separate timer round lift, no movement");event(right,MotionEvent.ACTION_UP,20);settled(right);ok(right.lensAmount==0&&right.pulses==0,"timer rests and direct tap is silent");
+  event(right,MotionEvent.ACTION_DOWN,20);event(right,MotionEvent.ACTION_MOVE,120);event(right,MotionEvent.ACTION_UP,120);ok(right.pulses==0,"standalone timer has no crossing ticks");
   ok(DragLensMotion.fling(1,12,1,2)==2&&DragLensMotion.fling(1,-12,1,2)==0,"source projected fling limited one cell");
   System.out.println("Actual GlassDock gesture entry + analytic source springs: "+checks+" checks; lift, follow, settle, fling, cancellation, preview, timer, reduced motion passed");
  }
