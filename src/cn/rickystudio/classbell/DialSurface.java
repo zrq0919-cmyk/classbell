@@ -13,7 +13,8 @@ final class DialSurface {
  private static void drawNormalized(Canvas c,Paint p,boolean night,float outline){
   float x=CENTER_X,y=CENTER_Y,r=RADIUS;
   // Diffuse bottom shadow, shallow raised bevel and directional surface light.
-  p.setShader(new RadialGradient(x,y+15,195,new int[]{night?0xab000000:0x324c556a,night?0x9a000000:0x284c556a,0x00000000},new float[]{0,.82f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y+15,195,p);
+  float shadowY=y+(night?15:9),shadowRadius=night?195:188;
+  p.setShader(new RadialGradient(x,shadowY,shadowRadius,new int[]{night?0xab000000:0x444c556a,night?0x9a000000:0x384c556a,0x00000000},new float[]{0,night?.82f:.86f,1},Shader.TileMode.CLAMP));c.drawCircle(x,shadowY,shadowRadius,p);
   p.setShader(new LinearGradient(52,30,305,368,night?new int[]{0xff52535a,0xff26272c,0xff45464e,0xff18191d}:new int[]{0xffffffff,0xffbfc6d2,0xffdfe3e9,0xffb4bbc8},new float[]{0,.35f,.8f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r,p);
   p.setShader(new RadialGradient(178,132,280,night?new int[]{0xff292a30,0xff202126,0xff33343a,0xff17181c}:new int[]{0xfffcfcff,0xfff0f2f7,0xffe4e7ee,0xffbcc3ce},new float[]{0,.5f,.74f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r-2.3f,p);
   p.setShader(new RadialGradient(x,y,r-2.3f,night?new int[]{0x00000000,0x00000000,0x38000000,0x72000000}:new int[]{0x00000000,0x00000000,0x140c2340,0x390c2340},new float[]{0,.85f,.97f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r-2.3f,p);p.setShader(null);
