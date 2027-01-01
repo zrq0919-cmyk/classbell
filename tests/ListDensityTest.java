@@ -24,6 +24,7 @@ public final class ListDensityTest {
   check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
   String chart=new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/UsageChart.java")),java.nio.charset.StandardCharsets.UTF_8);
   check(chart.contains("headingFont=weight(600),totalFont=weight(750)")&&chart.contains("brush.setTypeface(headingFont)")&&chart.contains("brush.setTypeface(totalFont)")&&main.contains("usageTotal.setTypeface(UsageChart.weight(450))"),"statistics weight hierarchy: primary 750, heading 600, secondary 450");
-  System.out.println("Compact list typography, responsive time column and labels: 19 checks passed");
+  check(main.contains("text(\"无课程\",17,muted,5)")&&main.contains("empty.setPadding(dp(1),0,dp(1),dp(5))"),"empty course typography matches lesson rows");
+  System.out.println("Compact list typography, responsive time column and labels: 20 checks passed");
  }
 }

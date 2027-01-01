@@ -453,7 +453,7 @@ public final class Main extends Activity {
    int[] schedule=Daily.plan(this);SubjectModel subjects=SubjectStore.readSafely(this);String[] slots=subjects==null?new String[schedule.length/2]:subjects.slots(schedule.length/2);int[] counts=Schedule.blockCounts(schedule);section("课程",null,null);card();infoRow("排课","设置时长与节数",v->generatePlan());line();infoRow("选课",subjects==null?"目录不可读":subjects.active().size()+" 门",v->showSubjectDirectory());line();refreshSwitchRow();timetableDay=java.time.LocalDate.now();
    for(int block=0;block<3;block++){
     section(Schedule.BLOCK_NAMES[block],null,null);card();
-    if(counts[block]==0){TextView empty=text("无课程",15,muted,5);empty.setPadding(0,0,0,dp(5));continue;}
+    if(counts[block]==0){TextView empty=text("无课程",17,muted,5);empty.setPadding(dp(1),0,dp(1),dp(5));continue;}
     int shown=0;for(int i=0;i<schedule.length;i+=2)if(Schedule.block(schedule[i])==block){if(shown++>0)line();final int selectedLesson=i/2;lessonRow(selectedLesson,subjects!=null&&!slots[i/2].isEmpty()?subjects.name(slots[i/2]):"",schedule[i],schedule[i+1]);}
    }
   }else{
