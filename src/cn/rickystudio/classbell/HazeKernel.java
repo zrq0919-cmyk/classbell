@@ -26,6 +26,14 @@ final class HazeKernel {
   return pixels;
  }
 
+ // The normalized integer box passes preserve every opaque constant channel exactly.
+ static boolean opaqueConstant(int[] input){
+  int first=input[0];
+  if((first>>>24)!=255)return false;
+  for(int i=1;i<input.length;i++)if(input[i]!=first)return false;
+  return true;
+ }
+
  boolean filter(BooleanSupplier current){
   final int w=width,h=height,rad=radius;
   final int[] a=pixels,b=tmp;

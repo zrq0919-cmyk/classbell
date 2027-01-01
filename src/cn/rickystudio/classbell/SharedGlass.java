@@ -322,6 +322,9 @@ final class SharedGlass extends View{
   HazeKernel kernel=scratch.get();
   int[] pixels=kernel.prepare(w,h,radius);
   source.getPixels(pixels,0,w,0,0,w,h);
+  // The fresh capture is never mutated once submitted. For a constant opaque
+  // patch both filtered and sharp textures have exactly these pixels.
+  if(HazeKernel.opaqueConstant(pixels))return generation==revision?source:null;
   if(!kernel.filter(()->generation==revision))return null;
   // createBitmap(int[], ...) copies the output. No worker writes to submitted textures.
   return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);

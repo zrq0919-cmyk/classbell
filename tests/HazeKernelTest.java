@@ -29,10 +29,23 @@ public final class HazeKernelTest {
    for(int frame=0;frame<4;frame++){
     for(int i=0;i<input.length;i++)input[i]=frame==0?-1:frame==1?0:random.nextInt();
     int[] expected=naive(input,w,h,r);
+    if(HazeKernel.opaqueConstant(input)&&!Arrays.equals(input,expected))throw new AssertionError("unsafe shortcut");
     if(!worker.filter(()->true)||!Arrays.equals(input,expected))throw new AssertionError("blur mismatch");
     pixels+=input.length;
    }
   }
+  int[] flat=new int[489*191];
+  for(int color:new int[]{0xff101013,0xfff2f2f7,0xffffffff,0xff000000}){
+   Arrays.fill(flat,color);
+   if(!HazeKernel.opaqueConstant(flat))throw new AssertionError("constant missed");
+   for(int i:new int[]{0,1,flat.length/2,flat.length-1}){
+    flat[i]^=1;
+    if(HazeKernel.opaqueConstant(flat))throw new AssertionError("single pixel lost");
+    flat[i]=color;
+   }
+  }
+  Arrays.fill(flat,0x7f010101);
+  if(HazeKernel.opaqueConstant(flat))throw new AssertionError("transparent input");
   for(int step=0;step<7;step++){
    int[] remaining={step};
    if(worker.filter(()->remaining[0]-->0)||remaining[0]!=-1)throw new AssertionError("stale job");
