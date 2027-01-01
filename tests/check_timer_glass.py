@@ -27,16 +27,17 @@ actual=subprocess.check_output(["java","-Dfile.encoding=UTF-8",str(fixture),"res
 assert "bool globalLens()" not in actual and "tabWeight<1.0" not in actual
 buttons=skia.RuntimeEffect.MakeForShader(actual)
 old=skia.RuntimeEffect.MakeForShader(Path(sys.argv[2]).read_text(encoding="utf8")) if len(sys.argv)>2 else None
-def render(w,h,d,night,active,circle=False,shader=effect,timer=False):
+def render(w,h,d,night,active,circle=False,shader=effect,timer=False,scene=None,amount=0.):
     panel=(36,36,40) if night else (255,255,255)
     fill=(21,175,241) if timer else (0,166,240) if active else (52,52,56) if night else (232,233,238)
     if timer:active=True
     builder=skia.RuntimeShaderBuilder(shader)
-    solid=skia.Shaders.Color(skia.Color(*panel))
+    solid=skia.Shaders.Color(skia.Color(*panel)) if scene is None else skia.Image.fromarray(np.ascontiguousarray(scene),colorType=skia.ColorType.kRGBA_8888_ColorType).makeShader(skia.TileMode.kClamp,skia.TileMode.kClamp)
     for k in ("source","haze","previousSource","previousHaze"):builder.setChild(k,solid)
     builder.setChild("dragGlyphs",skia.Shaders.Color(skia.ColorTRANSPARENT))
     # One parameter set, exactly SheetGlass. The sole difference is shape.
     for k,v in dict(single=2. if circle else 1.,size=[float(w),float(h)],leftWidth=float(w),density=float(d),leftScale=[1.,1.],rightScale=[1.,1.],contrast=0.,fidelity=1.,saturation=1.,tabWeight=1.,dragLensMix=0.,dragGlyphReady=0.,dragLensRight=0.,hairline=0. if night else .35,rim=(.16 if night else .25) if active else (.35 if night else .60),tint=[v/255 for v in fill]+[1. if active else .84]).items():builder.setUniform(k,v)
+    if shader==buttons:builder.setUniform("actionBackdrop",[*[v/255 for v in panel],amount])
     surface=skia.Surface(w,h)
     canvas=surface.getCanvas();canvas.clear(0)
     canvas.drawRect(skia.Rect.MakeWH(w,h),skia.Paint(Shader=builder.makeShader()))
@@ -81,6 +82,25 @@ for d in (1.,2.,3.5):
                 assert a[n//2,0,:3].mean()<mid.mean()
                 count+=1
 print("Sheet entry:",count*3,"identical rasters. Timer glass:",count,"true circle renders; identical center-axis shading to ordinary sheet action; original ordinary capsules unchanged:",unchanged)
+# Execute the actual specialized renderer on a changing synthetic content
+# strip. A uniform source keeps the original blue and ridge; a real stripe
+# shows through the fixed glass and follows scroll in both themes.
+for night in (False,True):
+    for active in (False,True):
+        base,panel,_=render(260,100,2.,night,active,False,buttons)
+        scene=np.full((100,260,4),255,dtype=np.uint8);scene[:,:,:3]=panel
+        amount=.38 if active else .34
+        uniform,_,_=render(260,100,2.,night,active,False,buttons,scene=scene,amount=amount)
+        assert np.abs(base.astype(int)-uniform.astype(int)).max()<=1,"uniform background must keep old material"
+        ink=245 if night else 20
+        scene[38:62,70:115,:3]=ink
+        first,_,_=render(260,100,2.,night,active,False,buttons,scene=scene,amount=amount)
+        scene[:,:,:3]=panel;scene[38:62,145:190,:3]=ink
+        second,_,_=render(260,100,2.,night,active,False,buttons,scene=scene,amount=amount)
+        assert np.abs(first[48,90,:3].astype(int)-base[48,90,:3].astype(int)).max()>30,"visible scene contrast"
+        assert np.abs(first[48,90,:3].astype(int)-second[48,90,:3].astype(int)).max()>30,"source changes under fixed glass"
+        assert np.array_equal(first[:,:,3],second[:,:,3]),"unchanged silhouette"
+print("Live sheet glass: both actions and themes pass base-color, scene-transmission, source-motion and mask raster checks")
 if len(sys.argv)>1:
     board=Image.new("RGB",(720,430),(232,232,235))
     for j,night in enumerate((False,True)):

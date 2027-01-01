@@ -28,6 +28,7 @@ final class AppSheet implements DialogInterface{
  final Button primary,secondary;
  final TextView error,headingView;final LinearLayout footer;final View bodyView;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
  final Rect bodyClip=new Rect();
+ final SheetBackdrop backdrop;
  int measureCap=Integer.MAX_VALUE,lastAvailable=-1;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
@@ -36,6 +37,13 @@ final class AppSheet implements DialogInterface{
  AppSheet(Main c,String heading,View body,String cancel,String confirm,boolean courseList,boolean wheelBody){
   owner=c;this.courseList=courseList;this.wheelBody=wheelBody;
   panel=new LinearLayout(c){
+   @Override protected boolean drawChild(Canvas canvas,View child,long time){
+    if(child==footer&&backdrop!=null)backdrop.beforeFooter(canvas);
+    return super.drawChild(canvas,child,time);
+   }
+   @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+    super.onLayout(changed,l,t,r,b);if(backdrop!=null)backdrop.dirty=true;
+   }
    @Override protected void onMeasure(int w,int h){
     if(MeasureSpec.getMode(h)==MeasureSpec.AT_MOST)measureCap=MeasureSpec.getSize(h);
     else if(MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED)measureCap=Integer.MAX_VALUE;
@@ -91,6 +99,8 @@ final class AppSheet implements DialogInterface{
   if(secondary!=null){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
   primary=confirm==null?null:button(confirm,true);
   if(primary!=null){LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);if(secondary!=null)pp.leftMargin=c.dp(6);footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());}
+  backdrop=new SheetBackdrop(this);
+  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(y!=oy||x!=ox)backdrop.invalidate();});
   panel.setFocusableInTouchMode(true);
  }
  Button button(String label,boolean primary){
@@ -153,7 +163,7 @@ final class AppSheet implements DialogInterface{
   if(visible==bodyView.getHeight())bodyView.setClipBounds(null);
   else{bodyClip.set(0,0,bodyView.getWidth(),visible);bodyView.setClipBounds(bodyClip);}
  }
- void resetMorphContent(){if(wheelBody)headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
+ void resetMorphContent(){backdrop.dirty=true;if(wheelBody)headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
  // The single native bounded Window. All nested pages are logical
  // DialogInterface objects; only first/last page use vertical Window animations.
  static final class Host extends Dialog{
@@ -316,7 +326,7 @@ final class AppSheet implements DialogInterface{
   void transition(AppSheet next,int depth,boolean animate){
    if(current==null){initial(next,depth);return;}
    if(current==next)return;freezeWheels(current.panel);
-   if(!animate||getWidth()<=0||getHeight()<=0){removeView(current.panel);initial(next,depth);return;}
+   if(!animate||getWidth()<=0||getHeight()<=0){current.backdrop.clear();removeView(current.panel);initial(next,depth);return;}
    int w=getWidth(),cap=Math.min(getHeight(),host.maxWindowHeight());
    fromHeight=Math.max(1,current.panel.getHeight());toHeight=natural(next,w,cap);
    direction=depth>currentDepth?1:-1;to=next;toDepth=depth;progress=0;waitingLayout=true;
@@ -354,9 +364,9 @@ final class AppSheet implements DialogInterface{
    waitingLayout=false;removeCallbacks(begin);ValueAnimator previous=anim;anim=null;if(previous!=null)previous.cancel();
   }
   void finishNow(){
-   if(to==null)return;freezeForClose();current.resetMorphContent();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();host.settleGeometry();
+   if(to==null)return;freezeForClose();current.resetMorphContent();current.backdrop.clear();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();host.settleGeometry();
   }
-  void dispose(){freezeForClose();removeAllViews();to=current=null;}
+  void dispose(){freezeForClose();if(current!=null)current.backdrop.clear();if(to!=null)to.backdrop.clear();removeAllViews();to=current=null;}
   @Override protected void onMeasure(int ws,int hs){
    int w=MeasureSpec.getMode(ws)==MeasureSpec.UNSPECIFIED?host.panelWidth():MeasureSpec.getSize(ws);
    int cap=host.maxWindowHeight();if(MeasureSpec.getMode(hs)!=MeasureSpec.UNSPECIFIED)cap=Math.min(cap,MeasureSpec.getSize(hs));
