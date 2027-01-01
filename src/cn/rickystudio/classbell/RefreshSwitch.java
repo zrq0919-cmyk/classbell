@@ -9,64 +9,88 @@ import android.widget.CompoundButton;
 /** Native accessible checkable control with a custom iOS-like track, a real draggable thumb and no write during drag. */
 final class RefreshSwitch extends CompoundButton{
  final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);final boolean night;
- final SheetGlass offGlass,onGlass;final int off,on=DockStyle.ACCENT;boolean exclusive;
+ final SwitchLens lens=new SwitchLens();final int off,on=DockStyle.ACCENT,card;boolean exclusive;float position,glassLift;ValueAnimator pressMotion;final Runnable lower=()->liftTo(0);
  boolean initialized,dragging;float progress,downX,downY,initial;ValueAnimator motion;
  RefreshSwitch(Context context,boolean night,boolean checked){
-  super(context);this.night=night;off=night?0xff56565e:0xffceced3;
-  offGlass=new SheetGlass(context,night,false,0xfff8fbff,off);onGlass=new SheetGlass(context,night,false,0xfff8fbff,on);
+  super(context);this.night=night;off=night?0xff56565e:0xffceced3;card=night?0xff242428:0xffffffff;
   setButtonDrawable((android.graphics.drawable.Drawable)null);setBackground(null);
   setClickable(true);setFocusable(true);setContentDescription("每日刷新");setMinimumWidth(dp(60));setMinimumHeight(dp(48));
-  initialized=true;super.setChecked(checked);progress=checked?1:0;
+  initialized=true;super.setChecked(checked);progress=position=checked?1:0;
  }
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override public CharSequence getAccessibilityClassName(){return "android.widget.Switch";}
  @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(info);info.setClassName(getAccessibilityClassName());info.setCheckable(true);info.setChecked(isChecked());}
  void requireSelection(){exclusive=true;}
  @Override public void toggle(){if(exclusive&&isChecked()){settle();return;}super.toggle();}
- @Override public void setChecked(boolean value){super.setChecked(value);if(initialized)settle();}
+ @Override public boolean performClick(){
+  boolean before=isChecked();
+  try{return super.performClick();}
+  finally{if(before!=isChecked())liftAcross();else releaseLift();}
+ }
+ @Override public void setChecked(boolean value){boolean changed=value!=isChecked();super.setChecked(value);if(initialized&&changed)settle();}
+ void cancelMotion(){
+  ValueAnimator old=motion;motion=null;if(old!=null)old.cancel();
+ }
+ void cancelPress(){
+  removeCallbacks(lower);ValueAnimator old=pressMotion;pressMotion=null;if(old!=null)old.cancel();
+ }
+ void liftTo(float end){
+  cancelPress();if(end>0&&ValueAnimator.areAnimatorsEnabled())lens.acquire();
+  if(!ValueAnimator.areAnimatorsEnabled()||Math.abs(end-glassLift)<.001f){glassLift=ValueAnimator.areAnimatorsEnabled()?end:0;if(glassLift==0)lens.release();invalidate();return;}
+  float from=glassLift;ValueAnimator anim=ValueAnimator.ofFloat(0,1);pressMotion=anim;anim.setDuration(SwitchGeometry.PRESS_MS);anim.setInterpolator(new android.view.animation.LinearInterpolator());
+  anim.addUpdateListener(a->{if(pressMotion==a){glassLift=SwitchGeometry.lerp(from,end,SwitchGeometry.press((float)a.getAnimatedValue()));invalidate();}});
+  anim.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(pressMotion==a){pressMotion=null;glassLift=end;if(end==0)lens.release();invalidate();}}});anim.start();
+ }
+ void liftAcross(){liftTo(1);removeCallbacks(lower);postDelayed(lower,SwitchGeometry.TAP_LIFT_MS);}
+ void releaseLift(){removeCallbacks(lower);liftTo(0);}
  void settle(){
-  if(motion!=null){motion.cancel();motion=null;}
-  float end=isChecked()?1:0;
-  if(!ValueAnimator.areAnimatorsEnabled()||Math.abs(end-progress)<.001f){progress=end;invalidate();return;}
-  motion=ValueAnimator.ofFloat(progress,end);motion.setDuration(170);motion.setInterpolator(new DecelerateInterpolator());
-  motion.addUpdateListener(a->{progress=(Float)a.getAnimatedValue();invalidate();});motion.start();
+  cancelMotion();float end=isChecked()?1:0,from=progress,fromPosition=position;
+  if(!ValueAnimator.areAnimatorsEnabled()||(Math.abs(end-progress)<.001f&&Math.abs(end-position)<.001f)){progress=position=end;glassLift=ValueAnimator.areAnimatorsEnabled()?glassLift:0;invalidate();return;}
+  ValueAnimator anim=ValueAnimator.ofFloat(0,1);motion=anim;anim.setDuration(SwitchGeometry.TOGGLE_MS);anim.setInterpolator(new android.view.animation.LinearInterpolator());
+  anim.addUpdateListener(a->{if(motion!=a)return;float t=(Float)a.getAnimatedValue();progress=SwitchGeometry.lerp(from,end,t);position=SwitchGeometry.lerp(fromPosition,end,SwitchGeometry.travel(t));invalidate();});
+  anim.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){if(motion==a){motion=null;progress=position=end;invalidate();}}});
+  anim.start();
  }
  @Override protected void onDraw(Canvas c){
   float w=dp(SwitchGeometry.TRACK_W),h=dp(SwitchGeometry.TRACK_H),x=(getWidth()-w)/2f,y=(getHeight()-h)/2f,r=h/2;
   int kw=dp(SwitchGeometry.THUMB_W),kh=dp(SwitchGeometry.THUMB_H),travel=Math.max(1,(int)w-2*dp(SwitchGeometry.INSET)-kw);
   brush.setShader(null);brush.setColor(Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress)));
   if(!isEnabled())brush.setAlpha(115);c.drawRoundRect(x,y,x+w,y+h,r,r,brush);
-  float left=x+dp(SwitchGeometry.INSET)+travel*progress,top=y+(h-kh)/2f;
-  brush.setColor(0x24000000);c.drawRoundRect(left,top+dp(1),left+kw,top+kh+dp(1),kh/2f,kh/2f,brush);
-  // Draw the shared optical glass thumb against two fixed track materials.
-  // Translation changes only the canvas matrix, not shader size or uniforms.
-  int saved=c.save();c.translate(left,top);offGlass.setBounds(0,0,kw,kh);onGlass.setBounds(0,0,kw,kh);
-  int alpha=isEnabled()?255:140;
-  if(progress<1){offGlass.setAlpha(alpha);offGlass.draw(c);}
-  if(progress>0){onGlass.setAlpha(Math.round(alpha*progress));onGlass.draw(c);}
-  c.restoreToCount(saved);
+  float center=x+w/2f+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?.5f-position:position-.5f)*travel,cy=y+h/2f;
+  float lift=ValueAnimator.areAnimatorsEnabled()?glassLift:0;
+  boolean active=lens.owns()&&SwitchGeometry.optical(ValueAnimator.areAnimatorsEnabled(),lift);if(!active)lift=0;
+  float lw=dp(SwitchGeometry.thumbWidth(progress,lift)),lh=dp(SwitchGeometry.thumbHeight(progress,lift));
+  if(active){
+   // The raised thumb can cover the track ends, but Canvas stays inside the 60x48dp touch area.
+   float cx=Math.max(lw/2+1,Math.min(getWidth()-lw/2-1,center));
+   int track=Color.rgb(Math.round(Color.red(off)+(Color.red(on)-Color.red(off))*progress),Math.round(Color.green(off)+(Color.green(on)-Color.green(off))*progress),Math.round(Color.blue(off)+(Color.blue(on)-Color.blue(off))*progress));
+   lens.draw(c,cx,cy,lw,lh,x+w/2,cy,w,h,card,track,getResources().getDisplayMetrics().density,lift);return;
+  }
+  // No optical material at rest. The white circle may briefly squash only while the position settles.
+  brush.setColor(0x18000000);c.drawRoundRect(center-lw/2,cy-lh/2+dp(.6f),center+lw/2,cy+lh/2+dp(.6f),lh/2,lh/2,brush);
+  brush.setColor(isEnabled()?Color.WHITE:0xffeeeeee);c.drawRoundRect(center-lw/2,cy-lh/2,center+lw/2,cy+lh/2,lh/2,lh/2,brush);
  }
  @Override public boolean onTouchEvent(MotionEvent e){
   if(!isEnabled())return false;
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:
-    if(motion!=null){motion.cancel();motion=null;}
+    cancelMotion();liftTo(1);
     downX=e.getX();downY=e.getY();initial=progress;dragging=false;setPressed(true);return true;
    case MotionEvent.ACTION_MOVE:
     if(!isPressed())return true;
     float dx=e.getX()-downX,dy=e.getY()-downY;int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
     if(!dragging&&Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy)){dragging=true;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);}
-    if(dragging){progress=Math.max(0f,Math.min(1f,initial+dx/Math.max(1,dp(SwitchGeometry.TRAVEL))));invalidate();}
+    if(dragging){progress=Math.max(0f,Math.min(1f,initial+(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-dx:dx)/Math.max(1,dp(SwitchGeometry.TRAVEL))));position=progress;invalidate();}
     return true;
    case MotionEvent.ACTION_UP:
     if(!isPressed())return true;setPressed(false);
-    if(dragging){dragging=false;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);if((progress>=.5f)!=isChecked())performClick();else settle();}
-    else if(e.getX()>=0&&e.getX()<=getWidth()&&e.getY()>=0&&e.getY()<=getHeight())performClick();else settle();
+    if(dragging){dragging=false;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);if((progress>=.5f)!=isChecked()){performClick();}else settle();releaseLift();}
+    else if(e.getX()>=0&&e.getX()<=getWidth()&&e.getY()>=0&&e.getY()<=getHeight())performClick();else{settle();releaseLift();}
     return true;
    case MotionEvent.ACTION_CANCEL:
-    setPressed(false);dragging=false;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);settle();return true;
+    setPressed(false);dragging=false;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);settle();releaseLift();return true;
    default:return true;
   }
  }
- @Override protected void onDetachedFromWindow(){if(motion!=null){motion.cancel();motion=null;}progress=isChecked()?1:0;super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){cancelMotion();cancelPress();lens.release();dragging=false;glassLift=0;progress=position=isChecked()?1:0;super.onDetachedFromWindow();}
 }

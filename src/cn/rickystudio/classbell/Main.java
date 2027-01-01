@@ -65,7 +65,7 @@ public final class Main extends Activity {
    // Use the ordinary OS haptic path (no ignore-global-setting flag), once after a real saved change.
    if(SettingsUiFeedback.shouldPulse(before,checked,DailyRefresh.enabled(this),toggle.isHapticFeedbackEnabled()))
     toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-   toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?180:0);
+   toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?SwitchGeometry.MOTION_MS+12:0);
   });
  }
  void prioritySwitchRows(){
@@ -138,7 +138,7 @@ public final class Main extends Activity {
   final int inset=dp(4),height=dp(CapsuleGeometry.HEIGHT);FrameLayout wrap=new FrameLayout(this);
   wrap.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK,height/2f,0));
   LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
-  View indicator=new View(this);indicator.setBackground(themeControl?new SheetGlass(this,night,false,night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK):GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
+  View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
   if(themeControl)themeLabels=labelsLayer;
   TextView[] options=new TextView[labels.length];
@@ -159,7 +159,9 @@ public final class Main extends Activity {
      int width=wrap.getWidth(),start=SegmentGeometry.edge(width,inset,labels.length,chosen),end=SegmentGeometry.edge(width,inset,labels.length,index);
      float current=start+indicator.getTranslationX(),shift=end-start;
      Runnable impact=()->{
-      if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow()||!foreground)return;
+      if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow())return;
+      indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setScaleX(1f);indicator.setScaleY(1f);
+      if(!foreground){themeTarget[0]=chosen;indicator.setTranslationX(0);return;}
       if(index==chosen)return;
       int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);
       themeTouchX=SwitchGeometry.impact(current,end,labelPos[0]-framePos[0],t.getWidth());
@@ -169,7 +171,16 @@ public final class Main extends Activity {
       pick.value(index);
      };
      if(!ValueAnimator.areAnimatorsEnabled()||width<=2*inset){indicator.setTranslationX(shift);impact.run();}
-     else indicator.animate().translationX(shift).setDuration(170).setInterpolator(new android.view.animation.AccelerateInterpolator(1.15f)).withEndAction(impact).start();
+     else{
+      // Only the moving selection gets an optical material; the ordinary three-way track is static.
+      SwitchLens.clearActive();indicator.setBackground(new SheetGlass(this,night,false,night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK));
+      ValueAnimator travel=ValueAnimator.ofFloat(0,1);
+      travel.setDuration(190);travel.setInterpolator(new android.view.animation.LinearInterpolator());
+      float from=indicator.getTranslationX();
+      travel.addUpdateListener(a->{if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow()){a.cancel();return;}float p=(Float)a.getAnimatedValue(),lift=SwitchGeometry.lift(p);indicator.setTranslationX(from+(shift-from)*p*p);indicator.setScaleX(1f+.08f*lift);indicator.setScaleY(1f+.10f*lift);});
+      travel.addListener(new android.animation.AnimatorListenerAdapter(){boolean canceled;@Override public void onAnimationCancel(android.animation.Animator a){canceled=true;}@Override public void onAnimationEnd(android.animation.Animator a){if(!canceled)impact.run();}});
+      travel.start();
+     }
      return;
     }
     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pick.value(index);return;}
@@ -179,7 +190,7 @@ public final class Main extends Activity {
    });
   }
   wrap.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-   if(r-l==or-ol&&b-t==ob-ot)return;int width=wrap.getWidth(),h=SegmentGeometry.innerHeight(wrap.getHeight(),inset);if(width<=inset*2||h<=0)return;
+   if(r-l==or-ol&&b-t==ob-ot)return;if(themeControl){++themeMotion[0];themeTarget[0]=chosen;indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setScaleX(1f);indicator.setScaleY(1f);}int width=wrap.getWidth(),h=SegmentGeometry.innerHeight(wrap.getHeight(),inset);if(width<=inset*2||h<=0)return;
    for(int i=0;i<options.length;i++){
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(SegmentGeometry.cell(width,inset,options.length,i),wrap.getHeight());lp.leftMargin=SegmentGeometry.edge(width,inset,options.length,i);lp.topMargin=0;options[i].setLayoutParams(lp);
    }
