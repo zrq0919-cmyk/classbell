@@ -10,12 +10,37 @@ public final class CourseSheetTest{
    int cap=SheetGeometry.listCap(h);ok(cap<=220&&cap<=h-SheetGeometry.CHROME,"fixed sheet chrome reserved");
    for(int n=1;n<=120;n++){int natural=n*(SheetGeometry.ROW+SheetGeometry.GAP);int visible=Math.min(cap,natural);ok(visible<=220&&visible+SheetGeometry.CHROME<=h,"long list remains scrollable");if(n>=5)ok(visible<natural,"never expand all options");count++;}
   }
+  // Full-width portrait / left pane landscape sheet; both full viewport
+  // and OS-resized IME windows place the bottom at the actual keyboard top.
+  for(int w=150;w<=1440;w+=5)for(int l=0;l<=32;l+=8){
+   int pane=Math.max(1,(w-l)/2),wide=SheetGeometry.panelWidth(w,l,pane,true);
+   ok(SheetGeometry.panelWidth(w,l,pane,false)==w&&wide==l+pane&&wide<=w,"flush full width, left-pane landscape");
+   int inner=Math.min(560,w),gutter=SheetGeometry.contentGutter(inner);
+   ok(gutter==CapsuleGeometry.sheetOuter(inner)+CapsuleGeometry.sheetPanel(inner)&&gutter*2+2*48+12<=Math.max(inner,108),"keep body/action sizing, margins inside panel");
+   count+=2;
+  }
+  for(int h=240;h<=1200;h+=12)for(int top:new int[]{7,24,42})for(int nav:new int[]{0,24,36}){
+   ok(SheetGeometry.imeMargin(h,h,0)==0&&SheetGeometry.bottomContentInset(nav,0)==nav,"bottom background reaches system gesture edge");
+   ok(SheetGeometry.availableHeight(h,h,top,nav,0)==h-top-nav,"normal body insets");
+   int ime=Math.min(280,h/2);
+   for(int shrink:new int[]{0,ime/2,ime}){
+    int root=h-shrink,margin=SheetGeometry.imeMargin(h,root,ime);
+    ok(root-margin==h-ime&&SheetGeometry.bottomContentInset(nav,ime)==0,"keyboard top, no double bottom gap");
+    ok(SheetGeometry.availableHeight(h,root,top,nav,ime)==Math.max(1,h-ime-top),"same content height regardless OS resize");
+    count+=2;
+   }
+  }
   ok(Arrays.equals(Schedule.defaultPlan(),new int[]{540,585,600,645,660,705}),"45-minute class, 15-minute break default");
   String main=read("src/cn/rickystudio/classbell/Main.java"),sheet=read("src/cn/rickystudio/classbell/AppSheet.java"),daily=read("src/cn/rickystudio/classbell/Daily.java");
-  ok(main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",\"编辑\",false,true)")&&main.contains("new AppSheet(this,\"选择课程\",picker,\"取消\",\"确定\",false,true)")&&!main.contains("directoryPage()"),"same wheel sheet management and selection");
+  ok(main.contains("new AppSheet(this,\"选课\",list,\"返回课表\",\"编辑\",false,true)")&&main.contains("new AppSheet(this,\"选课\",picker,\"取消\",\"确定\",false,true)")&&!main.contains("directoryPage()"),"same wheel sheet management and selection");
   ok(main.contains("subjectEditor(id,changed)")&&main.contains("subjectEditor(null,changed)")&&main.contains("latest.archive(id)")&&main.contains("SubjectStore.save(this,latest)"),"management CRUD remains");
+  ok(sheet.contains("R.style.ClassBellSheetDark:R.style.ClassBellSheetLight")&&sheet.contains("w.setLayout(targetWidth,ViewGroup.LayoutParams.WRAP_CONTENT)")&&sheet.contains("Gravity.BOTTOM|Gravity.LEFT")&&sheet.contains("new float[]{radius,radius,radius,radius,0,0,0,0}")&&!sheet.contains("outer.setPadding"),"sheet background reaches both lower edges, only top corners");
+  ok(sheet.contains("w.setDecorFitsSystemWindows(false)")&&sheet.contains("WindowInsets.Type.ime()")&&sheet.contains("WindowInsets.Type.mandatorySystemGestures()")&&sheet.contains("lp.setFitInsetsTypes(WindowInsets.Type.ime())")&&sheet.contains("imeVisible?0:safeBottom()"),"real edge/keyboard safe content");
+  ok(sheet.contains("setWindowAnimations(ValueAnimator.areAnimatorsEnabled()")&&!sheet.contains("OnPreDrawListener")&&!sheet.contains("panel.animate()")&&!sheet.contains("addOnLayoutChangeListener"),"native content-window slide, no fullscreen animation/relayout callbacks");
+  ok(sheet.contains("TextView title=c.sectionCaption(heading);title.setTextSize(wheelBody?22:24)"),"same primary section title font/weight/color, larger sheet size");
+  ok(sheet.contains("setCanceledOnTouchOutside(true)")&&sheet.contains("owner.openSheets.remove(this)")&&sheet.contains("if(lastAvailable!=available)")&&sheet.contains("MeasureSpec.getMode(h)==MeasureSpec.AT_MOST?MeasureSpec.getSize(h):Integer.MAX_VALUE"),"native cancellation, immediate lifecycle, guarded measure cap (no shrinking wrap feedback)");
   ok(sheet.contains("courseList?c.dp(SheetGeometry.listCap(")&&sheet.contains("panel.addView(scroll,bp)")&&sheet.contains("panel.addView(footer,fp)")&&sheet.contains("setVerticalScrollBarEnabled(courseList)"),"legacy non-picker sheet body remains bounded");
-  ok(main.contains("time.setTypeface(Typeface.MONOSPACE)")&&main.contains("new LinearLayout.LayoutParams(dp(128),-2)")&&main.contains("r.setOnClickListener(v->selectLesson(slot))"),"fixed-width range, still selectable without arrow");
+  ok(main.contains("time.setFontFeatureSettings(\"'tnum'\")")&&main.contains("new LinearLayout.LayoutParams(dp(128),-2)")&&main.contains("r.setOnClickListener(v->selectLesson(slot))"),"fixed-width range, still selectable without arrow");
   ok(daily.contains("getString(\"plan\",Schedule.serialize(Schedule.defaultPlan()))")&&main.contains("prefs.getInt(\"genLesson\",old[1]-old[0])")&&main.contains("prefs.getInt(\"genRest\",defaultRest)"),"existing persisted plan/settings respected");
   for(int h=200;h<=1600;h+=4)for(int error:new int[]{0,32}){int cap=SheetGeometry.wheelCap(h,error);ok(cap>0&&cap<=268&&cap+SheetGeometry.WHEEL_CHROME+error<=h,"wheel body fits with fixed header/footer");count++;}
   ok(sheet.contains("wheelFrame.addView(body")&&sheet.contains("panel.addView(wheelFrame,bp)")&&sheet.contains("}else{wheelFrame=null;scroll.addView(body"),"wheel separate from scroll");
