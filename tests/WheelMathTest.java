@@ -21,6 +21,25 @@ public class WheelMathTest {
    ok(WheelMath.duration(position,target)>=155&&WheelMath.duration(position,target)<=480);
   }
   ok(WheelMath.rowHeight(80,2,40)==40);ok(WheelMath.textHeight(80,40)==28);
+  // Ruler shares all visible label centers, continues to the full viewport,
+  // and preserves a text-safe margin in shared long-name and two-column wheels.
+  for(int t=-14;t<=14;t++)near(WheelMath.rulerProjection(t*.25,44),WheelMath.projection(t*.25,44));
+  near(WheelMath.rulerProjection(0,44),0);
+  for(int height=40;height<=360;height+=4){
+   float row=WheelMath.rowHeight(20,1,height);
+   double extent=WheelMath.rulerExtent(height*.5,row);
+   ok(WheelMath.rulerProjection(extent,row)>height*.5);
+   ok(WheelMath.rulerProjection(-extent,row)<-height*.5);
+   double prev=0;for(double d=.25;d<=extent;d+=.25){double y=WheelMath.rulerProjection(d,row);ok(y>prev);near(-y,WheelMath.rulerProjection(-d,row));prev=y;}
+   for(int width=42;width<=500;width+=11)for(int label=10;label<=450;label+=23){
+    float mark=WheelMath.rulerWidth(width,label,1);
+    float right=width-1.5f, maxLabel=Math.min(label,width-16f);
+    ok(mark>=0&&mark<=13);
+    ok(right-mark-.85f>=width*.5f+maxLabel*.5f);
+   }
+  }
+  double prev=1;for(double d=0;d<8;d+=.25){double alpha=WheelMath.rulerAlpha(d,true);ok(alpha<=prev&&alpha>0);prev=alpha;ok(WheelMath.rulerAlpha(d,false)<alpha);}
+  ok(WheelMath.rulerWidth(130,30,1)==13);ok(WheelMath.rulerWidth(130,500,1)>4);
   System.out.println("PASS "+n+" wheel geometry/selection checks");
  }
 }

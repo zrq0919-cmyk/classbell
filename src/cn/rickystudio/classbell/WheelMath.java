@@ -13,6 +13,27 @@ final class WheelMath {
  static double inverseProjection(double pixels,double row){
   return clamp(Math.asin(clamp(pixels*Math.sin(ANGLE_STEP)/Math.max(1,row),-1,1))/ANGLE_STEP,-MAX_VISIBLE,MAX_VISIBLE);
  }
+ /** Ruler agrees with every projected text row. Beyond the last visible text
+  * row only faint decorative graduations continue to the viewport edge. */
+ static double rulerProjection(double offset,double row){
+  double d=Math.abs(offset),sign=Math.signum(offset);
+  if(d<=MAX_VISIBLE)return projection(offset,row);
+  double edge=projection(MAX_VISIBLE,row),slope=Math.max(1,row)*Math.cos(MAX_VISIBLE*ANGLE_STEP)*ANGLE_STEP/Math.sin(ANGLE_STEP);
+  return sign*(edge+(d-MAX_VISIBLE)*slope);
+ }
+ static double rulerExtent(double halfHeight,double row){
+  double edge=projection(MAX_VISIBLE,row),slope=Math.max(1,row)*Math.cos(MAX_VISIBLE*ANGLE_STEP)*ANGLE_STEP/Math.sin(ANGLE_STEP);
+  return Math.max(MAX_VISIBLE,MAX_VISIBLE+Math.max(0,halfHeight-edge)/slope)+.25;
+ }
+ static double rulerAlpha(double offset,boolean major){
+  // Follow text's cylindrical fade; minor marks never dominate the labels.
+  double d=Math.abs(offset),fade=d<=MAX_VISIBLE?alpha(d):Math.max(.12,alpha(MAX_VISIBLE)-.10*(d-MAX_VISIBLE));
+  return fade*(major?.95:.64);
+ }
+ static float rulerWidth(float content,float widestLabel,float density){
+  float gap=(content-Math.min(Math.max(0,widestLabel),Math.max(0,content-16*density)))*.5f;
+  return Math.max(0,Math.min(13*density,gap-2.9f*density));
+ }
  static double scale(double offset){return .70+.30*Math.cos(clamp(Math.abs(offset),0,MAX_VISIBLE)*ANGLE_STEP);}
  static double alpha(double offset){double d=Math.abs(offset);return clamp(1-.22*d,.22,1);}
  static int tap(double position,double pixels,double row,int size){return index(position+inverseProjection(pixels,row),size);}

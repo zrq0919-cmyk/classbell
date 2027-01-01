@@ -39,7 +39,7 @@ final class WheelPicker extends View {
  private boolean dark,reducedMotion,dragging,touching;
  private int fg,muted,chosen=-1,pendingTarget=-1,dataEpoch;
  private double position;
- private float rowHeight=1,downY,lastY;
+ private float rowHeight=1,downY,lastY,rulerWidth;
  private VelocityTracker velocity;
  private ValueAnimator settle;
  private OnChange listener;
@@ -84,6 +84,15 @@ final class WheelPicker extends View {
   int width=resolveSize(desiredWidth,widthMeasureSpec),height=resolveSize(desiredHeight,heightMeasureSpec);
   setMeasuredDimension(width,height);
   rowHeight=WheelMath.rowHeight(requestedText(),density,Math.max(1,height-getPaddingTop()-getPaddingBottom()));
+  // Measure once during layout, not during a drag. Long directory/ringtone labels
+  // keep their original full width; short time labels leave room for a longer ruler.
+  float available=Math.max(0,width-getPaddingLeft()-getPaddingRight()),widest=0;
+  text.setTextSize(WheelMath.textHeight(requestedText(),rowHeight));
+  for(String item:items){
+   widest=Math.max(widest,text.measureText(item));
+   if(widest>=available-dp(16))break;
+  }
+  rulerWidth=WheelMath.rulerWidth(available,widest,density);
  }
  private float centerY(){return getPaddingTop()+(getHeight()-getPaddingTop()-getPaddingBottom())/2f;}
  private float centerX(){return getPaddingLeft()+(getWidth()-getPaddingLeft()-getPaddingRight())/2f;}
@@ -110,28 +119,37 @@ final class WheelPicker extends View {
   canvas.restoreToCount(save);
  }
  private void drawGear(Canvas canvas,float cy,float enabledAlpha){
-  if(getWidth()-getPaddingLeft()-getPaddingRight()<dp(88))return;
+  if(rulerWidth<dp(3))return;
   boolean moving=dragging||scrollSettle;
-  float alpha=WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animateAllowed())*enabledAlpha;
-  if(alpha<=0)return;
-  float x=getWidth()-getPaddingRight()-dp(2.5f),space=Math.min(dp(10),rowHeight*.17f);
-  gear.setColor(dark?0xffededee:0xff58585c);gear.setStrokeWidth(dp(1));
-  // Five very small notches around a fixed pointer; their outer edge and opacity
-  // taper as the projected wheel moves. Remain strictly in the existing side margin.
-  int anchor=(int)Math.floor(position);
-  for(int i=anchor-2;i<=anchor+3;i++){
-   if(i<0||i>=items.size())continue;
-   double d=i-position;if(Math.abs(d)>2.5)continue;
-   float fade=(float)Math.max(0,1-Math.abs(d)/2.5);
-   float y=cy+(float)d*space;
-   gear.setAlpha(Math.round(alpha*150*fade));
-   canvas.drawLine(x-dp(1.8f+2.2f*fade),y,x,y,gear);
+  float flash=WheelFeedback.indicatorAlpha(moving,scrollFinished,SystemClock.uptimeMillis(),animateAllowed());
+  // Static scale remains clearly visible at rest; only a small brightness accent
+  // fades after scrolling. Spatial fade is the same cylindrical one as the text.
+  float emphasis=(.86f+.14f*flash)*enabledAlpha;
+  float x=getWidth()-getPaddingRight()-dp(1.5f);
+  float top=getPaddingTop(),bottom=getHeight()-getPaddingBottom();
+  gear.setColor(dark?0xffd2d3d7:0xff47484d);
+  gear.setStrokeWidth(dp(1.2f));
+  if(items.size()>1){
+   double extent=WheelMath.rulerExtent(Math.max(cy-top,bottom-cy),rowHeight);
+   int first=(int)Math.ceil((position-extent)*4),last=(int)Math.floor((position+extent)*4);
+   // Quarter rows form one full-height decorative ruler, with the longer minor
+   // graduations on actual item centers. Continue the fine scale at list ends.
+   for(int i=first;i<=last;i++){
+    if(rowHeight<dp(24)&&Math.floorMod(i,2)!=0)continue;
+    double d=i*.25-position;
+    float y=cy+(float)WheelMath.rulerProjection(d,rowHeight);
+    if(y<top||y>bottom||Math.abs(y-cy)<dp(2.3f))continue;
+    boolean major=i%4==0&&i>=0&&i/4<items.size();
+    float length=Math.min(rulerWidth,Math.max(dp(2.5f),rulerWidth*(major?.56f:.34f)));
+    gear.setAlpha(Math.round(255*emphasis*(float)WheelMath.rulerAlpha(d,major)));
+    canvas.drawLine(x-length,y,x,y,gear);
+   }
   }
-  gear.setAlpha(Math.round(alpha*225));
-  gear.setStrokeWidth(dp(1.3f));
-  canvas.drawLine(x-dp(1),cy-dp(2.4f),x-dp(4.5f),cy,gear);
-  canvas.drawLine(x-dp(4.5f),cy,x-dp(1),cy+dp(2.4f),gear);
-  if(!moving&&animateAllowed())postInvalidateOnAnimation();
+  // Selection is a single horizontal longer graduation, never an arrow.
+  gear.setAlpha(Math.round(255*enabledAlpha*(.92f+.08f*flash)));
+  gear.setStrokeWidth(dp(1.7f));
+  canvas.drawLine(x-rulerWidth,cy,x,cy,gear);
+  if(!moving&&flash>0&&animateAllowed())postInvalidateOnAnimation();
  }
  private boolean animateAllowed(){return !reducedMotion&&ValueAnimator.areAnimatorsEnabled();}
  private void move(double to,boolean human){move(to,human,false);}
