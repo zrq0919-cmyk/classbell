@@ -34,6 +34,7 @@ final class WheelPicker extends View {
  private boolean scrollSettle;
  private long scrollFinished=-1;
  private final RectF band=new RectF();
+ private final Paint.FontMetrics metrics=new Paint.FontMetrics();
  private final float density;
  private final ViewConfiguration config;
  private boolean dark,reducedMotion,dragging,touching;
@@ -105,15 +106,17 @@ final class WheelPicker extends View {
   canvas.drawRoundRect(band,dp(13),dp(13),selection);
   int save=canvas.save();canvas.clipRect(getPaddingLeft(),getPaddingTop(),getWidth()-getPaddingRight(),getHeight()-getPaddingBottom());
   float font=WheelMath.textHeight(requestedText(),rowHeight);
+  float width=Math.max(0,getWidth()-getPaddingLeft()-getPaddingRight()-dp(16));
   int first=Math.max(0,(int)Math.floor(position-WheelMath.MAX_VISIBLE));
   int last=Math.min(items.size()-1,(int)Math.ceil(position+WheelMath.MAX_VISIBLE));
   for(int i=first;i<=last;i++){
    double d=i-position;if(Math.abs(d)>WheelMath.MAX_VISIBLE)continue;
    float y=cy+(float)WheelMath.projection(d,rowHeight),size=font*(float)WheelMath.scale(d);
    text.setTextSize(size);text.setColor(Math.abs(d)<.55?fg:muted);text.setAlpha(Math.round(255*enabledAlpha*(float)WheelMath.alpha(d)));
-   String full=items.get(i);float width=Math.max(0,getWidth()-getPaddingLeft()-getPaddingRight()-dp(16));
-   CharSequence display=TextUtils.ellipsize(full,text,width,TextUtils.TruncateAt.END);
-   Paint.FontMetrics fm=text.getFontMetrics();canvas.drawText(display.toString(),cx,y-(fm.ascent+fm.descent)/2,text);
+   String full=items.get(i);
+   // Measure at the exact projected size. Long names still use Android's shaping and truncation.
+   String display=text.measureText(full)<=width?full:TextUtils.ellipsize(full,text,width,TextUtils.TruncateAt.END).toString();
+   text.getFontMetrics(metrics);canvas.drawText(display,cx,y-(metrics.ascent+metrics.descent)/2,text);
   }
   drawGear(canvas,cy,enabledAlpha);
   canvas.restoreToCount(save);

@@ -13,11 +13,19 @@ final class UsageChart extends View {
    this.cumulative=cumulative;this.subjects=new TreeMap<>(subjects);this.palette=new HashMap<>(palette);this.names=new HashMap<>(names);this.total=total;
    long sum=0;for(long ms:subjects.values())if(ms>0)sum=sum>Long.MAX_VALUE-ms?Long.MAX_VALUE:sum+ms;elapsed=sum;
   }
+  boolean sameLabels(Data next){
+   if(cumulative!=next.cumulative||total/60000!=next.total/60000||elapsed/60000!=next.elapsed/60000
+       ||!names.equals(next.names)||!palette.equals(next.palette)||!subjects.keySet().equals(next.subjects.keySet()))return false;
+   for(Map.Entry<String,Long> e:subjects.entrySet())if(e.getValue()/60000!=next.subjects.get(e.getKey())/60000)return false;
+   return true;
+  }
   String title(){return cumulative?"累计上课时长":"今日上课时长";}
  }
  interface Delegate {Data load(boolean cumulative);void changed(Data data);}
  static Typeface weight(int value){if(android.os.Build.VERSION.SDK_INT>=28)return Typeface.create(Typeface.DEFAULT,value,false);return Typeface.create(value>=700?"sans-serif":value>=450?"sans-serif-medium":"sans-serif",value>=700?Typeface.BOLD:Typeface.NORMAL);}
  final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface headingFont=weight(600),totalFont=weight(750);
+ final RectF diskBounds=new RectF(0,0,400,480);
+ String durationText="0 小时 0 分钟";
  final Camera camera=new Camera();final Matrix matrix=new Matrix();Bitmap base,diskBitmap,preparedBitmap;Data shown,prepared,rasterData;Delegate delegate;boolean requested,displayed,swapped;ValueAnimator flip;ChartFlip.Frame motion;
  final DialSurface.Base background;
  UsageChart(Context c,boolean dark,int fg,int muted,DialSurface.Base background){super(c);this.background=background;night=dark;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);setFocusable(true);setOnClickListener(v->toggle());}
@@ -25,14 +33,27 @@ final class UsageChart extends View {
  void refresh(){if(delegate==null||flip!=null)return;publish(delegate.load(displayed));}
  void publish(Data next){publish(next,null);}
  void publish(Data next,Bitmap ready){if(next==null)return;boolean changed=needsRaster(rasterData,next);
-  if(ready!=null){diskBitmap=ready;rasterData=next;}else if(changed||diskBitmap==null){diskBitmap=renderDisk(next);rasterData=next;}shown=next;displayed=next.cumulative;setContentDescription(next.title()+" "+(next.elapsed/3600000)+"小时"+(next.elapsed/60000%60)+"分钟，点击切换"+(displayed?"今日":"累计")+"统计");delegate.changed(next);invalidate();}
+  // Always compare sector drift against the last actual raster, never last second.
+  boolean labels=shown==null||!shown.sameLabels(next);
+  boolean redraw=ready!=null||changed||diskBitmap==null;
+  if(redraw){diskBitmap=ready!=null?ready:renderDisk(next);rasterData=next;}
+  shown=next;displayed=next.cumulative;
+  if(labels){
+   durationText=(next.elapsed/3600000)+" 小时 "+(next.elapsed/60000%60)+" 分钟";
+   setContentDescription(next.title()+" "+(next.elapsed/3600000)+"小时"+(next.elapsed/60000%60)+"分钟，点击切换"+(displayed?"今日":"累计")+"统计");
+   delegate.changed(next);
+  }
+  if(redraw||labels)invalidate();
+ }
  static boolean needsRaster(Data old,Data next){if(old==null||!old.palette.equals(next.palette)||!old.subjects.keySet().equals(next.subjects.keySet())||((old.elapsed==0)!=(next.elapsed==0)))return true;if(old.elapsed==0)return false;for(String id:next.subjects.keySet()){double delta=next.subjects.get(id)/(double)next.elapsed-old.subjects.get(id)/(double)old.elapsed;if(Math.abs(delta)>.00025)return true;}return false;}
  void toggle(){if(delegate==null)return;requested=!requested;if(flip==null)begin();}
  void begin(){
   if(requested==displayed||delegate==null)return;
   prepared=delegate.load(requested);if(prepared==null){requested=displayed;return;}
   if(!ValueAnimator.areAnimatorsEnabled()){publish(prepared);prepared=null;return;}
-  preparedBitmap=renderDisk(prepared);swapped=false;ValueAnimator a=ValueAnimator.ofInt(0,(int)ChartFlip.DURATION);flip=a;
+  preparedBitmap=renderDisk(prepared);
+  if(preparedBitmap!=null)preparedBitmap.prepareToDraw();
+  swapped=false;ValueAnimator a=ValueAnimator.ofInt(0,(int)ChartFlip.DURATION);flip=a;
   a.setDuration(ChartFlip.DURATION);a.setInterpolator(new LinearInterpolator());
   a.addUpdateListener(v->{if(flip!=a)return;motion=ChartFlip.at((Integer)v.getAnimatedValue());if(motion.back&&!swapped){swapped=true;publish(prepared,preparedBitmap);}invalidate();});
   a.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator done){
@@ -61,7 +82,7 @@ final class UsageChart extends View {
  private Bitmap renderDisk(Data data){
   if(base==null)return null;if(data==null||data.elapsed<=0)return base;
   Bitmap raster=Bitmap.createBitmap(base.getWidth(),base.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(raster);c.scale(base.getWidth()/400f,base.getWidth()/400f);
-  brush.setShader(null);brush.setColor(Color.WHITE);c.drawBitmap(base,null,new RectF(0,0,400,480),brush);
+  brush.setShader(null);brush.setColor(Color.WHITE);c.drawBitmap(base,null,diskBounds,brush);
   float start=-90;List<Float> boundaries=new ArrayList<>();
   for(Map.Entry<String,Long> entry:data.subjects.entrySet()){if(entry.getValue()<=0)continue;float sweep=360f*entry.getValue()/data.elapsed;int col=data.palette.getOrDefault(entry.getKey(),SubjectPalette.UNASSIGNED);boundaries.add(start);
    brush.setShader(new RadialGradient(178,132,280,new int[]{mix(col,Color.WHITE,.10f),col,mix(col,Color.BLACK,.13f)},new float[]{0,.5f,1},Shader.TileMode.CLAMP));c.drawArc(face,start,sweep,true,brush);start+=sweep;}
@@ -84,10 +105,10 @@ final class UsageChart extends View {
    camera.save();camera.setLocation(0,0,-16);camera.rotateY(f.yaw);camera.getMatrix(matrix);camera.restore();matrix.preTranslate(-200,-194);matrix.postTranslate(200,194);
    c.concat(matrix);c.scale(f.scale,f.scale,200,194);
   }
-  brush.setShader(null);brush.setColor(Color.WHITE);if(f==null||Math.abs(f.yaw)<88.5f)c.drawBitmap(diskBitmap==null?base:diskBitmap,null,new RectF(0,0,400,480),brush);
+  brush.setShader(null);brush.setColor(Color.WHITE);if(f==null||Math.abs(f.yaw)<88.5f)c.drawBitmap(diskBitmap==null?base:diskBitmap,null,diskBounds,brush);
   if(f!=null&&Math.abs(f.yaw)<88.5f&&f.shine>.005){brush.setShader(new LinearGradient(42,10,350,388,new int[]{0x00ffffff,((int)(255*f.shine))<<24|0xffffff,0x00ffffff},new float[]{0,.38f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);}
   c.restore();
   brush.setTypeface(headingFont);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,403,brush);
-  brush.setTypeface(totalFont);brush.setTextSize(36);brush.setColor(fg);long ms=shown==null?0:shown.elapsed;String text=(ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
+  brush.setTypeface(totalFont);brush.setTextSize(36);brush.setColor(fg);String text=durationText;float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
  }
 }

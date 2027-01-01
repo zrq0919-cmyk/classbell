@@ -25,6 +25,7 @@ final class SwitchLens {
  }
  static final class Optics {
   private static volatile RuntimeShader prepared;private static Paint paint;private static final float[] pair=new float[2],rgba=new float[4];private static int lastCard,lastTrack;private static float lastTX=Float.NaN,lastTY,lastTW,lastTH,lastDensity=Float.NaN;private static volatile boolean unavailable;private static boolean preparing;
+  private static float lastCX,lastCY,lastW,lastH,lastAmount;
   static boolean ready(){return prepared!=null&&!unavailable;}
   // Compilation has no View/Canvas dependency. A single worker creates the object,
   // then volatile publication transfers exclusive ownership to the UI draw path.
@@ -53,13 +54,14 @@ final class SwitchLens {
   static boolean draw(Canvas c,float cx,float cy,float w,float h,float tx,float ty,float tw,float th,int card,int track,float density,float amount){
    RuntimeShader shader=prepared;if(shader==null||unavailable)return false;
    try{
-    if(paint==null){paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setShader(shader);lastTX=Float.NaN;lastDensity=Float.NaN;lastCard=lastTrack=0;}
-    vector(shader,"lc",cx,cy);vector(shader,"ls",w/2,h/2);
+    if(paint==null){paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setShader(shader);lastTX=lastCX=lastW=lastAmount=Float.NaN;lastDensity=Float.NaN;lastCard=lastTrack=0;}
+    if(cx!=lastCX||cy!=lastCY){vector(shader,"lc",cx,cy);lastCX=cx;lastCY=cy;}
+    if(w!=lastW||h!=lastH){vector(shader,"ls",w/2,h/2);lastW=w;lastH=h;}
     if(tx!=lastTX||ty!=lastTY||tw!=lastTW||th!=lastTH){vector(shader,"tc",tx,ty);vector(shader,"ts",tw/2,th/2);lastTX=tx;lastTY=ty;lastTW=tw;lastTH=th;}
     if(card!=lastCard){color(shader,"card",card);lastCard=card;}
     if(track!=lastTrack){color(shader,"track",track);lastTrack=track;}
     if(density!=lastDensity){shader.setFloatUniform("density",density);lastDensity=density;}
-    shader.setFloatUniform("lift",amount);
+    if(amount!=lastAmount){shader.setFloatUniform("lift",amount);lastAmount=amount;}
     c.drawRect(cx-w/2-1,cy-h/2-1,cx+w/2+1,cy+h/2+1,paint);return true;
    }catch(RuntimeException|LinkageError|OutOfMemoryError e){unavailable=true;prepared=null;paint=null;return false;}
   }
