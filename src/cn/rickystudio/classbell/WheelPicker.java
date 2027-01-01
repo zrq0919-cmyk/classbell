@@ -58,6 +58,9 @@ final class WheelPicker extends View {
  void setOnChange(OnChange value){listener=value;}
  void setTheme(boolean dark,int fg,int muted){this.dark=dark;this.fg=fg;this.muted=muted;invalidate();}
  void setReducedMotion(boolean value){reducedMotion=value;if(value&&settle!=null){cancelSettle();move(chosen,false);}}
+ // The outgoing sheet still draws during the lateral slide, but must
+ // not keep ticking or change its draft while another page owns input.
+ void freezeForPageTransition(){cancelSettle();releaseVelocity();releaseDetent();scrollFinished=-1;touching=dragging=false;if(chosen>=0)move(chosen,false);}
  int getSelectedIndex(){return chosen;}
  /** Confirming a sheet stops pending inertia and returns its intended settled draft. */
  int finishSelection(){int target=pendingTarget>=0?pendingTarget:chosen;cancelSettle();if(target>=0)move(target,false);return chosen;}

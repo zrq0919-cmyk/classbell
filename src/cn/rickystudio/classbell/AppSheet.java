@@ -210,9 +210,13 @@ final class AppSheet implements DialogInterface{
   int natural(AppSheet p,int w,int cap){
    p.panel.measure(MeasureSpec.makeMeasureSpec(Math.max(1,w),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(1,cap),MeasureSpec.AT_MOST));return Math.max(1,p.panel.getMeasuredHeight());
   }
+  void freezeWheels(View view){
+   if(view instanceof WheelPicker)((WheelPicker)view).freezeForPageTransition();
+   else if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)freezeWheels(group.getChildAt(i));}
+  }
   void transition(AppSheet next,int depth,boolean animate){
    if(current==null){initial(next,depth);return;}
-   if(current==next)return;
+   if(current==next)return;freezeWheels(current.panel);
    if(!animate||getWidth()<=0||getHeight()<=0){removeView(current.panel);initial(next,depth);return;}
    int w=getWidth(),cap=host.maxWindowHeight();
    fromHeight=Math.max(1,current.panel.getHeight());toHeight=natural(next,w,cap);
@@ -273,7 +277,7 @@ final class AppSheet implements DialogInterface{
   }
   @Override protected void onDraw(Canvas c){super.onDraw(c);clipShape();fill.setColor(host.owner.cardColor);c.drawPath(shape,fill);}
   @Override protected void dispatchDraw(Canvas c){clipShape();int save=c.save();c.clipPath(shape);super.dispatchDraw(c);c.restoreToCount(save);}
-  @Override public boolean onInterceptTouchEvent(MotionEvent e){return to!=null||super.onInterceptTouchEvent(e);}
-  @Override public boolean onTouchEvent(MotionEvent e){return to!=null||super.onTouchEvent(e);}
+  @Override public boolean onInterceptTouchEvent(MotionEvent e){return host.navPosted||to!=null||super.onInterceptTouchEvent(e);}
+  @Override public boolean onTouchEvent(MotionEvent e){return host.navPosted||to!=null||super.onTouchEvent(e);}
  }
 }
