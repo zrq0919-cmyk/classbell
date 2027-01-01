@@ -16,7 +16,8 @@ final class UsageChart extends View {
   String title(){return cumulative?"累计上课时长":"今日上课时长";}
  }
  interface Delegate {Data load(boolean cumulative);void changed(Data data);}
- final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface regular=Typeface.create("sans-serif-medium",0);
+ static Typeface weight(int value){if(android.os.Build.VERSION.SDK_INT>=28)return Typeface.create(Typeface.DEFAULT,value,false);return Typeface.create(value>=700?"sans-serif":value>=450?"sans-serif-medium":"sans-serif",value>=700?Typeface.BOLD:Typeface.NORMAL);}
+ final boolean night;final int fg,muted;final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG); final RectF face=new RectF(32,26,368,362);final Typeface headingFont=weight(600),totalFont=weight(750);
  final Camera camera=new Camera();final Matrix matrix=new Matrix();Bitmap base,diskBitmap,preparedBitmap;Data shown,prepared,rasterData;Delegate delegate;boolean requested,displayed,swapped;ValueAnimator flip;ChartFlip.Frame motion;
  UsageChart(Context c,boolean dark,int fg,int muted){super(c);night=dark;this.fg=fg;this.muted=muted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);setFocusable(true);setOnClickListener(v->toggle());}
  void bind(boolean cumulative,Delegate d){delegate=d;requested=displayed=cumulative;refresh();}
@@ -76,7 +77,7 @@ final class UsageChart extends View {
   brush.setShader(null);brush.setColor(Color.WHITE);if(f==null||Math.abs(f.yaw)<88.5f)c.drawBitmap(diskBitmap==null?base:diskBitmap,null,new RectF(0,0,400,480),brush);
   if(f!=null&&Math.abs(f.yaw)<88.5f&&f.shine>.005){brush.setShader(new LinearGradient(42,10,350,388,new int[]{0x00ffffff,((int)(255*f.shine))<<24|0xffffff,0x00ffffff},new float[]{0,.38f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);}
   c.restore();
-  brush.setTypeface(regular);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,403,brush);
-  brush.setTextSize(36);brush.setColor(fg);long ms=shown==null?0:shown.elapsed;String text=(ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
+  brush.setTypeface(headingFont);brush.setTextAlign(Paint.Align.CENTER);brush.setTextSize(18);brush.setColor(muted);c.drawText(shown==null?"今日上课时长":shown.title(),200,403,brush);
+  brush.setTypeface(totalFont);brush.setTextSize(36);brush.setColor(fg);long ms=shown==null?0:shown.elapsed;String text=(ms/3600000)+" 小时 "+(ms/60000%60)+" 分钟";float span=brush.measureText(text);if(span>366)brush.setTextSize(36*366/span);c.drawText(text,200,449,brush);c.restore();
  }
 }

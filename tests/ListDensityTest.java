@@ -22,6 +22,8 @@ public final class ListDensityTest {
   check("第二十节".equals(LessonRowGeometry.ordinal(20))&&"第二十四节".equals(LessonRowGeometry.ordinal(24)),"maximum supported plan");
   check(main.contains("r.setContentDescription(LessonRowGeometry.ordinal(slot+1)")&&main.contains("TextView name=lessonLabel(idx/2+1,16)")&&main.contains("TextView label=lessonLabel(k/2+1,16)"),"accessibility and all timetable labels agree");
   check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
-  System.out.println("Compact list typography, responsive time column and labels: 18 checks passed");
+  String chart=new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/UsageChart.java")),java.nio.charset.StandardCharsets.UTF_8);
+  check(chart.contains("headingFont=weight(600),totalFont=weight(750)")&&chart.contains("brush.setTypeface(headingFont)")&&chart.contains("brush.setTypeface(totalFont)")&&main.contains("usageTotal.setTypeface(UsageChart.weight(450))"),"statistics weight hierarchy: primary 750, heading 600, secondary 450");
+  System.out.println("Compact list typography, responsive time column and labels: 19 checks passed");
  }
 }
