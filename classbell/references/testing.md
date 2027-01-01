@@ -171,3 +171,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 ## 2027-01-01 内部预览新增
 - Sheet 栈几何 CourseSheet 60,846、Landscape 294,875，replay_sheet_stack.py 13 项真实源路由回放：单窗、多层、多次关闭合并、取消、草稿、减弱动效；模拟器需实际测嵌套内容和高度过渡、IME及返回，不把几何测试当真机手感。
 - Timer：24 组实际 Skia 光学栅格两态同色及中心同材质；整壳 ShellFeedback 快点、长按、取消、30/60/90/120/144Hz回弹；针遮罩 9 组 Skia 检查峰约48%、外部逐像素不变。保留通知/计时、课表及数据的原回归。实际设备手感与帧率仍待测。
+
+## 0.8.5 内部性能回归
+另跑 python tests/replay_render_caches.py（同名、异名、关闭、失效、后台过期、容量及尺寸边界）与 tests/check_timer_glass.py（完整入口和按钮入口逐像素比较）。区分固定路径首帧、全流程卡顿和手机验收。保留实际输入样本量和缺测，勿将驱动编译换算成动画时长。

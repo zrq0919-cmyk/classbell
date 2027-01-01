@@ -86,4 +86,3 @@ java = out/"Replay.java"
 java.write_text(code, encoding="utf8")
 subprocess.run(["javac","-encoding","UTF-8","-d",out,java], check=True)
 subprocess.run(["java","-cp",out,"Replay"], check=True)
-
