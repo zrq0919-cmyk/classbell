@@ -22,9 +22,13 @@ public final class Main extends Activity {
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("page",page);out.putBoolean("cumulativeUsage",cumulativeUsage);out.putBoolean("directory",directorySheet!=null&&directorySheet.isShowing());out.putInt("scroll",root==null?0:root.getScrollY());}
  android.graphics.drawable.GradientDrawable rounded(int fill,int radius){return GlassDock.shape(fill,dp(radius),0);}
  TextView simple(String value,int size,int clr){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(clr);t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1f);return t;}
+ LinearLayout sectionHeader(){
+  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);return row;
+ }
+ TextView sectionCaption(String label){TextView caption=simple(label,15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));return caption;}
  void section(String label,String action,View.OnClickListener click){
-  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);
-  TextView caption=simple(label,15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout row=sectionHeader();
+  TextView caption=sectionCaption(label);row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
   if(action!=null){TextView a=simple(action,16,fg);a.setGravity(Gravity.CENTER);a.setPadding(dp(9),dp(9),dp(3),dp(9));a.setMinHeight(dp(48));a.setClickable(true);a.setFocusable(true);a.setOnClickListener(click);row.addView(a);}
  }
  void card(){
@@ -139,7 +143,7 @@ public final class Main extends Activity {
  void segmented(String[] labels,int chosen,Pick pick,Pick onTouchPreview,boolean compact,boolean themeControl){
   final int inset=dp(4),height=dp(CapsuleGeometry.HEIGHT);FrameLayout wrap=new FrameLayout(this);
   wrap.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK,height/2f,0));
-  LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
+  LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=themeControl?0:dp(compact?4:10);wp.bottomMargin=themeControl?0:dp(4);box.addView(wrap,wp);
   View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
   if(themeControl)themeLabels=labelsLayer;
@@ -505,10 +509,20 @@ public final class Main extends Activity {
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
  String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.8.4";}}
  void aboutHeader(){
-  box=content;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(1),dp(16),dp(1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(24);rp.bottomMargin=dp(5);box.addView(row,rp);
-  TextView caption=simple("关于",15,night?0xffa8a8af:0xff6e6e75);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
-  FrameLayout tap=new FrameLayout(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,dp(48));tp.leftMargin=dp(8);row.addView(tap,tp);tap.setClickable(true);tap.setFocusable(true);tap.setContentDescription(ReleaseLink.badge(versionName())+"，查看 GitHub 最新版本");
-  TextView badge=simple(ReleaseLink.badge(versionName()),12,muted);badge.setPadding(dp(8),dp(4),dp(8),dp(4));badge.setGravity(Gravity.CENTER);badge.setBackground(rounded(night?0xff353535:0xffdedede,10));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);tap.addView(badge,bp);tap.setOnClickListener(v->openLatestRelease());
+  LinearLayout row=sectionHeader();
+  TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
+  FrameLayout tap=new FrameLayout(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.leftMargin=dp(8);row.addView(tap,tp);tap.setClickable(true);tap.setFocusable(true);tap.setContentDescription(ReleaseLink.badge(versionName())+"，查看 GitHub 最新版本");
+  TextView badge=simple(ReleaseLink.badge(versionName()),12,muted);badge.setPadding(dp(8),dp(1),dp(8),dp(1));badge.setGravity(Gravity.CENTER);badge.setBackground(rounded(night?0xff353535:0xffdedede,10));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);tap.addView(badge,bp);tap.setOnClickListener(v->openLatestRelease());
+  // Keep the version badge compact like the timetable header, but give its
+  // hit area the unused space above the row rather than increasing row height.
+  final LinearLayout headerHost=content;tap.post(()->{
+   if(content!=headerHost||!tap.isAttachedToWindow())return;
+   android.graphics.Rect hit=new android.graphics.Rect(0,0,tap.getWidth(),tap.getHeight());headerHost.offsetDescendantRectToMyCoords(tap,hit);
+   int extra=Math.max(0,dp(48)-hit.height()),below=Math.min(dp(5),extra/2);
+   hit.bottom+=below;hit.top-=Math.min(dp(24),extra-below);
+   int wide=Math.max(0,dp(48)-hit.width());hit.left-=wide/2;hit.right+=wide-wide/2;
+   headerHost.setTouchDelegate(new TouchDelegate(hit,tap));
+  });
  }
  void openLatestRelease(){
   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseLink.URL)));}catch(ActivityNotFoundException|SecurityException unavailable){sheetInfo("版本", "无法打开 GitHub。\n"+ReleaseLink.URL,"关闭");}

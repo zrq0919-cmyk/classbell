@@ -4,7 +4,9 @@ public final class ListDensityTest {
  static void check(boolean v,String message){if(!v)throw new AssertionError(message);}
  public static void main(String[] args)throws Exception {
   String main=new String(Files.readAllBytes(Paths.get("src/cn/rickystudio/classbell/Main.java")),java.nio.charset.StandardCharsets.UTF_8);
-  check(main.contains("caption=simple(label,15,night?0xffa8a8af:0xff6e6e75)") && main.contains("caption=simple(\"关于\",15,night?0xffa8a8af:0xff6e6e75)"),"consistent compact section labels in both themes");
+  check(main.contains("caption=simple(label,15,night?0xffa8a8af:0xff6e6e75)")&&main.contains("caption.setTypeface(Typeface.create(\"sans-serif\",Typeface.BOLD))")&&main.contains("caption=sectionCaption(\"关于\")")&&main.contains("caption=sectionCaption(label)"),"shared bold section captions in both themes");
+  check(main.contains("wp.topMargin=themeControl?0:dp(compact?4:10);wp.bottomMargin=themeControl?0:dp(4)")&&main.contains("row=sectionHeader()"),"appearance segment gets only the standard header margins");
+  check(main.contains("LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.leftMargin=dp(8)")&&main.contains("headerHost.setTouchDelegate(new TouchDelegate(hit,tap))"),"compact about header retains enlarged badge touch target");
   check(main.split("rounded\\(cardColor,20\\)",-1).length==3 && main.split("group.setPadding\\(dp\\(16\\),dp\\(2\\),dp\\(16\\),dp\\(2\\)\\)",-1).length==3,"both card types have same tight insets and radius");
   check(main.contains("rp.bottomMargin=dp(5)") && main.contains("row.setPadding(dp(16),dp(1),dp(16),dp(1))"),"aligned header and close card");
   check(main.split("r.setMinimumHeight\\(dp\\(48\\)\\)",-1).length>=4,"minimum 48dp row hit targets");
@@ -20,6 +22,6 @@ public final class ListDensityTest {
   check("第二十节".equals(LessonRowGeometry.ordinal(20))&&"第二十四节".equals(LessonRowGeometry.ordinal(24)),"maximum supported plan");
   check(main.contains("r.setContentDescription(LessonRowGeometry.ordinal(slot+1)")&&main.contains("TextView name=lessonLabel(idx/2+1,16)")&&main.contains("TextView label=lessonLabel(k/2+1,16)"),"accessibility and all timetable labels agree");
   check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
-  System.out.println("Compact list typography, responsive time column and labels: 16 checks passed");
+  System.out.println("Compact list typography, responsive time column and labels: 18 checks passed");
  }
 }
