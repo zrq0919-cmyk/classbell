@@ -174,3 +174,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 
 ## 0.8.5 内部性能回归
 另跑 python tests/replay_render_caches.py（同名、异名、关闭、失效、后台过期、容量及尺寸边界）与 tests/check_timer_glass.py（完整入口和按钮入口逐像素比较）。区分固定路径首帧、全流程卡顿和手机验收。保留实际输入样本量和缺测，勿将驱动编译换算成动画时长。
+
+## 0.8.7 内部性能回归
+运行 python tests/replay_frame_work.py、python tests/replay_drag_lens.py 和 0.8.5 的两项回归。统计页输入不变时观察静置帧数，跨分钟、微小占比累计到阈值及切面都要刷新。录入课程测试硬键盘零高度、软键盘适配及取消草稿。按 docs/performance-087.md 区分模拟器采样、时间步长回放与真机实测。
