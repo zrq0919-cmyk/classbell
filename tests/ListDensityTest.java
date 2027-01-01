@@ -17,9 +17,9 @@ public final class ListDensityTest {
   check(main.contains("label.addView(lessonLabel(slot+1,17)") && main.contains("text.setSpan(new LessonNumberSpan()") && main.contains("time.getPaint().measureText(time.getText().toString())"),"one label and font-scaled time column");
   check(LessonRowGeometry.ordinalWidth(17,19,9)==LessonRowGeometry.ordinalWidth(17,19,19),"single/two digit slots share column");
   check(LessonRowGeometry.ordinalWidth(34,38,38)>LessonRowGeometry.ordinalWidth(17,19,19),"column follows font scale");
-  float scale=LessonRowGeometry.ordinalScale(20,16),offset=LessonRowGeometry.ordinalOffset(-18,2,-15,1,scale);
-  check(Math.abs((-15*scale+offset)-(-18))<.01 && Math.abs((scale+offset)-2)<.01,"digit ink top/bottom match CJK");
-  check(LessonRowGeometry.ordinalScale(0,0)==1f,"empty font bounds fall back safely");
+  float offset=LessonRowGeometry.ordinalOffset(-18,2,-15,1);
+  check(Math.abs((-15+1)/2f+offset-(-18+2)/2f)<.01,"digit ink center matches CJK without scaling");
+  check(LessonRowGeometry.ordinalOffset(-18,2,-18,2)==0f,"already centered glyphs unchanged");
   check(main.contains("subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END)")&&main.contains("subject.isEmpty()")&&main.contains("r.setContentDescription("),"full names remain accessible; empty slots still have numbers");
   System.out.println("Compact list typography, responsive time column and labels: 16 checks passed");
  }

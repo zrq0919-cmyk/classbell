@@ -112,7 +112,7 @@ public final class Main extends Activity {
  // actual glyph ink rather than the unrelated Latin/CJK font boxes.
  TextView lessonLabel(int number,int size){
   String n=Integer.toString(number);TextView v=simple("",size,fg);
-  v.setTypeface(Typeface.DEFAULT);v.setSingleLine(true);v.setFontFeatureSettings("'tnum'");
+  v.setSingleLine(true);
   android.text.SpannableString text=new android.text.SpannableString("第"+n+"节");
   text.setSpan(new LessonNumberSpan(),1,1+n.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   v.setText(text);return v;
