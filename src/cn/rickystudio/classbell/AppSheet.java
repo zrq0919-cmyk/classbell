@@ -110,14 +110,14 @@ final class AppSheet implements DialogInterface{
   secondary=cancel==null?null:button(cancel,false);
   if(secondary!=null){
    ((SheetActionButton)secondary).setIcon(SheetActionButton.BACK,cancel);
-   ((SheetActionButton)secondary).clearGlass(true);
+   ((SheetActionButton)secondary).neutralGlass(true);
    footer.addView(secondary,new LinearLayout.LayoutParams(c.dp(CapsuleGeometry.HEIGHT),c.dp(CapsuleGeometry.HEIGHT)));
    secondary.setOnClickListener(v->dismiss());
   }
   primary=confirm==null?null:button(confirm,true);
   if(primary!=null){
    boolean onlyBack=secondary==null&&(confirm.startsWith("返回")||confirm.equals("关闭"));
-   if(onlyBack){((SheetActionButton)primary).setIcon(SheetActionButton.BACK,confirm);((SheetActionButton)primary).clearGlass(true);}
+   if(onlyBack){((SheetActionButton)primary).setIcon(SheetActionButton.BACK,confirm);((SheetActionButton)primary).neutralGlass(true);}
    backPair=secondary!=null;
    if(backPair)footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(onlyBack?c.dp(CapsuleGeometry.HEIGHT):backPair?c.dp(150):0,c.dp(CapsuleGeometry.HEIGHT),onlyBack||backPair?0:1);
@@ -127,16 +127,16 @@ final class AppSheet implements DialogInterface{
  }
  Button button(String label,boolean primary){
   SheetActionButton b=new SheetActionButton(owner);b.setText(label);b.setAllCaps(false);b.setTextSize(16);owner.styleAction(b,primary);if(!primary)b.setTextColor(owner.fg);
-  if(label.startsWith("返回")){b.setIcon(SheetActionButton.BACK,label);b.clearGlass(true);}
+  if(label.startsWith("返回")){b.setIcon(SheetActionButton.BACK,label);b.neutralGlass(true);}
   return b;
  }
  // Three actions form a single balanced footer; no duplicate action row in the body.
- Button threeActionFooter(String sideLabel,int glyph,boolean clearCenter,boolean compactWheel){
+ Button threeActionFooter(String sideLabel,int glyph,boolean neutralCenter,boolean compactWheel){
   if(secondary==null||primary==null)throw new IllegalStateException("Three actions require a back and a center");
   threeActions=true;backPair=false;if(compactWheel)wheelReduction=54;
-  SheetActionButton back=(SheetActionButton)secondary;back.setIcon(SheetActionButton.BACK,secondary.getContentDescription()!=null?secondary.getContentDescription().toString():secondary.getText().toString());back.clearGlass(true);
-  if(clearCenter)((SheetActionButton)primary).clearGlass(false);
-  SheetActionButton side=(SheetActionButton)button(sideLabel,false);side.setIcon(glyph,sideLabel);side.clearGlass(true);
+  SheetActionButton back=(SheetActionButton)secondary;back.setIcon(SheetActionButton.BACK,secondary.getContentDescription()!=null?secondary.getContentDescription().toString():secondary.getText().toString());back.neutralGlass(true);
+  if(neutralCenter)((SheetActionButton)primary).neutralGlass(false);
+  SheetActionButton side=(SheetActionButton)button(sideLabel,false);side.setIcon(glyph,sideLabel);side.neutralGlass(true);
   footer.removeAllViews();
   int size=owner.dp(CapsuleGeometry.HEIGHT);
   footer.addView(back,new LinearLayout.LayoutParams(size,size));

@@ -2,7 +2,7 @@
 name: classbell
 description: Maintain Ricky's native offline Android ClassBell simulated timetable app; use for course timers, ColorOS live notifications, UI and release updates.
 ---
-# 课铃 · 0.9.7 · 50dp
+# 课铃 · 0.9.8 · 50dp
 公开仓库：https://github.com/zrq0919-cmyk/classbell 。项目内 `classbell/` 为唯一权威 Skill；开始先核对最新 commit/tag，按需读下方 references。
 
 ## 不变约束
@@ -16,7 +16,7 @@ description: Maintain Ricky's native offline Android ClassBell simulated timetab
 
 - 二级及以下普通滚动页：顶部安全区固定标题、仅局部真实毛玻璃随滚动更新，边界硬切不渐隐，正文滚入顶部时按前12dp滚动距离渐显4dp略暗静态光泽玻璃倒角（凹暗肩、内高光、细边，滚回顶端消失）；底部渐隐约5.5dp，溢出正文借用至多12dp操作区间隙，固定按钮原位。动作按钮恢复0.9.0等性能材质，不采样正文、不重绘背景；独立滚轮标题、Tabbar及计时按钮不变。
 
-- Tabbar 动态折射/色散定稿，独立于普通动作按钮，不再改动；普通动作按钮保留现有省性能静态玻璃标准，禁止为其新增实时背景渲染。多于两个底部动作统一一行，所有返回/取消及仅关闭的返回动作使用左对齐透明静态玻璃圆钮左箭头，保留原语义读屏标签；选课目录左返回、中间短透明编辑、右透明添加＋，三钮同高对称，去除上方按钮且面板缩短54dp。编辑课程移除操作同一底栏并保留确认。
+- Tabbar 动态折射/色散定稿，独立于普通动作按钮，不再改动；普通动作按钮保留现有省性能静态玻璃标准及原浅灰/深灰底，禁止为其新增实时背景渲染；普通动作和实色数值按钮共享 Tabbar 的 ShellFeedback 80ms压下、快点45ms压下、240ms弹性回弹，只变视觉绘制不缩触控区。多于两个底部动作统一一行，所有返回/取消及仅关闭的返回动作使用左对齐原略灰静态玻璃圆钮左箭头，保留原语义读屏标签；选课目录左返回、中间短略灰编辑、右略灰添加＋，三钮同高对称，去除上方按钮且面板缩短54dp。编辑课程移除操作同一底栏并保留确认。
 
 ## PC 预览
 - 日常 UI/动效与小修优先以官方 Android 16 AVD（ClassBellPreview）验收，`tools/preview-windows.ps1 -Watch` 仅构建干净已提交版本，约每3秒检查，独立 preview 包/签名/数据，通过 ADB 自动覆盖，仅允许准确 AVD；不开机不部署，不接触手机。Windows D 盘环境及「课铃 - PC预览」快捷方式已就绪；WHPX、Android 16、RTX 2060 渲染、简体中文、0.8.4 安装启动与自动更新已验。关闭专用 AVD 后隐藏 watcher 自动退出。详见项目 `tools/preview-windows.md`。确认一批改动后再发正式 APK；真机流体云/触感/帧率仍独立验收。

@@ -2,17 +2,16 @@ package cn.rickystudio.classbell;
 import android.graphics.*;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
-import android.widget.Button;
 
-/** Static clear optical buttons use the existing cached card material. */
-final class SheetActionButton extends Button {
+/** Static neutral optical buttons use the existing cached card material. */
+final class SheetActionButton extends ElasticButton {
  static final int BACK=1,PLUS=2,MINUS=3;
  final Main owner;final Paint iconPaint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path iconPath=new Path();
  int icon;
  SheetActionButton(Main c){super(c);owner=c;iconPaint.setStyle(Paint.Style.STROKE);iconPaint.setStrokeCap(Paint.Cap.ROUND);iconPaint.setStrokeJoin(Paint.Join.ROUND);}
  void setIcon(int icon,String label){this.icon=icon;setText("");setContentDescription(label);setPadding(0,0,0,0);invalidate();}
- void clearGlass(boolean circle){
-  setBackground(new RippleDrawable(ColorStateList.valueOf(owner.night?0x36ffffff:0x20000000),new SheetGlass(owner,owner.night,false,owner.cardColor,owner.cardColor,circle),new DockSilhouette.Chip(0xffffffff,circle)));
+ void neutralGlass(boolean circle){
+  setBackground(new RippleDrawable(ColorStateList.valueOf(owner.night?0x36ffffff:0x20000000),new SheetGlass(owner,owner.night,false,DockStyle.actionFill(false,owner.night),owner.cardColor,circle),new DockSilhouette.Chip(0xffffffff,circle)));
   setBackgroundTintList(null);setTextColor(owner.fg);setElevation(0);setStateListAnimator(null);if(circle)setPadding(0,0,0,0);
  }
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(icon==0)return;

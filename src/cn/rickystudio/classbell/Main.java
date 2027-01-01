@@ -550,7 +550,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.7";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.8";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -577,7 +577,7 @@ public final class Main extends Activity {
  String readRaw(int id){try(java.io.InputStream in=getResources().openRawResource(id);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=in.read(b))>=0;)out.write(b,0,n);return out.toString("UTF-8");}catch(java.io.IOException ex){return "";}}
  LinearLayout sheetColumn(){LinearLayout col=new LinearLayout(this);col.setOrientation(1);return col;}
  void sheetInfo(String title,String body,String close){TextView text=simple(body,16,fg);new AppSheet(this,title,text,null,close).show();}
- Button controlButton(String value,boolean primary){Button button=new Button(this);button.setAllCaps(false);button.setText(value);button.setTextSize(16);styleAction(button,primary);return button;}
+ Button controlButton(String value,boolean primary){Button button=new ElasticButton(this);button.setAllCaps(false);button.setText(value);button.setTextSize(16);styleAction(button,primary);return button;}
  WheelPicker wheel(java.util.List<String> values,int selected,String label){
   WheelPicker picker=new WheelPicker(this,night,fg,muted,values,selected,null);picker.setAccessibilityLabel(label);return picker;
  }
@@ -586,7 +586,7 @@ public final class Main extends Activity {
  // A value changes an input rather than triggering an action: keep the same solid
  // secondary palette and continuous silhouette, without the optical glass shader.
  Button valueButton(String value){
-  Button b=new Button(this);b.setAllCaps(false);b.setText(value);b.setTextSize(16);
+  Button b=new ElasticButton(this);b.setAllCaps(false);b.setText(value);b.setTextSize(16);
   b.setTextColor(DockStyle.actionText(false,night));b.setTypeface(Typeface.create("sans-serif-medium",0));
   b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(night?0x36ffffff:0x20000000),new DockSilhouette.Chip(DockStyle.actionFill(false,night),false),new DockSilhouette.Chip(0xffffffff,false)));
   b.setBackgroundTintList(null);styleCapsuleText(b);b.setElevation(0);b.setStateListAnimator(null);
