@@ -108,13 +108,20 @@ public final class Main extends Activity {
    super.onMeasure(widthSpec,heightSpec);
   }
  }
+ // Keep CJK and digits in one text run; the fixed-width digit span aligns
+ // actual glyph ink rather than the unrelated Latin/CJK font boxes.
+ TextView lessonLabel(int number,int size){
+  String n=Integer.toString(number);TextView v=simple("",size,fg);
+  v.setTypeface(Typeface.DEFAULT);v.setSingleLine(true);v.setFontFeatureSettings("'tnum'");
+  android.text.SpannableString text=new android.text.SpannableString("第"+n+"节");
+  text.setSpan(new LessonNumberSpan(),1,1+n.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  v.setText(text);return v;
+ }
  void lessonRow(int slot,String subject,int begin,int end){
   LessonListRow r=new LessonListRow();r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),dp(6),dp(1),dp(6));r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout label=new LinearLayout(this);label.setGravity(Gravity.CENTER_VERTICAL);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
   if(subject.isEmpty()){
-   label.addView(simple("第",17,fg),new LinearLayout.LayoutParams(-2,-2));
-   TextView number=simple(Integer.toString(slot+1),17,fg);number.setTypeface(Typeface.MONOSPACE);number.setGravity(Gravity.CENTER);number.setSingleLine(true);number.setMinWidth(dp(22));label.addView(number,new LinearLayout.LayoutParams(-2,-2));
-   label.addView(simple("节",17,fg),new LinearLayout.LayoutParams(-2,-2));
+   label.addView(lessonLabel(slot+1,17),new LinearLayout.LayoutParams(-2,-2));
   }else{
    TextView subjectText=simple(subject,17,fg);subjectText.setSingleLine(true);subjectText.setEllipsize(android.text.TextUtils.TruncateAt.END);label.addView(subjectText,new LinearLayout.LayoutParams(0,-2,1));
   }
@@ -579,7 +586,7 @@ public final class Main extends Activity {
     LinearLayout list=sheetColumn();int previousBlock=-1;
     for(int idx=0;idx<preview.length;idx+=2){
      int block=Schedule.block(preview[idx]);if(block!=previousBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(previousBlock<0?0:18);lp.bottomMargin=dp(6);list.addView(heading,lp);previousBlock=block;}
-     LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(9),0,dp(9));list.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView name=simple("第 "+(idx/2+1)+" 节",16,fg);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(simple(format(preview[idx])+" – "+format(preview[idx+1]),16,fg));if(idx+2<preview.length){View sep=new View(this);sep.setBackgroundColor(separator);list.addView(sep,new LinearLayout.LayoutParams(-1,1));}}
+     LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(9),0,dp(9));list.addView(row,new LinearLayout.LayoutParams(-1,-2));TextView name=lessonLabel(idx/2+1,16);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(simple(format(preview[idx])+" – "+format(preview[idx+1]),16,fg));if(idx+2<preview.length){View sep=new View(this);sep.setBackgroundColor(separator);list.addView(sep,new LinearLayout.LayoutParams(-1,1));}}
     if(different){TextView note=simple("应用后会替换当前课表。",14,muted);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(13);list.addView(note,np);}
     AppSheet confirm=new AppSheet(this,"课表预览",list,"返回修改","应用课表");confirm.primary.setOnClickListener(x->{
       SubjectModel model=SubjectStore.readSafely(this);if(model==null){confirm.error("课程目录不可读，未替换课表");return;}model.remap(old,preview);
@@ -594,7 +601,7 @@ public final class Main extends Activity {
   LinearLayout rows=sheetColumn();AppSheet dialog=new AppSheet(this,"每日课表",rows,"取消","保存");final View[] target={null};
   Runnable update=new Runnable(){public void run(){
    int scrollY=dialog.scroll.getScrollY();rows.removeAllViews();int lastBlock=-1;
-   for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=simple("第 "+(k/2+1)+" 节",16,fg);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
+   for(int k=0;k<draft.size();k+=2){final int first=k;int block=Schedule.block(draft.get(k));if(block!=lastBlock){TextView heading=simple(Schedule.BLOCK_NAMES[block],18,fg);heading.setTypeface(Typeface.create("sans-serif-medium",0));heading.setPadding(0,dp(12),0,dp(3));rows.addView(heading);lastBlock=block;}TextView label=lessonLabel(k/2+1,16);label.setPadding(0,dp(10),0,dp(6));rows.addView(label);if(k/2==selectedLesson)target[0]=label;
     LinearLayout row=new LinearLayout(Main.this);row.setGravity(Gravity.CENTER_VERTICAL);
     for(int j=first;j<first+2;j++){final int item=j;Button b=valueButton((j%2==0?"上课 ":"下课 ")+format(draft.get(j)));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(CapsuleGeometry.HEIGHT),1);if(j==first)bp.rightMargin=dp(5);else bp.leftMargin=dp(5);row.addView(b,bp);
       b.setOnClickListener(v->chooseTime(item%2==0?"上课时间":"下课时间",draft.get(item),minute->{draft.set(item,minute);run();}));}
