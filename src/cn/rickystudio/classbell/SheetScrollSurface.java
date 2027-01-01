@@ -24,7 +24,7 @@ final class SheetScrollSurface extends FrameLayout {
  boolean headerGesture;
 
  SheetScrollSurface(Main c,ScrollView s,TextView t,View rows,int top){
-  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(SheetGeometry.HEADER_GAP);fadeDepth=c.dp(8);
+  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(SheetGeometry.HEADER_GAP);fadeDepth=c.dp(16);
   setClipChildren(true);setClipToPadding(true);
   content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
   // The spacer reserves exactly the same geometry as the visible heading, even with
@@ -87,8 +87,8 @@ final class SheetScrollSurface extends FrameLayout {
   int depth=Math.min(band,Math.max(1,owner.dp(4)));
   if(headerBevel==null||headerBevelDepth!=depth||headerBevelNight!=owner.night){
    headerBevelDepth=depth;headerBevelNight=owner.night;
-   int[] stops=owner.night?new int[]{0x00000000,0x21000000,0x2bffffff,0x60ffffff,0x19ffffff,0x2e000000}:
-     new int[]{0x00000000,0x13000000,0x32c9d1dc,0xbaffffff,0x4cffffff,0x24000000};
+   int[] stops=owner.night?new int[]{0x00000000,0x21000000,0x25ffffff,0x50ffffff,0x15ffffff,0x2e000000}:
+     new int[]{0x00000000,0x13000000,0x2cc9d1dc,0x9effffff,0x40ffffff,0x24000000};
    headerBevel=new LinearGradient(0,0,0,depth,stops,new float[]{0f,.25f,.48f,.65f,.84f,1f},Shader.TileMode.CLAMP);
   }
   int edgeSave=c.save();c.translate(0,band-depth);paint.setColor(Color.WHITE);
@@ -102,7 +102,7 @@ final class SheetScrollSurface extends FrameLayout {
    if(span!=fadeSpan||fade==null||card!=fadeColor){
     fadeSpan=span;fadeColor=card;int rgb=card&0xffffff;
     // Soft endpoints, a gentle midtone slope; identical anchored viewport.
-    fade=new LinearGradient(0,0,0,span,new int[]{rgb,0x26000000|rgb,0x5e000000|rgb,0xa1000000|rgb,0xd9000000|rgb,card},new float[]{0f,.2f,.4f,.6f,.8f,1f},Shader.TileMode.CLAMP);
+    fade=new LinearGradient(0,0,0,span,new int[]{rgb,0x07000000|rgb,0x1b000000|rgb,0x37000000|rgb,0x5a000000|rgb,0x80000000|rgb,0xa5000000|rgb,0xc8000000|rgb,0xe4000000|rgb,0xf8000000|rgb,card},new float[]{0f,.1f,.2f,.3f,.4f,.5f,.6f,.7f,.8f,.9f,1f},Shader.TileMode.CLAMP);
    }
    int mark=c.save();c.translate(0,h-span);paint.setColor(Color.WHITE);paint.setShader(fade);
    c.drawRect(0,0,w,span,paint);paint.setShader(null);c.restoreToCount(mark);
