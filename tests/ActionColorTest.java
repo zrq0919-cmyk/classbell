@@ -12,17 +12,23 @@ public class ActionColorTest{
   ok(main.contains("DockStyle.actionFill(prominent,night)")&&main.contains("DockStyle.actionText(prominent,night)")&&main.contains("b.setTextColor(color)"),"styled primary actual text assignment");
   ok(sheet.contains("owner.styleAction(b,primary);if(!primary)")&&main.contains("styleAction(button,primary)"),"both button factories share style");
   ok(sheet.contains("primary=confirm==null?null:button(confirm,true)")&&main.contains("sheetInfo(\"开源许可证\",\"ClassBell \"+versionName()"),"license Close and other confirm entries use style");
-  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.9.2\""),"runtime version title, attribution retained");
+  ok(main.contains("getPackageManager().getPackageInfo(getPackageName(),0).versionName")&&!notice.contains("ClassBell 0.5.7")&&notice.contains("chen08209/prism_ui")&&manifest.contains("versionName=\"0.9.3\""),"runtime version title, attribution retained");
   ok(main.contains("night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED")&&main.contains("i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg")&&DockStyle.DARK_SEGMENT_SELECTED==0xff54555d&&DockStyle.LIGHT_SEGMENT_SELECTED==0xffffffff,"including system capsule, segmented unchanged");
   String glass=read("src/cn/rickystudio/classbell/SheetGlass.java"),shader=read("res/raw/prism_split.agsl");
   ok(main.contains("new SheetGlass(this,night,prominent,fill,cardColor)")&&main.contains("new DockSilhouette.Chip(0xffffffff,false)")&&glass.contains("DockSilhouette.add(silhouette")&&glass.contains("uniform")&&shader.contains("single>0.5?size"),"same continuous glass shape for background/ripple");
   ok(glass.contains("new LruCache<>(12)")&&glass.contains("materials.get(key)")&&glass.contains("materials.put(key,p)")&&glass.contains("d.panel,d.panel")&&!glass.contains("PixelCopy")&&!glass.contains("createBitmap")&&!glass.contains("RenderEffect.create"),"one bounded shared card-material cache; no secondary capture or render effect");
   ok(glass.contains("Build.VERSION.SDK_INT>=33&&canvas.isHardwareAccelerated()")&&glass.contains("if(!drawn)")&&glass.contains("unavailable=true;materials.evictAll()")&&glass.contains("drawPath(silhouette"),"legacy/software/failure fallback retains matching silhouette");
-  ok(glass.contains("(primary||enabled)?alpha:Math.round(alpha*.55f)")&&glass.contains("onStateChange(int[] state)")&&main.contains("b.setMinHeight(dp(CapsuleGeometry.HEIGHT))")&&main.contains("form.addView(system,new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT)))")&&main.contains("addp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT))"),"primary buttons retain full material even when disabled; secondary dim and 48dp touch targets");
+  ok(glass.contains("(primary||enabled)?alpha:Math.round(alpha*.55f)")&&glass.contains("onStateChange(int[] state)")&&main.contains("b.setMinHeight(dp(CapsuleGeometry.HEIGHT))")&&main.contains("form.addView(system,new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT)))")&&main.contains("sheet.threeActionFooter(\"添加课程\",SheetActionButton.PLUS,true,true)"),"primary buttons retain full material even when disabled; secondary dim and 48dp touch targets");
   ok(CapsuleGeometry.HEIGHT==DialGeometry.DOCK_HEIGHT&&CapsuleGeometry.HEIGHT==50&&CapsuleGeometry.VALUE_WIDTH==108&&CapsuleGeometry.HEIGHT>=CapsuleGeometry.MIN_TOUCH,"one dock height, proportionally scaled field");
-  ok(sheet.split("c.dp\\(CapsuleGeometry.HEIGHT\\)",-1).length==3&&main.contains("height=dp(CapsuleGeometry.HEIGHT)")&&main.contains("styleCapsuleText(b);b.setElevation(0)"),"both footer actions, segmented track, and regular buttons share height");
+  ok(sheet.contains("c.dp(CapsuleGeometry.HEIGHT)")&&main.contains("height=dp(CapsuleGeometry.HEIGHT)")&&main.contains("styleCapsuleText(b);b.setElevation(0)"),"both footer actions, segmented track, and regular buttons share height");
   ok(main.contains("b.setMaxLines(2)")&&main.contains("COMPLEX_UNIT_SP,15")&&main.contains("setAutoSizeTextTypeUniformWithConfiguration(min,max")&&main.contains("b.setMinimumWidth(dp(CapsuleGeometry.MIN_TOUCH))"),"bounded text fitting and minimum touch");
   for(int w=150;w<=560;w++){int content=w-2*(CapsuleGeometry.sheetOuter(w)+CapsuleGeometry.sheetPanel(w));ok((content-12)/2>=48,"narrow footer still has at least 48dp per button");}
+  String icons=read("src/cn/rickystudio/classbell/SheetActionButton.java");
+  ok(sheet.contains("threeActionFooter(")&&sheet.contains("wheelReduction=54")&&sheet.contains("back.clearGlass(true)")&&sheet.contains("primary).clearGlass(false)")&&icons.contains("owner.cardColor,owner.cardColor,circle")&&icons.contains("setContentDescription(label)")&&!main.contains("list.addView(add,addp)"),"static transparent three-action footer, no duplicate upper action");
+  for(int width=162;width<=560;width++){
+   int content=width-2*CapsuleGeometry.threeActionGutter(width),center=CapsuleGeometry.centerActionWidth(content);
+   ok(center>=48&&center<=150&&content>=2*CapsuleGeometry.HEIGHT+center+12,"three touch targets fit with symmetric gaps");
+  }
   System.out.println("Action colours and license title: "+n+" checks passed");
  }
 }

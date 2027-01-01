@@ -550,7 +550,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.2";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.3";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -635,15 +635,16 @@ public final class Main extends Activity {
  void showSubjectDirectory(){
   if(directorySheet!=null&&directorySheet.isShowing())return;
   final LinearLayout list=sheetColumn();final AppSheet sheet=new AppSheet(this,"选课",list,"返回课表","编辑",false,true);directorySheet=sheet;
+  final Button add=sheet.threeActionFooter("添加课程",SheetActionButton.PLUS,true,true);
   sheet.setOnDismissListener(d->{if(directorySheet==sheet)directorySheet=null;});
   final String[] selectedId={null};final WheelPicker[] picker={null};final java.util.List<String> ids=new java.util.ArrayList<>();
   Runnable refresh=new Runnable(){public void run(){
    if(picker[0]!=null&&picker[0].getSelectedIndex()>=0&&picker[0].getSelectedIndex()<ids.size())selectedId[0]=ids.get(picker[0].getSelectedIndex());
    list.removeAllViews();ids.clear();picker[0]=null;
    SubjectModel subjects=SubjectStore.readSafely(Main.this);
-   if(subjects==null){sheet.primary.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
+   if(subjects==null){sheet.primary.setEnabled(false);add.setEnabled(false);TextView fail=simple("课程目录不可读，原记录已保留。",16,fg);list.addView(fail);list.addView(simple(SubjectStore.status(Main.this),13,muted));return;}
    Runnable changed=()->{layout();run();};java.util.Map<String,String> active=subjects.active();ids.addAll(active.keySet());
-   Button add=controlButton("添加课程 +",false);LinearLayout.LayoutParams addp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));addp.bottomMargin=dp(4);list.addView(add,addp);add.setOnClickListener(v->subjectEditor(null,changed));
+   add.setEnabled(true);add.setOnClickListener(v->subjectEditor(null,changed));
    java.util.List<String> labels=new java.util.ArrayList<>(active.values());if(labels.isEmpty())labels.add("暂无课程");
    WheelPicker wheel=wheel(labels,Math.max(0,ids.indexOf(selectedId[0])),"课程目录");picker[0]=wheel;wheel.setEnabled(!ids.isEmpty());list.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));sheet.primary.setEnabled(!ids.isEmpty());
    sheet.primary.setOnClickListener(v->{int index=wheel.finishSelection();if(index<0||index>=ids.size())return;String id=ids.get(index);selectedId[0]=id;subjectEditor(id,changed);});
@@ -654,7 +655,7 @@ public final class Main extends Activity {
   SubjectModel current=SubjectStore.readSafely(this);if(current==null){sheetInfo("选课","暂时无法读取课程目录，原记录已保留。","关闭");return;}
   LinearLayout form=sheetColumn();EditText input=new EditText(this);input.setSingleLine(true);input.setTextColor(fg);input.setHintTextColor(muted);input.setTextSize(17);input.setHint("输入课程名称");input.setText(id==null?"":current.name(id));input.setSelectAllOnFocus(true);input.setPadding(dp(14),0,dp(14),0);input.setBackground(rounded(night?0xff35353a:0xfff0f0f4,15));form.addView(input,new LinearLayout.LayoutParams(-1,dp(56)));
   AppSheet sheet=new AppSheet(this,id==null?"添加课程":"编辑课程",form,"取消","保存");
-  if(id!=null){Button archive=controlButton("移除课程",false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT));lp.topMargin=dp(12);form.addView(archive,lp);
+  if(id!=null){Button archive=sheet.threeActionFooter("移除课程",SheetActionButton.MINUS,false,false);
    archive.setOnClickListener(v->{TextView question=simple("移除后，本课表中的对应选课会解除，已记录的上课时长仍会保留。",16,fg);AppSheet confirm=new AppSheet(this,"移除课程",question,"取消","移除");confirm.primary.setOnClickListener(a->{SubjectModel latest=SubjectStore.readSafely(this);if(latest==null){confirm.error("目录不可读，原记录未修改");return;}try{latest.archive(id);SubjectStore.save(this,latest);confirm.dismiss();sheet.dismiss();changed.run();}catch(RuntimeException ex){confirm.error("无法保存，原记录未修改");}});confirm.show();});
   }
   sheet.primary.setOnClickListener(v->{try{SubjectModel latest=SubjectStore.read(this);if(id==null)latest.add(input.getText().toString());else latest.rename(id,input.getText().toString());SubjectStore.save(this,latest);sheet.dismiss();changed.run();}catch(RuntimeException e){sheet.error(e.getMessage()==null?"无法保存":e.getMessage());}});sheet.show();

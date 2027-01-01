@@ -29,7 +29,8 @@ final class AppSheet implements DialogInterface{
  final TextView error,headingView;final LinearLayout footer;final View bodyView;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
  final SheetScrollSurface safeScroll;
  final Rect bodyClip=new Rect();
- int measureCap=Integer.MAX_VALUE,lastAvailable=-1;
+ int measureCap=Integer.MAX_VALUE,lastAvailable=-1,wheelReduction=0;
+ boolean threeActions;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
  AppSheet(Main c,String heading,View body,String cancel,String confirm){this(c,heading,body,cancel,confirm,false);}
@@ -77,7 +78,7 @@ final class AppSheet implements DialogInterface{
    // Rotating the wheel changes the chosen item, not the sheet's scroll position.
    safeScroll=null;panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9);
    wheelFrame=new FrameLayout(c){@Override protected void onMeasure(int w,int h){
-    int safe=safeHeight(),cap=c.dp(SheetGeometry.wheelCap(Math.round(safe/c.getResources().getDisplayMetrics().density),error!=null&&error.getVisibility()==View.VISIBLE?32:0));
+    int safe=safeHeight(),cap=c.dp(Math.max(1,SheetGeometry.wheelCap(Math.round(safe/c.getResources().getDisplayMetrics().density),error!=null&&error.getVisibility()==View.VISIBLE?32:0)-wheelReduction));
     if(MeasureSpec.getMode(h)!=MeasureSpec.UNSPECIFIED)cap=Math.max(1,Math.min(cap,MeasureSpec.getSize(h)));
     super.onMeasure(w,MeasureSpec.makeMeasureSpec(cap,MeasureSpec.EXACTLY));
    }};
@@ -90,15 +91,39 @@ final class AppSheet implements DialogInterface{
   }
   bodyView=wheelBody?wheelFrame:safeScroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
-  footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
+  footer=new LinearLayout(c){@Override protected void onMeasure(int w,int h){
+   if(threeActions&&primary!=null&&primary.getLayoutParams()!=null){
+    int width=Math.round(MeasureSpec.getSize(w)/owner.getResources().getDisplayMetrics().density);
+    primary.getLayoutParams().width=owner.dp(CapsuleGeometry.centerActionWidth(width));
+   }
+   super.onMeasure(w,h);
+  }};footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
   secondary=cancel==null?null:button(cancel,false);
-  if(secondary!=null){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
+  if(secondary!=null){boolean back=cancel.startsWith("返回");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(back?c.dp(CapsuleGeometry.HEIGHT):0,c.dp(CapsuleGeometry.HEIGHT),back?0:1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
   primary=confirm==null?null:button(confirm,true);
   if(primary!=null){LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);if(secondary!=null)pp.leftMargin=c.dp(6);footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());}
   panel.setFocusableInTouchMode(true);
  }
  Button button(String label,boolean primary){
-  Button b=new Button(owner);b.setText(label);b.setAllCaps(false);b.setTextSize(16);owner.styleAction(b,primary);if(!primary)b.setTextColor(owner.fg);return b;
+  SheetActionButton b=new SheetActionButton(owner);b.setText(label);b.setAllCaps(false);b.setTextSize(16);owner.styleAction(b,primary);if(!primary)b.setTextColor(owner.fg);
+  if(label.startsWith("返回")){b.setIcon(SheetActionButton.BACK,label);b.clearGlass(true);}
+  return b;
+ }
+ // Three actions form a single balanced footer; no duplicate action row in the body.
+ Button threeActionFooter(String sideLabel,int glyph,boolean clearCenter,boolean compactWheel){
+  if(secondary==null||primary==null)throw new IllegalStateException("Three actions require a back and a center");
+  threeActions=true;if(compactWheel)wheelReduction=54;
+  SheetActionButton back=(SheetActionButton)secondary;back.setIcon(SheetActionButton.BACK,secondary.getContentDescription()!=null?secondary.getContentDescription().toString():secondary.getText().toString());back.clearGlass(true);
+  if(clearCenter)((SheetActionButton)primary).clearGlass(false);
+  SheetActionButton side=(SheetActionButton)button(sideLabel,false);side.setIcon(glyph,sideLabel);side.clearGlass(true);
+  footer.removeAllViews();
+  int size=owner.dp(CapsuleGeometry.HEIGHT);
+  footer.addView(back,new LinearLayout.LayoutParams(size,size));
+  footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
+  footer.addView(primary,new LinearLayout.LayoutParams(owner.dp(150),size));
+  footer.addView(new Space(owner),new LinearLayout.LayoutParams(0,1,1));
+  footer.addView(side,new LinearLayout.LayoutParams(size,size));
+  panel.requestLayout();return side;
  }
  void error(String message){error.setText(message);error.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);}
  void setOnDismissListener(DialogInterface.OnDismissListener listener){dismissListener=listener;}
@@ -137,7 +162,8 @@ final class AppSheet implements DialogInterface{
   int l=h.safeLeft(),r=h.safeRight(),target=h.panelWidth();
   int rightSafe=h.owner.landscape()&&target<h.owner.viewportWidth()-r?0:r;
   int contentWidth=Math.max(1,target-l-rightSafe),inner=Math.min(contentWidth,owner.dp(560));
-  int gutter=owner.dp(SheetGeometry.contentGutter(Math.round(inner/owner.getResources().getDisplayMetrics().density)));
+  int innerDp=Math.round(inner/owner.getResources().getDisplayMetrics().density);
+  int gutter=owner.dp(threeActions?CapsuleGeometry.threeActionGutter(innerDp):SheetGeometry.contentGutter(innerDp));
   int center=Math.max(0,contentWidth-inner)/2,padLeft=l+gutter+center,padRight=rightSafe+gutter+center;
   int padBottom=owner.dp(wheelBody?12:16)+h.contentBottomInset();
   if(panel.getPaddingLeft()!=padLeft||panel.getPaddingRight()!=padRight||panel.getPaddingBottom()!=padBottom)
