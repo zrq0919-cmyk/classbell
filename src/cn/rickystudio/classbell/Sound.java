@@ -22,7 +22,14 @@ final class Sound {
  }
  static String tone(Context c,boolean entering){migrate(c);return BellTone.resolve(p(c).getString(BellTone.key(entering),null),p(c).getString(BellTone.LEGACY,null),Settings.System.DEFAULT_NOTIFICATION_URI.toString());}
  static void saveTone(Context c,boolean entering,String tone){migrate(c);p(c).edit().putString(BellTone.key(entering),tone).apply();}
- static String title(Context c,boolean entering){String s=tone(c,entering);if(s.isEmpty())return "关闭";try{Ringtone r=RingtoneManager.getRingtone(c,Uri.parse(s));return r==null?"默认铃声":r.getTitle(c);}catch(RuntimeException ex){return "系统铃声";}}
+ static String title(Context c,boolean entering){return title(c,tone(c,entering));}
+ static String title(Context c,String s){
+  if(s.isEmpty())return "关闭";
+  Ringtone r=null;
+  try{r=RingtoneManager.getRingtone(c,Uri.parse(s));return r==null?"默认铃声":r.getTitle(c);}
+  catch(RuntimeException ex){return "系统铃声";}
+  finally{if(r!=null)try{r.stop();}catch(RuntimeException ignored){}}
+ }
  static AudioAttributes alarmAttributes(){return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();}
  static boolean priorityAllowsAlarms(NotificationManager manager,int filter){
   if(manager==null||filter!=NotificationManager.INTERRUPTION_FILTER_PRIORITY)return false;

@@ -12,6 +12,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class Main extends Activity {
+ final ToneTitles toneTitles=new ToneTitles();
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
@@ -457,7 +458,8 @@ public final class Main extends Activity {
    }
   }else{
    section("课铃",null,null);compactCard();
-   compactInfoRow("上课铃",Sound.title(this,true),null,v->chooseTone(true));line();compactInfoRow("下课铃",Sound.title(this,false),null,v->chooseTone(false));
+   ToneTitles.Pair names=toneTitles.read(this);
+   compactInfoRow("上课铃",names.start,null,v->chooseTone(true));line();compactInfoRow("下课铃",names.end,null,v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
    section("系统胶囊",null,null);compactCard();prioritySwitchRows();
    line();notificationStatus=compactInfoRow("通知权限",notificationStatusLabel(),null,v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
@@ -769,6 +771,6 @@ public final class Main extends Activity {
   if(page==0&&DailyRefresh.enabled(this)&&openSheets.isEmpty()&&timetableDay!=null&&!timetableDay.equals(java.time.LocalDate.now()))layout();
  }
  final Runnable pulse=new Runnable(){public void run(){if(foreground){if(ticks%3==0)refreshVisibleDay();tick(++ticks%5==0);handler.postDelayed(this,400);}}};
- protected void onResume(){super.onResume();foreground=true;if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
- protected void onPause(){TonePreview.stopActive();if(followPending!=null){cancelFollowPending();if(themeTransition==null||!themeTransition.active)applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
+ protected void onResume(){super.onResume();foreground=true;toneTitles.resume(this);if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(testing)Cue.sync(this);else Daily.sync(this,0);refreshNotificationStatus();refreshVisibleDay();tick(true);if(clockFace!=null)clockFace.setRunning(true);handler.removeCallbacks(pulse);handler.post(pulse);}
+ protected void onPause(){TonePreview.stopActive();toneTitles.pause(this);if(followPending!=null){cancelFollowPending();if(themeTransition==null||!themeTransition.active)applyThemeChoice("system");}if(usageChart!=null)usageChart.finishFlip();if(themeTransition!=null)themeTransition.finishNow(true);cancelTabFade();UsageStats.checkpoint(this);foreground=false;if(page==1&&themeSelection!=null&&followPending==null&&(themeTransition==null||!themeTransition.active)){String choice=ThemeMode.choice(this);themeSelection.accept("dark".equals(choice)?2:"light".equals(choice)?1:0);}if(content!=null){content.animate().cancel();content.setAlpha(1f);}if(route!=null&&route.target!=page){int target=route.target;route.request(target);commitPage(target);}if(clockFace!=null)clockFace.setRunning(false);handler.removeCallbacks(pulse);super.onPause();}
 }
