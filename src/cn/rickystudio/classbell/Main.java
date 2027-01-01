@@ -14,7 +14,36 @@ import android.widget.*;
 public final class Main extends Activity {
  final ToneTitles toneTitles=new ToneTitles();
  final DialSurface.Base clockBase=new DialSurface.Base(),chartBase=new DialSurface.Base();
- @Override protected void onStop(){clockBase.clear();chartBase.clear();super.onStop();}
+ // One optional static face for the adjacent statistics tab after a timer launch.
+ // Never wait for it. A fast tap, resize or background transition keeps the normal path.
+ boolean chartWarmAllowed=true;
+ final Runnable warmChart=this::warmTimerNeighbor;
+ void warmTimerNeighbor(){
+  if(!chartWarmAllowed||!foreground||page!=2||content==null||content.isLayoutRequested())return;
+  android.app.ActivityManager manager=getSystemService(android.app.ActivityManager.class);
+  if(manager==null||manager.isLowRamDevice())return;
+  final View timer=content;
+  int width=timer.getWidth()-timer.getPaddingLeft()-timer.getPaddingRight();
+  final int drawn=Math.min(width,dp(420)),size=Math.min(840,drawn);
+  if(size<=0)return;
+  final float edge=DialSurface.outline(getResources().getDisplayMetrics().density,drawn/400f);
+  final boolean dark=night;
+  if(chartBase.get(size,dark,edge)!=null)return;
+  try{
+   new Thread(()->{
+    try{
+     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+     android.graphics.Bitmap face=UsageChart.makeBase(size,dark,edge);
+     handler.post(()->{
+      if(chartWarmAllowed&&foreground&&page==2&&content==timer&&night==dark
+          &&Math.min(timer.getWidth()-timer.getPaddingLeft()-timer.getPaddingRight(),dp(420))==drawn
+          &&chartBase.get(size,dark,edge)==null)chartBase.put(face,dark,edge);
+     });
+    }catch(RuntimeException|OutOfMemoryError ignored){} // Optional. onSizeChanged still owns the miss.
+   },"ClassBell-chart-base").start();
+  }catch(RuntimeException|OutOfMemoryError ignored){}
+ }
+ @Override protected void onStop(){chartWarmAllowed=false;handler.removeCallbacks(warmChart);clockBase.clear();chartBase.clear();super.onStop();}
  FrameLayout themeLabels;java.util.function.IntConsumer themeSelection,themeSelectionRequest;
  LinearLayout box; ScrollView root; TextView title,digits,details,hint,notificationStatus; Button start; ClockFace clockFace; PlayControl playControl; boolean foreground; int fg,muted,bg,accent; boolean night,testing; int page=0,previousPage=0,cardColor,separator; FrameLayout frame; LinearLayout content; SplitDock dock; DockMotion.Route route;View topShade,bottomShade;int safeLeft,safeTop,safeRight,safeBottom;boolean edgeConfigured,insetsKnown;UsageChart usageChart;boolean cumulativeUsage;long usageSecond=-1;AppSheet directorySheet;LinearLayout usageLegend;TextView usageTotal;String legendKey="";View timerSpace;LinearLayout timerControls;int restoredScroll=-1;final java.util.Set<AppSheet> openSheets=new java.util.HashSet<>();ThemeTransition themeTransition;float themeTouchX,themeTouchY;FrameLayout tabLayer;boolean committingTab;int tabFadeSerial;java.time.LocalDate timetableDay;
  Handler handler=new Handler(Looper.getMainLooper()); Configuration lastConfig;int paintedWindow=0;Runnable followPending;final Runnable launchThemeSync=()->{if(followPending==null&&!isDestroyed()&&(themeTransition==null||!themeTransition.active))ThemeMode.sync(this);};int ticks=0; String message="";
@@ -435,6 +464,7 @@ public final class Main extends Activity {
    root=new ScrollView(this);root.setFillViewport(true);root.setClipToPadding(false);root.setVerticalScrollBarEnabled(false);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));
    topShade=makeShade();bottomShade=makeShade();frame.addView(topShade,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));frame.addView(bottomShade,new FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM));
    setContentView(frame);frame.post(this::edgeBars);
+   if(page==2)handler.postDelayed(warmChart,800);
    frame.setOnApplyWindowInsetsListener((v,i)->{applySafeInsets(i);return i;});
    frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){updateImmersiveLayout();for(AppSheet sheet:new java.util.ArrayList<>(openSheets))sheet.reflow();}});frame.requestApplyInsets();
   }else{if(usageChart!=null)usageChart.finishFlip();if(content!=null)content.animate().cancel();if(clockFace!=null)clockFace.setRunning(false);if(timerControls!=null&&timerControls.getParent()==frame)frame.removeView(timerControls);root.removeAllViews();}

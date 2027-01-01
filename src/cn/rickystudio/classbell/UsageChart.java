@@ -70,13 +70,16 @@ final class UsageChart extends View {
   float drawnSize=Math.max(1,Math.min(w,Math.round(h/1.2f)));
   float edge=DialSurface.outline(getResources().getDisplayMetrics().density,drawnSize/400f);
   base=background.get(size,night,edge);
-  if(base==null){
-   base=Bitmap.createBitmap(size,Math.round(size*1.2f),Bitmap.Config.ARGB_8888);
-   Canvas c=new Canvas(base);c.scale(size/400f,size/400f);
-   DialSurface.draw(c,brush,night,200,194,170,edge);
-   background.put(base,night,edge);
-  }
+  if(base==null){base=makeBase(size,night,edge);background.put(base,night,edge);}
   diskBitmap=renderDisk(shown);rasterData=shown;if(prepared!=null)preparedBitmap=renderDisk(prepared);
+ }
+ // No View, live statistics or shared Paint on the worker.
+ static Bitmap makeBase(int size,boolean night,float edge){
+  Bitmap result=Bitmap.createBitmap(size,Math.round(size*1.2f),Bitmap.Config.ARGB_8888);
+  Canvas c=new Canvas(result);c.scale(size/400f,size/400f);
+  Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+  DialSurface.draw(c,brush,night,200,194,170,edge);
+  return result;
  }
  static int mix(int a,int b,float t){return Color.rgb(Math.round(Color.red(a)*(1-t)+Color.red(b)*t),Math.round(Color.green(a)*(1-t)+Color.green(b)*t),Math.round(Color.blue(a)*(1-t)+Color.blue(b)*t));}
  private Bitmap renderDisk(Data data){
