@@ -11,7 +11,11 @@ final class SheetActionButton extends ElasticButton {
  SheetActionButton(Main c){super(c);owner=c;iconPaint.setStyle(Paint.Style.STROKE);iconPaint.setStrokeCap(Paint.Cap.ROUND);iconPaint.setStrokeJoin(Paint.Join.ROUND);}
  void setIcon(int icon,String label){this.icon=icon;setText("");setContentDescription(label);setPadding(0,0,0,0);invalidate();}
  void neutralGlass(boolean circle){
-  setBackground(new RippleDrawable(ColorStateList.valueOf(owner.night?0x36ffffff:0x20000000),new SheetGlass(owner,owner.night,false,DockStyle.actionFill(false,owner.night),owner.cardColor,circle),new DockSilhouette.Chip(0xffffffff,circle)));
+  SheetGlass glass=new SheetGlass(owner,owner.night,false,DockStyle.actionFill(false,owner.night),owner.cardColor,circle);
+  // The directory's neutral center keeps the same optical density even when empty.
+  // Button enabled state still governs input and accessibility.
+  glass.keepMaterialWhenDisabled=!circle;
+  setBackground(new RippleDrawable(ColorStateList.valueOf(owner.night?0x36ffffff:0x20000000),glass,new DockSilhouette.Chip(0xffffffff,circle)));
   setBackgroundTintList(null);setTextColor(owner.fg);setElevation(0);setStateListAnimator(null);if(circle)setPadding(0,0,0,0);
  }
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(icon==0)return;

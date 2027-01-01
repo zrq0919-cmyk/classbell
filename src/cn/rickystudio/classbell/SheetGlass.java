@@ -13,7 +13,7 @@ final class SheetGlass extends Drawable {
  final float density;
  final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG),primaryGlint=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Path silhouette=new Path(),primaryRidge=new Path();final RectF rect=new RectF();
- boolean enabled=true;int alpha=255;String materialKey;
+ boolean enabled=true,keepMaterialWhenDisabled;int alpha=255;String materialKey;
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel){this(c,night,primary,fill,panel,false);}
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel,boolean circle){
   context=c.getApplicationContext();this.night=night;this.primary=primary;this.fill=fill;this.panel=panel;this.circle=circle;
@@ -43,7 +43,7 @@ final class SheetGlass extends Drawable {
  static int blend(int a,int b,float k){return Color.rgb(Math.round(Color.red(a)*(1-k)+Color.red(b)*k),Math.round(Color.green(a)*(1-k)+Color.green(b)*k),Math.round(Color.blue(a)*(1-k)+Color.blue(b)*k));}
  @Override public void draw(Canvas canvas){
   if(rect.isEmpty())return;
-  int a=(primary||enabled)?alpha:Math.round(alpha*.55f);
+  int a=(primary||enabled||keepMaterialWhenDisabled)?alpha:Math.round(alpha*.55f);
   int save=canvas.save();canvas.translate(getBounds().left,getBounds().top);
   boolean drawn=Build.VERSION.SDK_INT>=33&&canvas.isHardwareAccelerated()&&Optics.draw(this,canvas,a);
   if(!drawn){
