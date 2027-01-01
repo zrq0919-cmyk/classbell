@@ -44,9 +44,7 @@ final class UsageChart extends View {
  @Override protected void onDetachedFromWindow(){ValueAnimator a=flip;flip=null;if(a!=null)a.cancel();prepared=null;preparedBitmap=null;motion=null;requested=displayed;super.onDetachedFromWindow();}
  @Override protected void onMeasure(int w,int h){float d=getResources().getDisplayMetrics().density;int width=MeasureSpec.getSize(w),size=Math.min(width,Math.round(420*d));setMeasuredDimension(resolveSize(width,w),resolveSize(Math.round(size*1.20f),h));}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){int size=Math.max(1,Math.min(840,Math.min(w,Math.round(h/1.2f))));base=Bitmap.createBitmap(size,Math.round(size*1.2f),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(base);c.scale(size/400f,size/400f);
-  brush.setShader(new RadialGradient(200,206,195,new int[]{night?0x9b000000:0x34434f65,night?0x70000000:0x20434f65,0x00000000},new float[]{0,.80f,1},Shader.TileMode.CLAMP));c.drawCircle(200,206,195,brush);
-  brush.setShader(new LinearGradient(57,24,320,370,night?new int[]{0xff505158,0xff222328,0xff42434a}:new int[]{0xfffdfdff,0xffb7becb,0xffe4e7ec},new float[]{0,.5f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,170,brush);
-  brush.setShader(new RadialGradient(175,130,280,night?new int[]{0xff2e3035,0xff222329,0xff15161b}:new int[]{0xfffcfcff,0xffeef0f4,0xffc5ccd5},new float[]{0,.56f,1},Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);diskBitmap=renderDisk(shown);rasterData=shown;if(prepared!=null)preparedBitmap=renderDisk(prepared);
+  float drawnSize=Math.max(1,Math.min(w,Math.round(h/1.2f)));DialSurface.draw(c,brush,night,200,194,170,DialSurface.outline(getResources().getDisplayMetrics().density,drawnSize/400f));diskBitmap=renderDisk(shown);rasterData=shown;if(prepared!=null)preparedBitmap=renderDisk(prepared);
  }
  static int mix(int a,int b,float t){return Color.rgb(Math.round(Color.red(a)*(1-t)+Color.red(b)*t),Math.round(Color.green(a)*(1-t)+Color.green(b)*t),Math.round(Color.blue(a)*(1-t)+Color.blue(b)*t));}
  private Bitmap renderDisk(Data data){
@@ -55,11 +53,11 @@ final class UsageChart extends View {
   brush.setShader(null);brush.setColor(Color.WHITE);c.drawBitmap(base,null,new RectF(0,0,400,480),brush);
   float start=-90;List<Float> boundaries=new ArrayList<>();
   for(Map.Entry<String,Long> entry:data.subjects.entrySet()){if(entry.getValue()<=0)continue;float sweep=360f*entry.getValue()/data.elapsed;int col=data.palette.getOrDefault(entry.getKey(),SubjectPalette.UNASSIGNED);boundaries.add(start);
-   brush.setShader(new LinearGradient(78,54,330,360,new int[]{mix(col,Color.WHITE,.08f),col,mix(col,Color.BLACK,.11f)},new float[]{0,.4f,1},Shader.TileMode.CLAMP));c.drawArc(face,start,sweep,true,brush);start+=sweep;}
+   brush.setShader(new RadialGradient(178,132,280,new int[]{mix(col,Color.WHITE,.10f),col,mix(col,Color.BLACK,.13f)},new float[]{0,.5f,1},Shader.TileMode.CLAMP));c.drawArc(face,start,sweep,true,brush);start+=sweep;}
   brush.setShader(null);
   // Fine radial separators clarify adjacent similar hues while maintaining the solid disk.
   if(boundaries.size()>1){brush.setColor(night?0x80302e34:0x9cffffff);brush.setStrokeWidth(1.3f);for(float a:boundaries){double r=Math.toRadians(a);c.drawLine(200,194,200+168*(float)Math.cos(r),194+168*(float)Math.sin(r),brush);}}
-  brush.setShader(new RadialGradient(133,65,280,new int[]{0x30ffffff,0x08ffffff,0x00ffffff},null,Shader.TileMode.CLAMP));c.drawCircle(200,194,168,brush);brush.setShader(null);return raster;
+  DialSurface.shadeSectors(c,brush,night,200,194,168);return raster;
  }
  @Override protected void onDraw(Canvas c){
   if(base==null)return;int size=Math.min(getWidth(),Math.round(getHeight()/1.2f));float scale=size/400f;c.save();c.translate((getWidth()-size)/2f,0);c.scale(scale,scale);

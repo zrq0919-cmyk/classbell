@@ -38,17 +38,7 @@ final class ClockFace extends View {
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(w>0&&h>0)makeFace(Math.min(w,h));}
  void makeFace(int size){
   face=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(face);c.scale(size/400f,size/400f);float x=200,y=195,r=174;
-  // Diffuse bottom shadow, shallow raised bevel and directional surface light.
-  p.setShader(new RadialGradient(x,y+15,195,new int[]{night?0xab000000:0x324c556a,night?0x9a000000:0x284c556a,0x00000000},new float[]{0,.82f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y+15,195,p);
-  p.setShader(new LinearGradient(52,30,305,368,night?new int[]{0xff52535a,0xff26272c,0xff45464e,0xff18191d}:new int[]{0xffffffff,0xffbfc6d2,0xffdfe3e9,0xffb4bbc8},new float[]{0,.35f,.8f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r,p);
-  p.setShader(new RadialGradient(178,132,280,night?new int[]{0xff292a30,0xff202126,0xff33343a,0xff17181c}:new int[]{0xfffcfcff,0xfff0f2f7,0xffe4e7ee,0xffbcc3ce},new float[]{0,.5f,.74f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r-2.3f,p);
-  p.setShader(new RadialGradient(x,y,r-2.3f,night?new int[]{0x00000000,0x00000000,0x38000000,0x72000000}:new int[]{0x00000000,0x00000000,0x140c2340,0x390c2340},new float[]{0,.85f,.97f,1},Shader.TileMode.CLAMP));c.drawCircle(x,y,r-2.3f,p);p.setShader(null);
-  // Hairline is measured in physical dp, independent of portrait/landscape dial diameter.
-  if(!night){
-   float outline=.65f*getResources().getDisplayMetrics().density*400f/size;
-   p.setColor(0x78000000);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(outline);
-   c.drawCircle(x,y,r-outline/2f,p);p.setStyle(Paint.Style.FILL);
-  }
+  DialSurface.draw(c,p,night,x,y,r,DialSurface.outline(getResources().getDisplayMetrics().density,size/400f));
   p.setStrokeCap(Paint.Cap.ROUND);
   for(int i=0;i<60;i++){
    double a=i*Math.PI/30-Math.PI/2;float sx=(float)Math.cos(a),sy=(float)Math.sin(a);boolean major=i%5==0,quarter=i%15==0;
