@@ -9,6 +9,7 @@ old,new=[skia.RuntimeEffect.MakeForShader(Path(p).read_text(encoding='utf8')) fo
 source_program=Path('res/raw/prism_split.agsl').read_text(encoding='utf8')
 noOptics=skia.RuntimeEffect.MakeForShader(source_program.replace('float2 transformed=shift*max(leftScale,float2(0.001));','float2 transformed=float2(0.0);').replace('part*=max(leftScale,float2(0.001));','part=float2(0.0);'))
 d=2.;w,h=554,100;left=438;padX,padY=36,20;W,H=w+padX*2,h+padY*2
+pressScale=1+16*50/62*d/left
 inset=round(4*50/56*d);lensW=(left+2*inset)/3;lensH=h-2*inset;pitch=lensW-2*inset
 def texture(night,flat=False):
     background=Image.new('RGBA',(w,h),(28,29,33,255) if night else (242,242,247,255))
@@ -27,7 +28,7 @@ def draw(effect,night,amount,position,press,flat=False,single=False):
     haze=skia.Image.fromarray(blurred,colorType=skia.ColorType.kRGBA_8888_ColorType,copy=True).makeShader()
     for k,v in [('source',source),('haze',haze),('previousSource',source),('previousHaze',haze)]:b.setChild(k,v)
     p=dict(size=[float(w),float(h)],single=float(single),leftWidth=float(left),density=d,
-           leftScale=[.935,.90] if press else [1.,1.],rightScale=[1.,1.],
+           leftScale=[pressScale,pressScale] if press else [1.,1.],rightScale=[1.,1.],
            tint=[.218,.218,.245,.48] if night else [244/255]*3+[147/255],contrast=-.4 if night else .4,
            fidelity=1.,saturation=1.925 if night else 2.1,rim=.35 if night else .6,hairline=0. if night else .35,tabWeight=1.)
     if effect is new or effect is noOptics:
@@ -94,7 +95,7 @@ if len(sys.argv)>2:
             bitmap=draw(new,night,amount,pos,press).astype('uint8')
             region.alpha_composite(Image.fromarray(bitmap,'RGBA'))
             labels=ImageDraw.Draw(region);fg='#f5f5f5' if night else '#111111'
-            scx=.935 if press else 1.;scy=.90 if press else 1.
+            scx=pressScale if press else 1.;scy=scx
             midX=padX+left/2;midY=padY+h/2
             selectedX=midX+(inset+lensW/2+pos*pitch-left/2)*scx
             if amount==0:
@@ -107,6 +108,6 @@ if len(sys.argv)>2:
             for i,title in enumerate(('Schedule','Settings','Stats','Timer')):
                 x=(midX+((i+.5)*left/3-left/2)*scx if i<3 else padX+w-h/2)
                 color='#00a6f0' if i==round(pos) else fg
-                labels.ellipse((x-9,midY-25,x+9,midY-7),outline=color,width=2);labels.text((x,midY+10),title,anchor='mm',fill=color)
+                labels.ellipse((x-9,midY-25,x+9,midY-7),outline=color,width=2);labels.text((x,midY+10),title,anchor='mm',fill=color if amount>0 else fg)
             x=col*W+col*10+10;y=row*(H+28)+20;board.paste(region,(x,y));tx.text((x,y-15),label+(' / dark' if night else ' / light'),fill='#252528')
     board.save(out/'drag-lens.png')
