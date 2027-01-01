@@ -70,17 +70,29 @@ public final class CourseSheetTest{
   }
   ok(sheet.contains("TextView title=c.sectionCaption(heading);headingView=title;title.setTextSize(wheelBody?22:24)"),"same primary section title font/weight/color, larger sheet size");
   ok(sheet.contains("setCanceledOnTouchOutside(true)")&&sheet.contains("owner.openSheets.remove(this)")&&sheet.contains("if(lastAvailable!=available)")&&sheet.contains("MeasureSpec.getMode(h)==MeasureSpec.AT_MOST)measureCap=MeasureSpec.getSize(h)"),"native cancellation, immediate lifecycle, guarded measure cap (no shrinking wrap feedback)");
-  ok(sheet.contains("courseList?c.dp(SheetGeometry.listCap(")&&sheet.contains("panel.addView(scroll,bp)")&&sheet.contains("panel.addView(footer,fp)")&&sheet.contains("setVerticalScrollBarEnabled(courseList)")&&sheet.contains("scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16))"),"ordinary header travels in bounded scroll viewport, not fixed chrome");
+  String surface=read("src/cn/rickystudio/classbell/SheetScrollSurface.java");
+  ok(sheet.contains("courseList?c.dp(SheetGeometry.listCap(")&&sheet.contains("panel.addView(safeScroll,bp)")&&sheet.contains("panel.addView(footer,fp)")&&sheet.contains("setVerticalScrollBarEnabled(courseList)")&&sheet.contains("scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16))"),"ordinary header fixed in bounded viewport above scrolling rows");
   ok(main.contains("time.setFontFeatureSettings(\"'tnum'\")")&&main.contains("new LinearLayout.LayoutParams(dp(128),-2)")&&main.contains("r.setOnClickListener(v->selectLesson(slot))"),"fixed-width range, still selectable without arrow");
   ok(daily.contains("getString(\"plan\",Schedule.serialize(Schedule.defaultPlan()))")&&main.contains("prefs.getInt(\"genLesson\",old[1]-old[0])")&&main.contains("prefs.getInt(\"genRest\",defaultRest)"),"existing persisted plan/settings respected");
   for(int h=200;h<=1600;h+=4)for(int error:new int[]{0,32}){int cap=SheetGeometry.wheelCap(h,error);ok(cap>0&&cap<=268&&cap+SheetGeometry.WHEEL_CHROME+error<=h,"wheel body fits with fixed header/footer");count++;}
-  ok(sheet.contains("wheelFrame.addView(body")&&sheet.contains("panel.addView(wheelFrame,bp)")&&sheet.contains("panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9)")&&sheet.contains("content.addView(title,new LinearLayout.LayoutParams(-1,-2))")&&sheet.contains("content.addView(body,contentBody)")&&sheet.contains("scroll.addView(content,new ScrollView.LayoutParams(-1,-2))"),"wheel separate from scroll");
+  ok(sheet.contains("wheelFrame.addView(body")&&sheet.contains("panel.addView(wheelFrame,bp)")&&sheet.contains("panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9)")&&surface.contains("content.addView(spacer,")&&surface.contains("addView(title,tp)")&&surface.contains("scroll.addView(content,new ScrollView.LayoutParams(-1,-2))"),"wheel separate from scroll");
   String picker=read("src/cn/rickystudio/classbell/WheelPicker.java");
   ok(picker.contains("HapticFeedbackConstants.CLOCK_TICK")&&picker.contains("freezeForPageTransition(){cancelSettle();releaseVelocity();releaseDetent()")&&picker.contains("isHapticFeedbackEnabled()")&&picker.contains("requestDisallowInterceptTouchEvent(true)"),"system tick, no parent drag");
   ok(sheet.contains("scroll.setOverScrollMode(View.OVER_SCROLL_NEVER)")&&!sheet.contains("OVER_SCROLL_IF_CONTENT_SCROLLS")
    &&sheet.contains("scroll.setVerticalFadingEdgeEnabled(false);scroll.setHorizontalFadingEdgeEnabled(false)")
    &&sheet.contains("scroll.setClipChildren(true);scroll.setClipToPadding(true)"),"no native overscroll edge flash/stretch; viewport stays clipped");
-  ok(main.contains("dialog.scrollToContent(target[0])")&&sheet.contains("scroll.offsetDescendantRectToMyCoords(target,location)")&&sheet.contains("scroll.scrollTo(0,location.top)"),"initial selected lesson scroll offset includes the heading");
+  ok(main.contains("dialog.scrollToContent(target[0])")&&sheet.contains("scroll.offsetDescendantRectToMyCoords(target,location)")&&sheet.contains("scroll.scrollTo(0,SheetGeometry.focusBelowHeader(location.top,safeScroll.bandHeight()))"),"selected lesson aligned below the fixed heading");
+  ok(surface.contains("c.clipRect(0,0,w,band)")&&surface.contains("canvas.drawRenderNode(strip)")&&surface.contains("s.recordRows(rec,time)")&&surface.contains("super.drawChild(canvas,scroll,time)")&&surface.contains("if(child==title){paintEdges(c,drawingTime);}")&&!surface.contains("postInvalidateOnAnimation("),"actual scroll display list blurred inside header only, before crisp title, no continuous callbacks");
+  ok(surface.contains("c.translate(0,h-span)")&&surface.contains("TileMode.CLAMP")&&surface.contains("if(a==MotionEvent.ACTION_DOWN)headerGesture=e.getY()<bandHeight()")&&!surface.contains("PixelCopy"),"only bottom fade overlays body; header drag never clicks obscured rows; no window capture");
+  for(int h:new int[]{64,186,280,570})for(int band:new int[]{40,88,200})for(int rows:new int[]{40,540,1500}){
+   int max=Math.max(0,rows-h);
+   for(int y=0;y<=max;y++){
+    int f=SheetGeometry.bottomFadeSpan(h,band,rows,y,22);
+    ok(f>=0&&f<=22&&f<=Math.max(0,h-band)&&f<=max-y,"lower fade bounded; final item never obscured");
+    if(y==max)ok(f==0,"end has no fade");
+   }
+   for(int target:new int[]{0,88,211,800})ok(target-SheetGeometry.focusBelowHeader(target,band)==Math.min(band,target),"selected row below title");
+  }
   for(int cap:new int[]{48,120,220,440})for(int title:new int[]{18,32,68,120})for(int natural:new int[]{10,240,800}){
    int previous=title+16+Math.min(cap,natural);
    int combined=Math.min(SheetGeometry.scrollViewportCap(cap,title,16),title+16+natural);

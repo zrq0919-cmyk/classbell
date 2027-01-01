@@ -5,16 +5,15 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.util.LruCache;
 
-/** Same optical capsule as the dock. Ordinary actions reuse the cached card
- * material; fixed sheet footers can sample one shared real content strip. */
+/** Same optical capsule as the dock, sampled against the actual solid sheet
+ * card. All visible actions of equal geometry/theme reuse immutable uniforms.
+ * No view-tree capture, extra live backdrop, timer or RenderEffect. */
 final class SheetGlass extends Drawable {
  final Context context;final boolean night,primary,circle;final int fill,panel;
  final float density;
  final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),rim=new Paint(Paint.ANTI_ALIAS_FLAG),primaryGlint=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Path silhouette=new Path(),primaryRidge=new Path();final RectF rect=new RectF();
  boolean enabled=true;int alpha=255;String materialKey;
- Bitmap backdrop;float backdropX,backdropY,backdropScaleX=1,backdropScaleY=1;
- Paint livePaint;boolean liveFailed,liveDirty=true;
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel){this(c,night,primary,fill,panel,false);}
  SheetGlass(Context c,boolean night,boolean primary,int fill,int panel,boolean circle){
   context=c.getApplicationContext();this.night=night;this.primary=primary;this.fill=fill;this.panel=panel;this.circle=circle;
@@ -23,7 +22,7 @@ final class SheetGlass extends Drawable {
   primaryGlint.setStyle(Paint.Style.STROKE);primaryGlint.setStrokeWidth(1.6f*density);
  }
  @Override protected void onBoundsChange(Rect b){
-  livePaint=null;liveDirty=true;rect.set(0,0,b.width(),b.height());materialKey=b.width()+":"+b.height()+":"+density+":"+night+":"+primary+":"+fill+":"+panel+":"+circle;silhouette.rewind();DockSilhouette.add(silhouette,0,0,b.width(),b.height(),1,1,circle);
+  rect.set(0,0,b.width(),b.height());materialKey=b.width()+":"+b.height()+":"+density+":"+night+":"+primary+":"+fill+":"+panel+":"+circle;silhouette.rewind();DockSilhouette.add(silhouette,0,0,b.width(),b.height(),1,1,circle);
   float h=Math.max(1,b.height());
   int center=primary?fill:DockStyle.layer((fill&0xffffff)|0xe0000000,panel);
   paint.setShader(new LinearGradient(0,0,0,h,new int[]{blend(center,Color.WHITE,night?.05f:.11f),center,blend(center,Color.BLACK,.055f)},null,Shader.TileMode.CLAMP));
@@ -40,12 +39,6 @@ final class SheetGlass extends Drawable {
     primaryGlint.setShader(new LinearGradient(0,0,0,h,new int[]{bright,0x00ffffff,0x00ffffff,bright},new float[]{0,reach,1-reach,1},Shader.TileMode.CLAMP));
    }
   }
- }
- void setBackdrop(Bitmap frame,float x,float y,float sx,float sy){
-  if(backdrop==frame&&backdropX==x&&backdropY==y&&backdropScaleX==sx&&backdropScaleY==sy)return;
-  backdrop=frame;backdropX=x;backdropY=y;backdropScaleX=sx;backdropScaleY=sy;liveDirty=true;
-  if(frame==null)livePaint=null;
-  invalidateSelf();
  }
  static int blend(int a,int b,float k){return Color.rgb(Math.round(Color.red(a)*(1-k)+Color.red(b)*k),Math.round(Color.green(a)*(1-k)+Color.green(b)*k),Math.round(Color.blue(a)*(1-k)+Color.blue(b)*k));}
  @Override public void draw(Canvas canvas){
@@ -99,9 +92,7 @@ final class SheetGlass extends Drawable {
   // Keep the original uniforms and bindings for compatibility with the full entry.
   static String actionSource(String full,int lens){
    if(lens<=0)return full;
-   String material="uniform float4 actionBackdrop;\n"+full.substring(0,lens)
-      .replace("float3 glass=color*alpha*(1.0-cover)+tint.rgb*cover;",
-       "float3 glass=clamp(color*alpha*(1.0-cover)+tint.rgb*cover+(color-actionBackdrop.rgb)*actionBackdrop.a,0.0,1.0);")
+   String material=full.substring(0,lens)
       .replace("single<0.5","false").replace("single>0.5","true")
       .replace("tabWeight<1.0","false").replace("abs(contrast)>0.0","false");
    return material+"half4 main(float2 p){return dockMaterial(p);}";
@@ -121,7 +112,6 @@ final class SheetGlass extends Drawable {
   }
   static Paint build(SheetGlass d,int w,int h)throws java.io.IOException{
      RuntimeShader s=new RuntimeShader(source(d.context));
-     s.setFloatUniform("actionBackdrop",Color.red(d.panel)/255f,Color.green(d.panel)/255f,Color.blue(d.panel)/255f,0f);
      s.setFloatUniform("single",d.circle?2f:1f);s.setFloatUniform("size",w,h);s.setFloatUniform("leftWidth",w);
      s.setFloatUniform("leftScale",1f,1f);s.setFloatUniform("rightScale",1f,1f);s.setFloatUniform("density",d.density);
      s.setFloatUniform("tint",Color.red(d.fill)/255f,Color.green(d.fill)/255f,Color.blue(d.fill)/255f,d.primary?1f:.84f);
@@ -133,25 +123,7 @@ final class SheetGlass extends Drawable {
      s.setFloatUniform("dragGlyphReady",0f);s.setFloatUniform("dragLensMix",0f);s.setFloatUniform("dragLensRight",0f);
      Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setShader(s);return p;
   }
-  static boolean drawLive(SheetGlass d,Canvas c,int alpha){
-   if(d.backdrop==null||d.liveFailed)return false;
-   try{
-    if(d.livePaint==null){d.livePaint=build(d,(int)d.rect.width(),(int)d.rect.height());d.liveDirty=true;}
-    if(d.liveDirty){
-     RuntimeShader s=(RuntimeShader)d.livePaint.getShader();
-     BitmapShader source=new BitmapShader(d.backdrop,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
-     Matrix m=new Matrix();m.setScale(d.backdropScaleX,d.backdropScaleY);m.postTranslate(d.backdropX,d.backdropY);source.setLocalMatrix(m);
-     for(String input:new String[]{"source","haze","previousSource","previousHaze"})s.setInputShader(input,source);
-     // Transmit the contrast of the real scene while keeping the original
-     // base tint over a uniform card, including the established primary ridge.
-     s.setFloatUniform("actionBackdrop",Color.red(d.panel)/255f,Color.green(d.panel)/255f,Color.blue(d.panel)/255f,d.primary?.38f:.34f);
-     d.liveDirty=false;
-    }
-    d.livePaint.setAlpha(alpha);c.drawRect(d.rect,d.livePaint);return true;
-   }catch(RuntimeException|LinkageError|java.io.IOException|OutOfMemoryError e){d.liveFailed=true;d.livePaint=null;return false;}
-  }
   static boolean draw(SheetGlass d,Canvas c,int alpha){
-   if(drawLive(d,c,alpha))return true;
    if(unavailable)return false;
    try{
     int w=(int)d.rect.width(),h=(int)d.rect.height();String key=d.materialKey;

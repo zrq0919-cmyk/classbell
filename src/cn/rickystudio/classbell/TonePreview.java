@@ -3,20 +3,35 @@ import android.content.Context;
 import android.media.*;
 import android.net.Uri;
 import android.os.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 /** Foreground-only short audition of a candidate URI, independent of daily state and alarm service. */
 final class TonePreview {
  static TonePreview active;
  final Context context;final Runnable ended;final Handler handler=new Handler(Looper.getMainLooper());
  MediaPlayer media;Ringtone ringtone;AudioManager audio;AudioFocusRequest focus;
- Runnable deadline;long generation;boolean running;
+ static final long SELECTION_DEBOUNCE_MS=150;
+ Runnable deadline,pending;long generation;boolean running;
  TonePreview(Context c,Runnable ended){context=c;this.ended=ended;}
  static void stopActive(){if(active!=null)active.stop();}
- boolean isPlaying(){return running;}
+ /** The pending candidate participates in the same foreground/real-bell cancellation as playback. */
+ void schedule(String candidate,BooleanSupplier visible,Consumer<String> result){
+  if(active!=this)stopActive();stop();
+  if(candidate==null||candidate.isEmpty())return;
+  active=this;long token=generation;
+  pending=()->{
+   if(generation!=token||active!=this)return;
+   pending=null;
+   if(!visible.getAsBoolean()){stop();return;}
+   result.accept(start(candidate));
+  };
+  handler.postDelayed(pending,SELECTION_DEBOUNCE_MS);
+ }
  String start(String candidate){
+  stopActive();
   if(candidate==null||candidate.isEmpty())return "当前选择为关闭铃声";
   // An actual class bell always has priority and is never stopped by an audition.
   if(AlarmToneService.active!=null&&AlarmToneService.active.current())return "正在播放课程铃声，请稍后试听";
-  stopActive();
   try{
    if(!new Sound.Gate(context,true).audible(candidate,Sound.p(context).getInt("volume",70)))return "闹钟音量或勿扰设置不允许试听";
    Uri selected=Uri.parse(candidate),resolved=selected;
@@ -53,7 +68,9 @@ final class TonePreview {
  void clearDeadline(){if(deadline!=null){handler.removeCallbacks(deadline);deadline=null;}}
  void releaseMedia(){if(media!=null){try{media.release();}catch(RuntimeException ignored){}media=null;}}
  void stop(){
-  boolean wasRunning=running;running=false;++generation;clearDeadline();releaseMedia();
+  boolean wasRunning=running;running=false;++generation;
+  if(pending!=null){handler.removeCallbacks(pending);pending=null;}
+  clearDeadline();releaseMedia();
   if(ringtone!=null){try{ringtone.stop();}catch(RuntimeException ignored){}ringtone=null;}
   if(audio!=null&&focus!=null)try{audio.abandonAudioFocusRequest(focus);}catch(RuntimeException ignored){}
   audio=null;focus=null;if(active==this)active=null;if(wasRunning&&ended!=null)ended.run();

@@ -529,15 +529,18 @@ public final class Main extends Activity {
   java.util.List<String> keys=new java.util.ArrayList<>(tones.keySet()),labels=new java.util.ArrayList<>(tones.values());LinearLayout form=sheetColumn();
   WheelPicker wheel=wheel(labels,keys.indexOf(current),entering?"上课铃":"下课铃");form.addView(wheel,new LinearLayout.LayoutParams(-1,0,1));
   AppSheet dialog=new AppSheet(this,entering?"上课铃":"下课铃",form,"取消","确定",false,true);
-  // Audition uses the unfrozen candidate only; it never mutates the real saved bell.
-  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);form.addView(controls,new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT)));
-  Button preview=controlButton("试听",false);controls.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
-  TonePreview audition=new TonePreview(this,()->preview.setText("试听"));
-  Runnable update=()->{int choice=wheel.getSelectedIndex();boolean availableTone=choice>=0&&choice<keys.size()&&!keys.get(choice).isEmpty();preview.setEnabled(availableTone);preview.setAlpha(availableTone?1f:.5f);};
-  wheel.setOnChange(i->{audition.stop();dialog.error("");update.run();});update.run();
-  preview.setOnClickListener(v->{if(audition.isPlaying()){audition.stop();return;}int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;String error=audition.start(keys.get(choice));dialog.error(error==null?"":error);preview.setText(audition.isPlaying()?"停止试听":"试听");update.run();});
+  // Wheel callbacks are only actual user crossings. Cancel stale candidates immediately,
+  // then debounce playback so a fast fling does not start a player for every item.
+  TonePreview audition=new TonePreview(this,null);
+  final String[] auditionError={""};
+  wheel.setOnChange(i->{
+   if(!auditionError[0].isEmpty()){auditionError[0]="";dialog.error("");}
+   if(i>=0&&i<keys.size())audition.schedule(keys.get(i),()->dialog.isShowing()&&wheel.isShown()&&wheel.hasWindowFocus(),
+    error->{String message=error==null?"":error;if(!auditionError[0].equals(message)){auditionError[0]=message;dialog.error(message);}});
+  });
   // Preserve the official picker only as a recovery path if a device cannot enumerate its sounds.
-  if(!available){Button system=controlButton("系统铃声",false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-1,1);sp.leftMargin=dp(6);controls.addView(system,sp);system.setOnClickListener(v->{audition.stop();dialog.dismiss();systemTonePicker(entering);});}
+  // Normal devices have just the wheel body and the same aligned footer as other pickers.
+  if(!available){Button system=controlButton("系统铃声",false);form.addView(system,new LinearLayout.LayoutParams(-1,dp(CapsuleGeometry.HEIGHT)));system.setOnClickListener(v->{audition.stop();dialog.dismiss();systemTonePicker(entering);});}
   dialog.setOnDismissListener(d->audition.stop());
   dialog.primary.setOnClickListener(v->{audition.stop();int choice=wheel.finishSelection();if(choice<0||choice>=keys.size())return;Sound.saveTone(this,entering,keys.get(choice));dialog.dismiss();layout();});dialog.show();
  }
@@ -547,7 +550,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.1";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.2";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));

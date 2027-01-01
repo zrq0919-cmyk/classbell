@@ -188,4 +188,6 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 ## 0.9.0 滚动与标题
 - `WheelFeedbackTest` 验证滚轮侧刻度仅真实拖动或惯性出现，停止淡出，静止不绘制；`CourseSheetTest` 和 `replay_sheet_height.py` 验证标题/正文同滚、固定动作区、关闭原生边缘效果及滚动位置保留。ColorOS 顶底闪烁需复验。
 
-0.9.1：SheetBackdropTest 校验共享采样、局部坐标、生命周期、滚轮隔离；实际 ColorOS 滚动折射、文字清晰与帧率需真机复验。
+0.9.2：普通二级及以上滚动表单/列表验证固定标题，真实局部模糊只在滚动安全区内，顶部静态勾边无渐隐，底部单一渐隐且动作不采样；确保滚轮独立不变、底部最后选项可见可点。实机 ColorOS 的模糊、滑动与窗口合成仍需验收。
+
+- 铃声滚轮自动试听：快速拖动只播最后停稳候选，初次打开不响、选择关闭立即静音、取消关闭及确认停止、不改变原设置直到确认、真实铃响优先。

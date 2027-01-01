@@ -13,8 +13,6 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.DockStyleTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DockStyle,DialGeometry,CapsuleGeometry}.java tests/ActionColorTest.java
 java -cp out/tests cn.rickystudio.classbell.ActionColorTest
-java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/SheetBackdropTest.java
-java -cp out/tests cn.rickystudio.classbell.SheetBackdropTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests tests/TonePreviewContractTest.java
 java -cp out/tests cn.rickystudio.classbell.TonePreviewContractTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/Schedule.java src/cn/rickystudio/classbell/VibrationSpec.java src/cn/rickystudio/classbell/CardScope.java tests/InteractionTest.java
@@ -104,14 +102,14 @@ if [ "${1:-}" = "--tests-only" ]; then exit 0; fi
 manifest=AndroidManifest.xml
 link_args=()
 key=devkeys/local.p12
-apk=out/ClassBell-0.9.1.apk
+apk=out/ClassBell-0.9.2.apk
 if [ "${1:-}" = "--preview" ]; then
   # Independent sandbox, launcher label and key. Keep the generated R namespace.
   manifest=out/AndroidManifest.xml
   sed 's/android:label="课铃"/android:label="课铃预览"/' AndroidManifest.xml > "$manifest"
   link_args=(--rename-manifest-package cn.rickystudio.classbell.preview --custom-package cn.rickystudio.classbell.probe)
   key=devkeys/preview.p12
-  apk=out/ClassBell-0.9.1-preview.apk
+  apk=out/ClassBell-0.9.2-preview.apk
 fi
 "$B/aapt2" link -I "$P" --manifest "$manifest" "${link_args[@]}" --java out/gen --min-sdk-version 26 --target-sdk-version 36 -o out/unsigned.apk out/compiled.zip
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$P" -encoding UTF-8 -classpath "$P" -d out/classes $(find src out/gen -name '*.java')

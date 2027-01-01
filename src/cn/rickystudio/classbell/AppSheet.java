@@ -27,8 +27,8 @@ final class AppSheet implements DialogInterface{
  final ScrollView scroll;final LinearLayout panel;
  final Button primary,secondary;
  final TextView error,headingView;final LinearLayout footer;final View bodyView;final boolean courseList,wheelBody;final FrameLayout wheelFrame;
+ final SheetScrollSurface safeScroll;
  final Rect bodyClip=new Rect();
- final SheetBackdrop backdrop;
  int measureCap=Integer.MAX_VALUE,lastAvailable=-1;
  Host host;boolean showing;
  DialogInterface.OnDismissListener dismissListener;DialogInterface.OnCancelListener cancelListener;
@@ -37,13 +37,6 @@ final class AppSheet implements DialogInterface{
  AppSheet(Main c,String heading,View body,String cancel,String confirm,boolean courseList,boolean wheelBody){
   owner=c;this.courseList=courseList;this.wheelBody=wheelBody;
   panel=new LinearLayout(c){
-   @Override protected boolean drawChild(Canvas canvas,View child,long time){
-    if(child==footer&&backdrop!=null)backdrop.beforeFooter(canvas);
-    return super.drawChild(canvas,child,time);
-   }
-   @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
-    super.onLayout(changed,l,t,r,b);if(backdrop!=null)backdrop.dirty=true;
-   }
    @Override protected void onMeasure(int w,int h){
     if(MeasureSpec.getMode(h)==MeasureSpec.AT_MOST)measureCap=MeasureSpec.getSize(h);
     else if(MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED)measureCap=Integer.MAX_VALUE;
@@ -56,13 +49,18 @@ final class AppSheet implements DialogInterface{
     int safe=safeHeight();
     int cap=courseList?c.dp(SheetGeometry.listCap(Math.round(safe/c.getResources().getDisplayMetrics().density))):c.landscape()?Math.max(c.dp(48),safe-c.dp(160)):Math.round(c.getResources().getDisplayMetrics().heightPixels*.56f);
     cap=Math.min(cap,Math.max(1,safe-c.dp(SheetGeometry.CHROME+(error!=null&&error.getVisibility()==View.VISIBLE?32:0))));
-    // The title belongs to the scrolled content, not a new sticky chrome
-    // row. Add back its original measured height and gap so the initial
-    // viewport and contour retain exactly the previous sizing.
+    // Include the fixed heading and the bleed into the panel's top padding.
+    // The visible space available to course rows is unchanged at rest.
     headingView.measure(w,MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-    int viewport=SheetGeometry.scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16));
+    int viewport=SheetGeometry.scrollViewportCap(cap,headingView.getMeasuredHeight(),c.dp(16))+panel.getPaddingTop();
     int available=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?viewport:Math.min(viewport,MeasureSpec.getSize(h));
     super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(1,available),MeasureSpec.AT_MOST));
+   }
+   @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect){
+    int previous=super.computeScrollDeltaToGetChildRectOnScreen(rect);
+    int safeTop=getScrollY()+headingView.getMeasuredHeight()+panel.getPaddingTop()+c.dp(16);
+    // Focus and TalkBack may bring a field into view without calling scrollToContent.
+    return rect.top<safeTop?Math.min(previous,rect.top-safeTop):previous;
    }
   };
   scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(courseList);
@@ -77,7 +75,7 @@ final class AppSheet implements DialogInterface{
   if(wheelBody){
    // A wheel is its own bounded gesture surface, never a child of a ScrollView.
    // Rotating the wheel changes the chosen item, not the sheet's scroll position.
-   panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9);
+   safeScroll=null;panel.addView(title,new LinearLayout.LayoutParams(-1,-2));bp.topMargin=c.dp(9);
    wheelFrame=new FrameLayout(c){@Override protected void onMeasure(int w,int h){
     int safe=safeHeight(),cap=c.dp(SheetGeometry.wheelCap(Math.round(safe/c.getResources().getDisplayMetrics().density),error!=null&&error.getVisibility()==View.VISIBLE?32:0));
     if(MeasureSpec.getMode(h)!=MeasureSpec.UNSPECIFIED)cap=Math.max(1,Math.min(cap,MeasureSpec.getSize(h)));
@@ -86,21 +84,17 @@ final class AppSheet implements DialogInterface{
    wheelFrame.addView(body,new FrameLayout.LayoutParams(-1,-1));panel.addView(wheelFrame,bp);
   }else{
    wheelFrame=null;
-   LinearLayout content=new LinearLayout(c);content.setOrientation(1);
-   content.addView(title,new LinearLayout.LayoutParams(-1,-2));
-   LinearLayout.LayoutParams contentBody=new LinearLayout.LayoutParams(-1,-2);contentBody.topMargin=c.dp(16);
-   content.addView(body,contentBody);
-   scroll.addView(content,new ScrollView.LayoutParams(-1,-2));panel.addView(scroll,bp);
+   safeScroll=new SheetScrollSurface(c,scroll,title,body,panel.getPaddingTop());
+   bp.leftMargin=-panel.getPaddingLeft();bp.rightMargin=-panel.getPaddingRight();bp.topMargin=-panel.getPaddingTop();
+   safeScroll.gutters(panel.getPaddingLeft(),panel.getPaddingRight());panel.addView(safeScroll,bp);
   }
-  bodyView=wheelBody?wheelFrame:scroll;
+  bodyView=wheelBody?wheelFrame:safeScroll;
   error=c.simple("",14,c.fg);error.setTypeface(Typeface.create("sans-serif-medium",0));error.setVisibility(View.GONE);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=c.dp(10);panel.addView(error,ep);
   footer=new LinearLayout(c);footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=c.dp(wheelBody?10:20);panel.addView(footer,fp);
   secondary=cancel==null?null:button(cancel,false);
   if(secondary!=null){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);sp.rightMargin=c.dp(6);footer.addView(secondary,sp);secondary.setOnClickListener(v->dismiss());}
   primary=confirm==null?null:button(confirm,true);
   if(primary!=null){LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,c.dp(CapsuleGeometry.HEIGHT),1);if(secondary!=null)pp.leftMargin=c.dp(6);footer.addView(primary,pp);primary.setOnClickListener(v->dismiss());}
-  backdrop=new SheetBackdrop(this);
-  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(y!=oy||x!=ox)backdrop.invalidate();});
   panel.setFocusableInTouchMode(true);
  }
  Button button(String label,boolean primary){
@@ -132,12 +126,12 @@ final class AppSheet implements DialogInterface{
  }
  void reflow(){if(showing&&host!=null)host.reflow();}
  // Preserve the editor's existing initial jump to the selected lesson:
- // obtain its position in the scroll content, including the new title.
+ // Place the selected row just below the frosted edge, not behind its title.
  void scrollToContent(View target){
   if(wheelBody||target==null)return;
   Rect location=new Rect(0,0,target.getWidth(),target.getHeight());
   scroll.offsetDescendantRectToMyCoords(target,location);
-  scroll.scrollTo(0,location.top);
+  scroll.scrollTo(0,SheetGeometry.focusBelowHeader(location.top,safeScroll.bandHeight()));
  }
  void applyGeometry(Host h){
   int l=h.safeLeft(),r=h.safeRight(),target=h.panelWidth();
@@ -148,6 +142,12 @@ final class AppSheet implements DialogInterface{
   int padBottom=owner.dp(wheelBody?12:16)+h.contentBottomInset();
   if(panel.getPaddingLeft()!=padLeft||panel.getPaddingRight()!=padRight||panel.getPaddingBottom()!=padBottom)
    panel.setPadding(padLeft,panel.getPaddingTop(),padRight,padBottom);
+  if(safeScroll!=null){
+   LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)safeScroll.getLayoutParams();
+   if(lp.leftMargin!=-padLeft||lp.rightMargin!=-padRight){
+    lp.leftMargin=-padLeft;lp.rightMargin=-padRight;safeScroll.setLayoutParams(lp);safeScroll.gutters(padLeft,padRight);
+   }
+  }
   int available=h.platformAvailable();if(lastAvailable!=available){lastAvailable=available;panel.requestLayout();}
  }
  // Move the whole scrolled column, or the wheel and its separate title, with
@@ -163,7 +163,7 @@ final class AppSheet implements DialogInterface{
   if(visible==bodyView.getHeight())bodyView.setClipBounds(null);
   else{bodyClip.set(0,0,bodyView.getWidth(),visible);bodyView.setClipBounds(bodyClip);}
  }
- void resetMorphContent(){backdrop.dirty=true;if(wheelBody)headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
+ void resetMorphContent(){if(wheelBody)headingView.setTranslationY(0);bodyView.setTranslationY(0);bodyView.setClipBounds(null);}
  // The single native bounded Window. All nested pages are logical
  // DialogInterface objects; only first/last page use vertical Window animations.
  static final class Host extends Dialog{
@@ -326,7 +326,7 @@ final class AppSheet implements DialogInterface{
   void transition(AppSheet next,int depth,boolean animate){
    if(current==null){initial(next,depth);return;}
    if(current==next)return;freezeWheels(current.panel);
-   if(!animate||getWidth()<=0||getHeight()<=0){current.backdrop.clear();removeView(current.panel);initial(next,depth);return;}
+   if(!animate||getWidth()<=0||getHeight()<=0){removeView(current.panel);initial(next,depth);return;}
    int w=getWidth(),cap=Math.min(getHeight(),host.maxWindowHeight());
    fromHeight=Math.max(1,current.panel.getHeight());toHeight=natural(next,w,cap);
    direction=depth>currentDepth?1:-1;to=next;toDepth=depth;progress=0;waitingLayout=true;
@@ -364,9 +364,9 @@ final class AppSheet implements DialogInterface{
    waitingLayout=false;removeCallbacks(begin);ValueAnimator previous=anim;anim=null;if(previous!=null)previous.cancel();
   }
   void finishNow(){
-   if(to==null)return;freezeForClose();current.resetMorphContent();current.backdrop.clear();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();host.settleGeometry();
+   if(to==null)return;freezeForClose();current.resetMorphContent();removeView(current.panel);current=to;currentDepth=toDepth;to=null;progress=0;applyMotion();current.panel.requestFocus();requestLayout();invalidate();host.settleGeometry();
   }
-  void dispose(){freezeForClose();if(current!=null)current.backdrop.clear();if(to!=null)to.backdrop.clear();removeAllViews();to=current=null;}
+  void dispose(){freezeForClose();removeAllViews();to=current=null;}
   @Override protected void onMeasure(int ws,int hs){
    int w=MeasureSpec.getMode(ws)==MeasureSpec.UNSPECIFIED?host.panelWidth():MeasureSpec.getSize(ws);
    int cap=host.maxWindowHeight();if(MeasureSpec.getMode(hs)!=MeasureSpec.UNSPECIFIED)cap=Math.min(cap,MeasureSpec.getSize(hs));

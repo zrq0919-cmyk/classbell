@@ -1,6 +1,11 @@
 package cn.rickystudio.classbell;
 /** Course sheets show roughly four choices, not an ever-growing panel. All units are dp. */
 final class SheetGeometry{
+ static int bottomFadeSpan(int viewport,int band,int content,int scrollY,int maxDepth){
+  return Math.max(0,Math.min(maxDepth,Math.min(viewport-band,content-viewport-scrollY)));
+ }
+ static int focusBelowHeader(int rowTop,int band){return Math.max(0,rowTop-band);}
+
  static final int ENTER_MS=220,STACK_MS=240;
  static final int ROW=49,GAP=7,MAX_LIST=220,CHROME=168,MIN_LIST=48;
  static final int WHEEL_CHROME=143, WHEEL_MAX=268;

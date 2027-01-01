@@ -53,11 +53,10 @@ public final class SheetHeightReplay {
  }
  static final class AppSheet {
   final Main owner;final Panel panel;final View headingView,bodyView,error,footer;
-  static final class Backdrop {boolean dirty;void clear(){}}
-  final Backdrop backdrop=new Backdrop();final boolean wheelBody;final Rect bodyClip=new Rect();int reflows,scrollY;
-  AppSheet(Main o,int h,boolean wheel){owner=o;wheelBody=wheel;panel=new Panel(h);headingView=new View(30,wheel?14:0);
+  final boolean wheelBody;final Rect bodyClip=new Rect();int reflows,scrollY;
+  AppSheet(Main o,int h,boolean wheel){owner=o;wheelBody=wheel;panel=new Panel(h);headingView=new View(30,14);
    footer=new View(50,h-66);error=new View(24,h-96);error.visibility=View.GONE;
-   int bodyTop=wheel?60:14;bodyView=new View(h-66-(wheel?10:20)-bodyTop,bodyTop);
+   int bodyTop=wheel?60:0;bodyView=new View(h-66-(wheel?10:20)-bodyTop,bodyTop);
   }
   void applyGeometry(Host h){reflows++;}
 """+morph+"""
@@ -92,9 +91,8 @@ public final class SheetHeightReplay {
  static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
  static float absolute(Deck d,AppSheet p,View child,int bottom,float local){
   float y=bottom-d.getHeight()+p.panel.y+child.top+child.y+local;
-  // Ordinary heading is a child of the scroll column; the whole scroll
-  // translates once with the shared contour and carries its own offset.
-  return child==p.headingView&&!p.wheelBody?y+p.bodyView.top+p.bodyView.y-p.scrollY:y;
+  // The ordinary heading belongs to the moving sheet viewport, not the scroll child.
+  return child==p.headingView&&!p.wheelBody?y+p.bodyView.top+p.bodyView.y:y;
  }
  static void run(int oldH,int newH,int direction,int screenBottom,boolean landscape,boolean oldWheel,boolean newWheel,int scroll){
   Host host=new Host();host.owner.landscape=landscape;
@@ -114,7 +112,7 @@ public final class SheetHeightReplay {
    ok(Math.abs(contourTop-lastTop)<=Math.abs(newH-oldH)/60f+.001f,"continuous contour, no sudden height snap");lastTop=contourTop;
    ok(Math.abs(next.panel.x-old.panel.x-direction*deck.width)<.001f,"horizontal seam, no duplicate page");
    for(AppSheet p:new AppSheet[]{old,next}){
-    ok(Math.abs(absolute(deck,p,p.headingView,screenBottom,0)-(contourTop+14-p.scrollY))<.001f,"title follows scroll column and shared contour without double translation");
+    ok(Math.abs(absolute(deck,p,p.headingView,screenBottom,0)-(contourTop+14))<.001f,"title follows shared contour but remains fixed while content scrolls");
     ok(absolute(deck,p,p.footer,screenBottom,50)==screenBottom-16,"actual footer anchored");
     float bodyEnd=absolute(deck,p,p.bodyView,screenBottom,p.bodyView.clip<0?p.bodyView.height:p.bodyView.clip);
     ok(bodyEnd<=absolute(deck,p,p.footer,screenBottom,0)+.001f||p.bodyView.clip==0,"body doesn't draw over fixed footer");
@@ -129,7 +127,7 @@ public final class SheetHeightReplay {
   if(!next.wheelBody){
    float before=absolute(deck,next,next.headingView,screenBottom,0),fixedAction=absolute(deck,next,next.footer,screenBottom,0);
    next.scrollY+=32;deck.applyMotion();
-   ok(absolute(deck,next,next.headingView,screenBottom,0)==before-32&&absolute(deck,next,next.footer,screenBottom,0)==fixedAction,"vertical scroll carries title, never footer");
+   ok(absolute(deck,next,next.headingView,screenBottom,0)==before&&absolute(deck,next,next.footer,screenBottom,0)==fixedAction,"vertical scroll leaves both title and footer fixed");
   }
   ok(deck.bounds.top==envelope-newH&&deck.bounds.bottom==envelope&&deck.layouts==1,"settled contour exact");
   // Transparent portion and actual native outside taps must retain dismissal semantics.
