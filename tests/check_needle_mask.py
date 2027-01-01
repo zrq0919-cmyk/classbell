@@ -13,6 +13,8 @@ offset=number("CLOCK_CAPTION_OFFSET")
 ratio=number("CAPTION_HEIGHT_RATIO")
 assert heading-364==heading+offset-369
 assert value-heading==46
+assert number("CLOCK_VALUE_SIZE")==40 and number("VALUE_SIZE")==36
+assert "setTextSize(DialGeometry.CLOCK_VALUE_SIZE)" in clock
 assert heading+offset-number("HEADING_SIZE")>369
 assert value+offset<400*ratio
 assert "c.rotate(angle,200,195)" in clock and "c.drawLine(200,196,200,49,p)" in clock

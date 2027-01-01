@@ -5,7 +5,7 @@ final class DialGeometry {
  // Collapse the old glyph, then smoothly rebound the replacement; the blue
  // glass stays constant and rapid reversals start at the displayed pose.
  static final int ICON_MOTION_MS=190;
- static final float CAPTION_HEIGHT_RATIO=1.25f,HEADING_SIZE=18f,VALUE_SIZE=36f,CHART_HEADING_Y=403f,CHART_VALUE_Y=449f,CLOCK_CAPTION_OFFSET=5f;
+ static final float CAPTION_HEIGHT_RATIO=1.25f,HEADING_SIZE=18f,VALUE_SIZE=36f,CLOCK_VALUE_SIZE=40f,CHART_HEADING_Y=403f,CHART_VALUE_Y=449f,CLOCK_CAPTION_OFFSET=5f;
  static int faceHeight(int diameter){return Math.round(diameter*CAPTION_HEIGHT_RATIO);}
  static final float ICON_SWAP=.22f;
  static float clamp(float f){return Math.max(0,Math.min(1,f));}

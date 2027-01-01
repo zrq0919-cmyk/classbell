@@ -68,7 +68,7 @@ final class ClockFace extends View {
    lastSeconds=second;lastMinute=minute;lastSecond=angle;hasDrawn=true;
    if(formattedSecond!=second||formattedState==null||formattedState.end!=state.end||!formattedState.idleText.equals(state.idleText)){shown=DialState.formatSeconds(second);formattedSecond=second;formattedState=state;}
    p.setTypeface(headingFont);p.setTextSize(DialGeometry.HEADING_SIZE);p.setTextAlign(Paint.Align.CENTER);p.setColor(muted);c.drawText(state.status,200,DialGeometry.CHART_HEADING_Y+DialGeometry.CLOCK_CAPTION_OFFSET,p);
-   p.setTypeface(digitsFont);p.setTextSize(DialGeometry.VALUE_SIZE);p.setColor(fg);float span=p.measureText(shown);if(span>366)p.setTextSize(DialGeometry.VALUE_SIZE*366/span);c.drawText(shown,200,DialGeometry.CHART_VALUE_Y+DialGeometry.CLOCK_CAPTION_OFFSET,p);
+   p.setTypeface(digitsFont);p.setTextSize(DialGeometry.CLOCK_VALUE_SIZE);p.setColor(fg);float span=p.measureText(shown);if(span>366)p.setTextSize(DialGeometry.CLOCK_VALUE_SIZE*366/span);c.drawText(shown,200,DialGeometry.CHART_VALUE_Y+DialGeometry.CLOCK_CAPTION_OFFSET,p);
    p.setTypeface(labelFont);p.setTextSize(13);p.setColor(muted);c.drawText(state.detail,200,482,p);
   }
   c.restore();removeCallbacks(nextTick);if(running&&!animating&&state!=null&&state.moving(now)&&isShown()&&getWindowVisibility()==VISIBLE){postDelayed(nextTick,Math.max(16,1000-now%1000));}
