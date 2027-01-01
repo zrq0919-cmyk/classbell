@@ -24,7 +24,7 @@ final class SheetScrollSurface extends FrameLayout {
  boolean headerGesture;
 
  SheetScrollSurface(Main c,ScrollView s,TextView t,View rows,int top){
-  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(SheetGeometry.HEADER_GAP);fadeDepth=Math.max(1,Math.round(5.5f*c.getResources().getDisplayMetrics().density));
+  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(SheetGeometry.HEADER_GAP);fadeDepth=c.dp(8);
   setClipChildren(true);setClipToPadding(true);
   content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
   // The spacer reserves exactly the same geometry as the visible heading, even with
@@ -100,7 +100,9 @@ final class SheetScrollSurface extends FrameLayout {
   if(span>0){
    int card=owner.cardColor;
    if(span!=fadeSpan||fade==null||card!=fadeColor){
-    fadeSpan=span;fadeColor=card;fade=new LinearGradient(0,0,0,span,card&0xffffff,card,Shader.TileMode.CLAMP);
+    fadeSpan=span;fadeColor=card;int rgb=card&0xffffff;
+    // Soft endpoints, a gentle midtone slope; identical anchored viewport.
+    fade=new LinearGradient(0,0,0,span,new int[]{rgb,0x26000000|rgb,0x5e000000|rgb,0xa1000000|rgb,0xd9000000|rgb,card},new float[]{0f,.2f,.4f,.6f,.8f,1f},Shader.TileMode.CLAMP);
    }
    int mark=c.save();c.translate(0,h-span);paint.setColor(Color.WHITE);paint.setShader(fade);
    c.drawRect(0,0,w,span,paint);paint.setShader(null);c.restoreToCount(mark);
