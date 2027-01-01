@@ -13,7 +13,7 @@ def piece(a,b):
     start=code.index(a);return code[start:code.index(b,start)]
 morph=piece(' void morphContent(', ' // The single native bounded Window.')
 host=piece('  int windowEnvelope(){', '  @Override protected void onStop()')
-methods=piece('  float contourHeight()', '  void freezeForClose()')
+methods=piece('  void setImeLift(', '  void freezeForClose()')
 methods+=piece('  void finishNow()', '  void dispose()')
 methods+=piece('  void clipShape()', '  @Override protected void onDraw(Canvas c)')
 touch=piece('  boolean inGap(', '\n }\n}')
@@ -37,7 +37,7 @@ public final class SheetHeightReplay {
  }
  static final class Panel extends View {Panel(int height){super(height,0);}}
  static final class Main {
-  int width=420,height=1000;int dp(int x){return x;}
+  int width=420,height=1000;int dp(int x){return x;}int viewportHeight(){return height;}
   boolean landscape;boolean landscape(){return landscape;}
   final Resources resources=new Resources();
   Resources getResources(){return resources;}
@@ -64,10 +64,10 @@ public final class SheetHeightReplay {
  static final class Host{
   final Main owner=new Main();final Deck deck=new Deck(this);final SheetGeometry.Stack<AppSheet> stack=new SheetGeometry.Stack<>();
   int lastWidth=-1,lastAvailable=-1,lastIme=-1,imeBottom,available=930,bottom=24;
-  boolean accepting=true,deferredReflow,navPosted;int cancels;
+  boolean accepting=true,deferredReflow,navPosted,modern;int cancels;
   final Window window=new Window(); Window getWindow(){return window;}
   int panelWidth(){return owner.width;}int platformAvailable(){return available;}int maxWindowHeight(){return available+bottom;}int contentBottomInset(){return bottom;}
-  void cancel(){cancels++;}
+  boolean manualIme(){return modern;}int safeTop(){return 70;}void cancel(){cancels++;}
 """+host+"""
  }
  static final class RectF {
@@ -81,7 +81,7 @@ public final class SheetHeightReplay {
  }
  static final class Deck extends View {
   final Host host;Deck(Host h){super(0,0);host=h;}
-  AppSheet current,to;int currentDepth,toDepth,fromHeight,toHeight,direction,windowHeight,width=420,layouts;
+  AppSheet current,to;int currentDepth,toDepth,fromHeight,toHeight,direction,windowHeight,width=420,layouts,imeLift;
   float progress;boolean gapTouch;final RectF bounds=new RectF();final Path shape=new Path();final float[] radii=new float[8];
   int getHeight(){return windowHeight;}int getWidth(){return width;}
   void invalidate(){}void requestLayout(){layouts++;}void freezeForClose(){}void removeView(Panel p){}void post(Runnable r){r.run();}
@@ -149,10 +149,29 @@ public final class SheetHeightReplay {
   h.imeBottom=0;h.available=930;h.reflow();ok(h.window.resizeCount==3,"return to original envelope when keyboard hides");
   h.owner.landscape=true;h.owner.width=320;h.reflow();ok(h.window.attrs.width==320&&h.window.attrs.height==h.maxWindowHeight(),"orientation left pane reflow");
  }
+ static void imeSlide(){
+  for(boolean wheel:new boolean[]{false,true})for(int height:new int[]{190,240,420,620})for(int keyboard:new int[]{100,220,310}){
+   Host h=new Host();h.modern=true;Deck d=h.deck;d.current=new AppSheet(h.owner,height,wheel);h.stack.push(d.current);h.reflow();d.windowHeight=h.window.attrs.height;
+   d.applyMotion();int envelope=d.getHeight();float priorFooter=absolute(d,d.current,d.current.footer,envelope,50);
+   for(int i=0;i<=120;i++){
+    float t=i<=60?i/60f:(120-i)/60f;int lift=Math.max(0,Math.round(keyboard*t)-h.bottom);
+    d.setImeLift(lift);d.clipShape();int contentBottom=envelope-lift;
+    float endpoint=absolute(d,d.current,d.current.footer,envelope,50);
+    ok(endpoint==contentBottom-16,"footer follows every true keyboard inset");
+    ok(Math.abs(endpoint-priorFooter)<=Math.ceil(keyboard/60f)+1,"footer never jumps");priorFooter=endpoint;
+    ok(d.bounds.bottom==envelope&&Math.abs(d.bounds.top-(contentBottom-d.contourHeight()))<.001f,"opaque rounded sheet extends from moving contour through freed bottom area");
+    ok(h.window.resizeCount==1&&d.layouts==0,"no WM transaction or per-frame layout");
+   }
+   h.imeBottom=keyboard;h.available=930-keyboard+h.bottom;h.reflow();
+   ok(h.window.resizeCount==1&&h.window.attrs.height==envelope,"final insets do not resize modern host");
+   h.imeBottom=0;h.available=930;h.reflow();
+   ok(h.window.resizeCount==1&&h.window.attrs.height==envelope,"closing keyboard keeps same native host");
+  }
+ }
  public static void main(String[] args){
   for(int oldH:new int[]{190,240,420,700})for(int newH:new int[]{190,240,420,700})
    for(int direction:new int[]{-1,1})for(int bottom:new int[]{1080,780})for(boolean landscape:new boolean[]{false,true})for(boolean a:new boolean[]{false,true})for(boolean b:new boolean[]{false,true})for(int scroll:new int[]{0,48})run(oldH,newH,direction,bottom,landscape,a,b,scroll);
-  inset();
+  inset();imeSlide();
   System.out.println("Actual AppSheet/Host/Deck frame replay: "+checks+" checks; constant native height, both directions and orientations, continuous title/body/footers, no resize or snap, touch gap and IME reflow");
  }
 }

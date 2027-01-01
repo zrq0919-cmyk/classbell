@@ -522,7 +522,9 @@ public final class Main extends Activity {
   String current=Sound.tone(this,entering),fallback=Settings.System.DEFAULT_NOTIFICATION_URI.toString();tones.put(fallback,"默认通知铃声");tones.put(Settings.System.DEFAULT_ALARM_ALERT_URI.toString(),"默认闹钟铃声");tones.put("","关闭铃声");
   boolean available=false;
   android.database.Cursor cursor=null;
-  try{android.media.RingtoneManager manager=new android.media.RingtoneManager(this);manager.setType(android.media.RingtoneManager.TYPE_NOTIFICATION|android.media.RingtoneManager.TYPE_ALARM);cursor=manager.getCursor();
+  // Use the Context overload: the Activity overload registers cursors for requery on restart.
+  // This query is a short-lived snapshot; keeping it Activity-managed after close crashes on return.
+  try{android.media.RingtoneManager manager=new android.media.RingtoneManager(getApplicationContext());manager.setType(android.media.RingtoneManager.TYPE_NOTIFICATION|android.media.RingtoneManager.TYPE_ALARM);cursor=manager.getCursor();
    if(cursor!=null)for(int n=0;n<cursor.getCount();n++){if(!cursor.moveToPosition(n))continue;String name=cursor.getString(android.media.RingtoneManager.TITLE_COLUMN_INDEX);Uri uri=manager.getRingtoneUri(n);if(uri!=null&&name!=null&&!name.trim().isEmpty()){tones.putIfAbsent(uri.toString(),name);available=true;}}
   }catch(RuntimeException ignored){}finally{if(cursor!=null)try{cursor.close();}catch(RuntimeException ignored){}}
   if(!tones.containsKey(current))tones.put(current,Sound.title(this,entering));
@@ -551,7 +553,7 @@ public final class Main extends Activity {
   try{startActivityForResult(i,entering?47:48);}catch(RuntimeException ex){sheetInfo("系统铃声","系统未提供铃声选择器，请使用默认铃声或关闭铃声。","关闭");}
  }
  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==92){if(result==RESULT_OK&&data!=null&&data.getData()!=null)exportDiagnostics(data.getData());return;}if((code==47||code==48)&&result==RESULT_OK&&data!=null){Uri uri=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);Sound.saveTone(this,code==47,uri==null?"":uri.toString());layout();}}
- String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.17";}}
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return "0.9.18";}}
  void aboutHeader(){
   LinearLayout row=sectionHeader();
   TextView caption=sectionCaption("关于");row.addView(caption,new LinearLayout.LayoutParams(-2,-2));

@@ -244,7 +244,7 @@ final class AppSheet implements DialogInterface{
    deck=new Deck(c,this);setContentView(deck,new ViewGroup.LayoutParams(-1,-1));setCanceledOnTouchOutside(true);
    Window w=getWindow();if(w!=null){
     w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.48f);
-    w.setGravity(Gravity.BOTTOM|Gravity.LEFT);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    w.setGravity(Gravity.BOTTOM|Gravity.LEFT);w.setSoftInputMode((manualIme()?WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING:WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     w.setWindowAnimations(ValueAnimator.areAnimatorsEnabled()?R.style.ClassBellSheetAnimation:0);edgeBars(w);
    }
    deck.setOnApplyWindowInsetsListener((v,i)->{readInsets(i);return i;});
@@ -281,7 +281,7 @@ final class AppSheet implements DialogInterface{
    w.setStatusBarColor(Color.TRANSPARENT);w.setNavigationBarColor(Color.TRANSPARENT);
    if(Build.VERSION.SDK_INT>=29){w.setStatusBarContrastEnforced(false);w.setNavigationBarContrastEnforced(false);}
    if(Build.VERSION.SDK_INT>=30){
-    w.setDecorFitsSystemWindows(false);WindowManager.LayoutParams lp=w.getAttributes();lp.setFitInsetsTypes(WindowInsets.Type.ime());lp.setFitInsetsIgnoringVisibility(false);w.setAttributes(lp);
+    w.setDecorFitsSystemWindows(false);WindowManager.LayoutParams lp=w.getAttributes();lp.setFitInsetsTypes(0);lp.setFitInsetsIgnoringVisibility(false);w.setAttributes(lp);
     WindowInsetsController controller=w.getInsetsController();
     if(controller!=null){int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(owner.night?0:mask,mask);}
    }else{w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|(owner.night?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
@@ -307,35 +307,22 @@ final class AppSheet implements DialogInterface{
     if(i.getSystemWindowInsetBottom()>b+owner.dp(40)){visible=true;ime=i.getSystemWindowInsetBottom();}
    }
    if(!insetsReady||l!=insetLeft||t!=insetTop||r!=insetRight||b!=insetBottom||ime!=imeBottom||visible!=imeVisible){
-    boolean moved=visible!=imeVisible||ime!=imeBottom;
-    insetsReady=true;insetLeft=l;insetTop=t;insetRight=r;insetBottom=b;imeBottom=ime;imeVisible=visible;reflow();
-    if(moved&&Build.VERSION.SDK_INT>=30)deck.post(this::fitKeyboard);
+    insetsReady=true;insetLeft=l;insetTop=t;insetRight=r;insetBottom=b;imeBottom=ime;imeVisible=visible;if(manualIme())deck.setImeLift(imeLift(ime));reflow();
+
    }
   }
-  // Most windows are already fitted by WindowManager. Offset only the
-  // unhandled overlap after inset dispatch, never during the page animator.
-  void fitKeyboard(){
-   if(imeAnimating)return;
-   Window w=getWindow();
-   if(!accepting||!isShowing()||w==null||owner.frame==null)return;
-   WindowManager.LayoutParams lp=w.getAttributes();
-   int offset=0;
-   if(imeVisible&&imeBottom>0){
-    int[] xy=new int[2];owner.frame.getLocationOnScreen(xy);int top=xy[1];
-    View decor=w.getDecorView();decor.getLocationOnScreen(xy);
-    int unshifted=xy[1]+decor.getHeight()-top+lp.y;
-    offset=SheetGeometry.imeMargin(owner.frame.getHeight(),unshifted,imeBottom);
-   }
-   if(lp.y!=offset){lp.y=offset;w.setAttributes(lp);}
-  }
+  // Android 11+ owns the keyboard timeline, not the sheet's native Window bounds.
+  // The native window reserves the safe area; only the visible card travels.
+  boolean manualIme(){return Build.VERSION.SDK_INT>=30;}
+  int imeLift(int keyboard){return Math.max(0,keyboard-safeBottom());}
   static final class ImeMotion {
    static void install(Host h){
     h.deck.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE){
      final java.util.Set<WindowInsetsAnimation> active=new java.util.HashSet<>();
      boolean ime(WindowInsetsAnimation a){return (a.getTypeMask()&WindowInsets.Type.ime())!=0;}
      @Override public void onPrepare(WindowInsetsAnimation a){if(ime(a)&&ValueAnimator.areAnimatorsEnabled()){active.add(a);h.imeAnimating=true;h.deferredImeInsets=null;}}
-     @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<WindowInsetsAnimation> running){if(h.imeAnimating)h.deferredImeInsets=insets;return insets;}
-     @Override public void onEnd(WindowInsetsAnimation a){if(!active.remove(a)||!active.isEmpty())return;h.imeAnimating=false;WindowInsets end=h.deck.getRootWindowInsets();if(end==null)end=h.deferredImeInsets;h.deferredImeInsets=null;if(h.accepting&&end!=null)h.readInsets(end);}
+     @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<WindowInsetsAnimation> running){if(h.imeAnimating){h.deferredImeInsets=insets;h.deck.setImeLift(h.imeLift(insets.getInsets(WindowInsets.Type.ime()).bottom));}return insets;}
+     @Override public void onEnd(WindowInsetsAnimation a){if(!active.remove(a)||!active.isEmpty())return;h.imeAnimating=false;WindowInsets end=h.deck.getRootWindowInsets();if(end==null)end=h.deferredImeInsets;h.deferredImeInsets=null;if(h.accepting&&end!=null){h.readInsets(end);h.deck.setImeLift(h.imeLift(h.imeBottom));}}
     });
    }
   }
@@ -346,9 +333,9 @@ final class AppSheet implements DialogInterface{
   int contentBottomInset(){
    // A hardware keyboard can report visible IME with an empty frame. A window
    // fitted above a real keyboard also gets zero local IME, but no nav overlap.
-   return imeVisible?SheetGeometry.bottomContentInset(insetBottom,imeBottom):safeBottom();
+   return manualIme()?safeBottom():imeVisible?SheetGeometry.bottomContentInset(insetBottom,imeBottom):safeBottom();
   }
-  int platformAvailable(){return Math.max(1,owner.viewportHeight()-safeTop()-Math.max(imeBottom,contentBottomInset()));}
+  int platformAvailable(){return Math.max(1,owner.viewportHeight()-safeTop()-(manualIme()?imeLift(imeBottom)+contentBottomInset():Math.max(imeBottom,contentBottomInset())));}
   int maxWindowHeight(){return platformAvailable()+contentBottomInset();}
   int panelWidth(){int width=owner.viewportWidth(),pane=owner.landscape()?owner.dp(owner.landscapeLayout().pane):width;return SheetGeometry.panelWidth(width,safeLeft(),pane,owner.landscape());}
   // Reserve the maximum ordinary sheet envelope once, not its current
@@ -356,6 +343,7 @@ final class AppSheet implements DialogInterface{
   // bounds at both endpoints; Android could present a newly measured
   // buffer at the old window origin for a frame. Never resize for a page.
   int windowEnvelope(){
+   if(manualIme())return Math.max(1,owner.viewportHeight()-safeTop());
    int body=Math.max(owner.dp(SheetGeometry.WHEEL_MAX),Math.round(owner.getResources().getDisplayMetrics().heightPixels*.56f));
    int chrome=owner.dp(160+Math.round(64*owner.getResources().getConfiguration().fontScale));
    return SheetGeometry.windowEnvelope(maxWindowHeight(),body,chrome,contentBottomInset(),owner.landscape());
@@ -363,7 +351,7 @@ final class AppSheet implements DialogInterface{
   void reflow(){
    int width=panelWidth(),available=platformAvailable(),targetWidth=owner.landscape()?width:ViewGroup.LayoutParams.MATCH_PARENT;
    int targetHeight=windowEnvelope();
-   boolean frameChanged=lastWidth!=width||lastIme!=imeBottom;
+   boolean frameChanged=lastWidth!=width||(!manualIme()&&lastIme!=imeBottom);
    // Insets can be redispatched between unrelated Window transactions.
    // Do not prematurely finish a page slide on a harmless reflow.
    if(deck.to!=null&&!frameChanged&&lastAvailable!=available){deferredReflow=true;return;}
@@ -386,7 +374,7 @@ final class AppSheet implements DialogInterface{
  static final class Deck extends FrameLayout{
   final Host host;final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);final Path shape=new Path();final RectF bounds=new RectF();final float[] radii=new float[8];
   AppSheet current,to;int currentDepth,toDepth,fromHeight,toHeight,direction=1;float progress;
-  ValueAnimator anim;boolean waitingLayout,gapTouch;final Runnable begin=this::startMotion;
+  int imeLift;ValueAnimator anim;boolean waitingLayout,gapTouch;final Runnable begin=this::startMotion;
   Deck(Main c,Host host){
    super(c);this.host=host;float r=c.dp(28);float[] top={r,r,r,r,0,0,0,0};System.arraycopy(top,0,radii,0,8);
    setClipChildren(false);setClipToPadding(false);setWillNotDraw(false);
@@ -427,22 +415,24 @@ final class AppSheet implements DialogInterface{
    a.addUpdateListener(v->{if(anim!=a)return;progress=(float)v.getAnimatedValue();applyMotion();});
    a.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator animation){if(anim==a)finishNow();}});a.start();
   }
+  void setImeLift(int pixels){int next=Math.max(0,pixels);if(next!=imeLift){imeLift=next;applyMotion();}}
+  int contentBottom(){return Math.max(1,getHeight()-imeLift);}
   float contourHeight(){
-   return Math.min(getHeight(),to==null?(current==null?0:current.panel.getMeasuredHeight()):SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
+   return Math.min(contentBottom(),to==null?(current==null?0:current.panel.getMeasuredHeight()):SheetGeometry.transitionHeight(fromHeight,toHeight,progress));
   }
   void applyMotion(){
    if(current==null)return;
    if(to==null){
-    current.resetMorphContent();
-    current.panel.setTranslationX(0);current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
+    if(contourHeight()<current.panel.getMeasuredHeight())current.morphContent(contourHeight());else current.resetMorphContent();
+    current.panel.setTranslationX(0);current.panel.setTranslationY(SheetGeometry.bottomAnchor(contentBottom(),current.panel.getMeasuredHeight()));
     current.panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);invalidate();return;
    }
    float height=contourHeight();
    current.panel.setTranslationX(SheetGeometry.outgoingX(getWidth(),direction,progress));
-   current.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),current.panel.getMeasuredHeight()));
+   current.panel.setTranslationY(SheetGeometry.bottomAnchor(contentBottom(),current.panel.getMeasuredHeight()));
    current.morphContent(height);
    to.panel.setTranslationX(SheetGeometry.incomingX(getWidth(),direction,progress));
-   to.panel.setTranslationY(SheetGeometry.bottomAnchor(getHeight(),to.panel.getMeasuredHeight()));
+   to.panel.setTranslationY(SheetGeometry.bottomAnchor(contentBottom(),to.panel.getMeasuredHeight()));
    to.morphContent(height);
    invalidate();
   }
@@ -478,15 +468,15 @@ final class AppSheet implements DialogInterface{
   void clipShape(){
    float height=contourHeight();
    // Background and child clip share the same contour, including fractional slide heights.
-   if(!shape.isEmpty()&&bounds.top==getHeight()-height&&bounds.right==getWidth()&&bounds.bottom==getHeight())return;
-   bounds.set(0,getHeight()-height,getWidth(),getHeight());shape.rewind();shape.addRoundRect(bounds,radii,Path.Direction.CW);
+   if(!shape.isEmpty()&&bounds.top==contentBottom()-height&&bounds.right==getWidth()&&bounds.bottom==getHeight())return;
+   bounds.set(0,contentBottom()-height,getWidth(),getHeight());shape.rewind();shape.addRoundRect(bounds,radii,Path.Direction.CW);
   }
   @Override protected void onDraw(Canvas c){super.onDraw(c);clipShape();fill.setColor(host.owner.cardColor);c.drawPath(shape,fill);}
-  @Override protected void dispatchDraw(Canvas c){clipShape();int save=c.save();c.clipPath(shape);super.dispatchDraw(c);c.restoreToCount(save);}
+  @Override protected void dispatchDraw(Canvas c){clipShape();int save=c.save();c.clipPath(shape);c.clipRect(0,0,getWidth(),contentBottom());super.dispatchDraw(c);c.restoreToCount(save);}
   // The dimmed transparent portion belongs to the native Window now.
   // Keep exactly the old outside-tap cancellation, never expose it as
   // a selectable/accessibility child or forward it into the activity.
-  boolean inGap(MotionEvent e){return e.getY()<getHeight()-contourHeight();}
+  boolean inGap(MotionEvent e){return e.getY()<contentBottom()-contourHeight();}
   @Override public boolean onInterceptTouchEvent(MotionEvent e){
    if(host.navPosted||to!=null)return true;
    if(e.getActionMasked()==MotionEvent.ACTION_DOWN)gapTouch=inGap(e);
