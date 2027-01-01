@@ -1,7 +1,7 @@
 package cn.rickystudio.classbell;
 /** Course sheets show roughly four choices, not an ever-growing panel. All units are dp. */
 final class SheetGeometry{
- static final int ENTER_MS=220;
+ static final int ENTER_MS=220,STACK_MS=240;
  static final int ROW=49,GAP=7,MAX_LIST=220,CHROME=168,MIN_LIST=48;
  static final int WHEEL_CHROME=143, WHEEL_MAX=268;
  // Pixel units for window-safe placement and dp units for existing body cap.
@@ -13,6 +13,25 @@ final class SheetGeometry{
  static int bottomContentInset(int bottom,int ime){return ime>0?0:Math.max(0,bottom);}
  static int availableHeight(int viewport,int rootHeight,int top,int bottom,int ime){
   return Math.max(1,rootHeight-Math.max(0,top)-imeMargin(viewport,rootHeight,ime)-bottomContentInset(bottom,ime));
+ }
+ // Geometry of one bounded optical-free page transition: common bottom anchor,
+ // no WindowManager relayout during interpolation.
+ static int transitionSpan(int from,int to){return Math.max(from,to);}
+ static float progress(float t){return Math.max(0,Math.min(1,t));}
+ static float transitionHeight(int from,int to,float t){return from+(to-from)*progress(t);}
+ static float outgoingX(int w,int direction,float t){return -direction*w*progress(t);}
+ static float incomingX(int w,int direction,float t){return direction*w*(1-progress(t));}
+ static final class Stack<T>{
+  private final java.util.ArrayList<T> list=new java.util.ArrayList<>();
+  void push(T page){if(!list.contains(page))list.add(page);}
+  T top(){return list.isEmpty()?null:list.get(list.size()-1);}
+  int depth(){return list.size();}
+  java.util.List<T> pages(){return new java.util.ArrayList<>(list);}
+  java.util.List<T> removeThrough(T page){
+   java.util.ArrayList<T> removed=new java.util.ArrayList<>();int i=list.indexOf(page);
+   if(i>=0)for(int j=list.size()-1;j>=i;j--)removed.add(list.remove(j));return removed;
+  }
+  java.util.List<T> clear(){return list.isEmpty()?new java.util.ArrayList<T>():removeThrough(list.get(0));}
  }
  static int wheelCap(int safeHeight,int errorHeight){return Math.max(1,Math.min(WHEEL_MAX,safeHeight-WHEEL_CHROME-Math.max(0,errorHeight)));}
  static int listCap(int safeHeight){return Math.max(1,Math.min(MAX_LIST,Math.min(Math.max(1,safeHeight-CHROME),Math.max(MIN_LIST,(int)(safeHeight*.43f)))));}
