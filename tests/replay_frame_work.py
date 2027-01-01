@@ -11,17 +11,60 @@ def part(s, a, b):
     start = s.index(a)
     return s[start:s.index(b, start)]
 
+main = (src/"Main.java").read_text(encoding="utf8")
+warm = part(main, ' boolean chartWarmAllowed=', ' @Override protected void onStop()')
+warm = warm.replace('android.app.ActivityManager','Manager').replace('android.graphics.Bitmap','Bitmap')
+warm = warm.replace('android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);','')
 code = """package cn.rickystudio.classbell;
 import java.util.*;
 class FrameWork {
  static void check(boolean valid){if(!valid)throw new AssertionError();}
  static class View{
-  int x;
-  int getWidth(){return 200;} int getHeight(){return 60;}
+  int x,width=200;
+  int getPaddingLeft(){return 10;}int getPaddingRight(){return 10;}
+  int getWidth(){return width;} int getHeight(){return 60;}
   void getLocationInWindow(int[] pos){pos[0]=x;pos[1]=10;}
   int getScrollY(){return x;}
   boolean isLayoutRequested(){return false;}
   View getChildAt(int ignored){return this;}
+ }
+ static class Warm {
+  static class Bitmap{}
+  static class Manager {boolean low; boolean isLowRamDevice(){return low;}}
+  static class Thread {Runnable work;Thread(Runnable r,String name){work=r;} void start(){work.run();}}
+  static class UsageChart {static Bitmap makeBase(int size,boolean night,float edge){check(size==180);return new Bitmap();}}
+  static class DialSurface {static float outline(float density,float scale){return density/scale;}}
+  final Manager manager=new Manager();
+  Manager getSystemService(Class<?> cls){return manager;}
+  Warm getResources(){return this;} Warm getDisplayMetrics(){return this;} float density=1;
+  int dp(int d){return d;}
+  boolean foreground=true,night;int page=2;
+  View content=new View(); Runnable pending;
+  final Warm handler=this,chartBase=this;
+  void post(Runnable r){pending=r;}
+  Bitmap value;
+  Bitmap get(int size,boolean dark,float edge){return value;}
+  void put(Bitmap b,boolean dark,float edge){value=b;}
+""" + warm + """
+  static void checkPublication(){
+   for(int n=0;n<9;n++){
+    Warm w=new Warm();
+    if(n==1)w.manager.low=true;
+    w.warmChart.run();
+    if(n==1){check(w.pending==null);continue;}
+    Bitmap live=new Bitmap();
+    if(n==2)w.chartWarmAllowed=false;
+    if(n==3)w.foreground=false;
+    if(n==4)w.content=new View();
+    if(n==5)w.content.width++;
+    if(n==6)w.night=true;
+    if(n==7)w.page=3;
+    if(n==8)w.value=live;
+    w.pending.run();
+    if(n==8)check(w.value==live);else check((w.value!=null)==(n==0));
+   }
+   System.out.println("Chart preparation: 9 cache, low RAM and stale publication cases passed.");
+  }
  }
  static class Dock extends View{
   boolean held,dirty,working,queued,nativeReady=true,materialNight,night;
@@ -95,7 +138,7 @@ class FrameWork {
   }
  }
  public static void main(String[] args){
-  new Chart().replay();new Lens().replay();
+  new Chart().replay();new Lens().replay();Warm.checkPublication();
   for(int mode=0;mode<9;mode++){
    Dock d=new Dock();
    if(mode==1)d.working=true;
