@@ -159,3 +159,5 @@ DailyRefreshTest 使用真实SubjectStore/UsageStats与FakeSharedPreferences，�
 0.7.9：实际 Skia 64组验证静态0.7.8逐像素相等、两主题/位置/纹理/越界与Sheet；真实触摸入口重放1037项、主题横屏13056项、切页触觉261项及Android API36源码编译。运行 python tests/check_drag_lens.py、python tests/replay_drag_lens.py；手机确认按住、拖动、松手、取消、切页震动和帧率。
 
 0.8.0：运行 tests/replay_drag_lens.py 和 tests/check_drag_lens.py 验证原弹簧、30–144Hz、抬升、投射、松手、取消、减弱动效、静态不变和光学。真机需另验跟手、反光和帧率。
+
+0.8.1：实际宿主触摸499项、触感205项、主题13056项；Skia tests/check_glyph_lens.py 验证8位置实际glyph变形15164像素、同一背景、Alpha单源、文字中性、右圆抬升及静态恒等；完整build回归，真机需复验光学与轻震。
