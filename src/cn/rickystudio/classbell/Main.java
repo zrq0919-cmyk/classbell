@@ -1,6 +1,7 @@
 package cn.rickystudio.classbell;
 
 import android.app.*;
+import android.animation.ValueAnimator;
 import android.content.*;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -44,11 +45,14 @@ public final class Main extends Activity {
   }
   TextView a=simple(secondary+(action==null?"":"   ›"),15,muted);a.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);a.setMaxWidth(dp(176));r.addView(a,new LinearLayout.LayoutParams(-2,-2));if(action!=null){r.setClickable(true);r.setFocusable(true);r.setOnClickListener(action);}return a;
  }
- void refreshSwitchRow(){
+ RefreshSwitch switchRow(String name,boolean checked){
   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(1),0,dp(1),0);r.setMinimumHeight(dp(48));box.addView(r,new LinearLayout.LayoutParams(-1,-2));
-  TextView label=simple("每日刷新",17,fg);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-  RefreshSwitch toggle=new RefreshSwitch(this,night,DailyRefresh.enabled(this));r.addView(toggle,new LinearLayout.LayoutParams(dp(60),dp(48)));
-  label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setOnClickListener(v->toggle.performClick());
+  TextView label=simple(name,17,fg);r.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+  RefreshSwitch toggle=new RefreshSwitch(this,night,checked);toggle.setContentDescription(name);r.addView(toggle,new LinearLayout.LayoutParams(dp(60),dp(48)));
+  label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.setOnClickListener(v->toggle.performClick());return toggle;
+ }
+ void refreshSwitchRow(){
+  RefreshSwitch toggle=switchRow("每日刷新",DailyRefresh.enabled(this));
   final boolean[] reverting={false};final View body=content;
   Runnable redraw=()->{if(page==0&&content==body)layout();};
   toggle.setOnCheckedChangeListener((button,checked)->{
@@ -63,6 +67,26 @@ public final class Main extends Activity {
     toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
    toggle.removeCallbacks(redraw);toggle.postDelayed(redraw,android.animation.ValueAnimator.areAnimatorsEnabled()?180:0);
   });
+ }
+ void prioritySwitchRows(){
+  boolean initial=Cue.textFirst(this);
+  RefreshSwitch countdown=switchRow("倒计时优先",!initial);line();
+  RefreshSwitch status=switchRow("状态优先",initial);
+  countdown.requireSelection();status.requireSelection();final boolean[] syncing={false};
+  CompoundButton.OnCheckedChangeListener chosen=(button,checked)->{
+   if(syncing[0]||!checked)return;
+   boolean before=Cue.textFirst(this),wanted=SwitchGeometry.nextPriority(before,button==status,checked);
+   boolean saved=before==wanted||getSharedPreferences("ui",0).edit().putBoolean("textFirst",wanted).commit();
+   boolean actual=Cue.textFirst(this);
+   if(!saved&&actual!=before){getSharedPreferences("ui",0).edit().putBoolean("textFirst",before).apply();actual=Cue.textFirst(this);}
+   syncing[0]=true;countdown.setChecked(!actual);status.setChecked(actual);syncing[0]=false;
+   if(!saved||actual!=wanted)return;
+   if(before!=actual){
+    if(button.isHapticFeedbackEnabled())button.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    if(testing)Cue.refreshCard(this);else Daily.sync(this,0);
+   }
+  };
+  countdown.setOnCheckedChangeListener(chosen);status.setOnCheckedChangeListener(chosen);
  }
  // Keep a shared time column. Only wrap the layout when the actual text at the
  // user's font scale would leave no useful space for a lesson label.
@@ -114,21 +138,40 @@ public final class Main extends Activity {
   final int inset=dp(4),height=dp(CapsuleGeometry.HEIGHT);FrameLayout wrap=new FrameLayout(this);
   wrap.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK,height/2f,0));
   LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,height);wp.topMargin=dp(compact?4:10);wp.bottomMargin=dp(4);box.addView(wrap,wp);
-  View indicator=new View(this);indicator.setBackground(GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
+  View indicator=new View(this);indicator.setBackground(themeControl?new SheetGlass(this,night,false,night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,night?DockStyle.DARK_SEGMENT_TRACK:DockStyle.LIGHT_SEGMENT_TRACK):GlassDock.shape(night?DockStyle.DARK_SEGMENT_SELECTED:DockStyle.LIGHT_SEGMENT_SELECTED,(height-2*inset)/2f,0));indicator.setElevation(0);wrap.addView(indicator,new FrameLayout.LayoutParams(1,1));
   FrameLayout labelsLayer=new FrameLayout(this);wrap.addView(labelsLayer,new FrameLayout.LayoutParams(-1,-1));labelsLayer.setTranslationZ(dp(1));
   if(themeControl)themeLabels=labelsLayer;
   TextView[] options=new TextView[labels.length];
+  final int[] themeTarget={chosen},themeMotion={0};final View themeBody=content;
   for(int i=0;i<labels.length;i++){
    final int index=i;TextView t=simple(labels[i],15,i==chosen?(night?DockStyle.DARK_SEGMENT_TEXT:DockStyle.LIGHT_SEGMENT_TEXT):fg);options[i]=t;
    t.setGravity(Gravity.CENTER);t.setSelected(i==chosen);t.setMaxLines(1);t.setTypeface(Typeface.create("sans-serif-medium",0));t.setFocusable(true);t.setClickable(true);t.setPadding(dp(2),0,dp(2),0);labelsLayer.addView(t,new FrameLayout.LayoutParams(1,1));
-   if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+   if(android.os.Build.VERSION.SDK_INT>=26){int min=dp(11),max=Math.max(min+1,Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,15,getResources().getDisplayMetrics())));t.setAutoSizeTextTypeUniformWithConfiguration(min,max,Math.max(1,dp(1)),android.util.TypedValue.COMPLEX_UNIT_PX);}
    final float[] touch={Float.NaN,Float.NaN};
    if(themeControl)t.setOnTouchListener((v,event)->{if(event.getActionMasked()==MotionEvent.ACTION_UP){touch[0]=event.getRawX();touch[1]=event.getRawY();}return false;});
    t.setOnClickListener(v->{
     if(onTouchPreview!=null)onTouchPreview.value(index);
     boolean switchingTheme=themeControl&&(followPending!=null||(themeTransition!=null&&themeTransition.active));
-    if(index==chosen&&!switchingTheme)return;
-    if(themeControl){int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);themeTouchX=(Float.isNaN(touch[0])?labelPos[0]+t.getWidth()/2f:touch[0])-framePos[0];themeTouchY=(Float.isNaN(touch[1])?labelPos[1]+t.getHeight()/2f:touch[1])-framePos[1];touch[0]=touch[1]=Float.NaN;pick.value(index);return;}
+    if(index==chosen&&!switchingTheme&&(!themeControl||themeTarget[0]==chosen))return;
+    if(themeControl){
+     if(index==themeTarget[0])return;
+     themeTarget[0]=index;int token=++themeMotion[0];indicator.animate().cancel();
+     int width=wrap.getWidth(),start=SegmentGeometry.edge(width,inset,labels.length,chosen),end=SegmentGeometry.edge(width,inset,labels.length,index);
+     float current=start+indicator.getTranslationX(),shift=end-start;
+     Runnable impact=()->{
+      if(token!=themeMotion[0]||themeBody!=content||!indicator.isAttachedToWindow()||!foreground)return;
+      if(index==chosen)return;
+      int[] framePos=new int[2],labelPos=new int[2];frame.getLocationOnScreen(framePos);t.getLocationOnScreen(labelPos);
+      themeTouchX=SwitchGeometry.impact(current,end,labelPos[0]-framePos[0],t.getWidth());
+      themeTouchY=labelPos[1]+t.getHeight()/2f-framePos[1];touch[0]=touch[1]=Float.NaN;
+      for(int j=0;j<options.length;j++)options[j].setSelected(j==index);
+      // The arrival/collision is the reveal origin; keep the old palette until the existing wave takes it.
+      pick.value(index);
+     };
+     if(!ValueAnimator.areAnimatorsEnabled()||width<=2*inset){indicator.setTranslationX(shift);impact.run();}
+     else indicator.animate().translationX(shift).setDuration(170).setInterpolator(new android.view.animation.AccelerateInterpolator(1.15f)).withEndAction(impact).start();
+     return;
+    }
     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pick.value(index);return;}
     for(TextView option:options)if(option!=null)option.setClickable(false);
     int width=wrap.getWidth();float shift=SegmentGeometry.edge(width,inset,labels.length,index)-SegmentGeometry.edge(width,inset,labels.length,chosen);
@@ -215,11 +258,13 @@ public final class Main extends Activity {
  void queueLaunchThemeSync(){handler.removeCallbacks(launchThemeSync);handler.post(launchThemeSync);}
  void paintLaunchWindow(boolean dark){int color=LaunchTheme.color(dark);if(paintedWindow==color)return;paintedWindow=color;getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));}
  void requestTheme(int index){
-  cancelTabFade();
-  if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}
   if(themeTransition==null)themeTransition=new ThemeTransition(this);
   String requested=new String[]{"system","light","dark"}[index];final float x=themeTouchX,y=themeTouchY;
-  if(requested.equals(themeTransition.pending))return;
+  String current=followPending!=null?"system":themeTransition.pending!=null?themeTransition.pending:ThemeMode.choice(this);
+  if(requested.equals(themeTransition.pending)||requested.equals(current))return;
+  if(foreground&&themeLabels!=null&&themeLabels.isHapticFeedbackEnabled())themeLabels.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+  cancelTabFade();
+  if(followPending!=null){handler.removeCallbacks(followPending);followPending=null;}
   // A second tap starts from the completed target, including its glass dock.
   // Never capture the underlying window while the dock is hidden for animation.
   final android.graphics.Bitmap previousTarget=themeTransition.takeTarget();
@@ -352,7 +397,7 @@ public final class Main extends Activity {
    section("课铃",null,null);compactCard();
    compactInfoRow("上课铃",Sound.title(this,true),null,v->chooseTone(true));line();compactInfoRow("下课铃",Sound.title(this,false),null,v->chooseTone(false));
    section("外观",null,null);segmented(new String[]{"跟随系统","浅色","深色"},"dark".equals(theme)?2:"light".equals(theme)?1:0,this::requestTheme,null,false,true);
-   section("系统胶囊",null,null);compactCard();segmented(new String[]{"倒计时优先","状态优先"},Cue.textFirst(this)?1:0,i->{getSharedPreferences("ui",0).edit().putBoolean("textFirst",i==1).apply();if(testing)Cue.refreshCard(this);else Daily.sync(this,0);layout();},null,true);
+   section("系统胶囊",null,null);compactCard();prioritySwitchRows();
    line();notificationStatus=compactInfoRow("通知权限",notificationStatusLabel(),null,v->settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
    aboutHeader();card();infoRow("开源许可证","GPL-3.0",v->showLicense());
 

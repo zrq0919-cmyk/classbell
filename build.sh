@@ -90,6 +90,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/cl
 java -cp out/tests cn.rickystudio.classbell.CompactDockTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/{DialGeometry,ImmersiveGeometry,SettingsUiFeedback}.java tests/DailyRefreshUiTest.java
 java -cp out/tests cn.rickystudio.classbell.DailyRefreshUiTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/SwitchGeometry.java tests/SettingsSwitchTest.java
+java -cp out/tests cn.rickystudio.classbell.SettingsSwitchTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d out/tests src/cn/rickystudio/classbell/LessonRowGeometry.java tests/ListDensityTest.java
 java -cp out/tests cn.rickystudio.classbell.ListDensityTest
 if [ "${1:-}" = "--tests-only" ]; then exit 0; fi
