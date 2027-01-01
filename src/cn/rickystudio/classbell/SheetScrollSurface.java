@@ -24,7 +24,7 @@ final class SheetScrollSurface extends FrameLayout {
  boolean headerGesture;
 
  SheetScrollSurface(Main c,ScrollView s,TextView t,View rows,int top){
-  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(16);fadeDepth=c.dp(22);
+  super(c);owner=c;scroll=s;title=t;insetTop=top;gap=c.dp(16);fadeDepth=c.dp(11);
   setClipChildren(true);setClipToPadding(true);
   content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
   // The spacer reserves exactly the same geometry as the visible heading, even with
@@ -83,6 +83,7 @@ final class SheetScrollSurface extends FrameLayout {
   // Static glass bevel only. A narrow recessed dark shoulder, broad soft
   // highlight and fine outer lip give depth without fading the content into
   // the header. The frosted safe zone still ends abruptly at its lower edge.
+  if(scroll.getScrollY()>0){
   int depth=Math.min(band,Math.max(1,owner.dp(4)));
   if(headerBevel==null||headerBevelDepth!=depth||headerBevelNight!=owner.night){
    headerBevelDepth=depth;headerBevelNight=owner.night;
@@ -92,6 +93,7 @@ final class SheetScrollSurface extends FrameLayout {
   }
   int edgeSave=c.save();c.translate(0,band-depth);paint.setColor(Color.WHITE);paint.setShader(headerBevel);
   c.drawRect(0,0,w,depth,paint);paint.setShader(null);c.restoreToCount(edgeSave);
+  }
   // Only the lower scroll boundary fades; release the fade at the last item.
   int span=SheetGeometry.bottomFadeSpan(h,band,content.getHeight(),scroll.getScrollY(),fadeDepth);
   if(span>0){
